@@ -323,8 +323,8 @@ echo "VITE_API_BASE_URL=http://localhost:8081/api/v1" > ppms-frontend/.env
 # 3. Jalankan infrastruktur (PostgreSQL + MinIO + auto-create bucket)
 docker compose up -d postgres minio minio-init
 
-# 4. Tunggu healthy, lalu jalankan semua migration
-docker compose exec backend go run ./cmd/migrate -direction up
+# 4. Tunggu healthy, lalu jalankan semua migration (container sementara, backend belum perlu jalan)
+docker compose run --rm backend ./migrate -direction up
 
 # 5. Jalankan backend dan frontend
 docker compose up -d backend frontend
@@ -383,10 +383,10 @@ Akses:
 
 ```bash
 # Jalankan semua migration yang pending (dalam container)
-docker compose exec backend go run ./cmd/migrate -direction up
+docker compose exec backend ./migrate -direction up
 
 # Rollback migration terakhir
-docker compose exec backend go run ./cmd/migrate -direction down -steps 1
+docker compose exec backend ./migrate -direction down -steps 1
 
 # Buat migration baru (menggunakan standalone CLI)
 migrate create -ext sql -dir migrations -seq <nama_migration>
@@ -981,6 +981,8 @@ Semua error dari API memiliki struktur `{ success: false, code: string, message:
 docker compose up -d --build
 ```
 
+Backend di container menjalankan binary yang dibuat saat build image, bukan source code lokal. Setiap kali kode backend berubah, build ulang dengan `docker compose up -d --build backend`.
+
 Akses services:
 - Frontend (Vite dev server): http://localhost:5174
 - Backend: http://localhost:8081
@@ -993,8 +995,8 @@ Akses services:
 # 2. Build & run dengan override file production
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
-# 3. Jalankan migration (go run ./cmd/migrate otomatis membaca DB config dari .env)
-docker compose exec backend go run ./cmd/migrate -direction up
+# 3. Jalankan migration (binary ./migrate otomatis membaca DB config dari .env)
+docker compose exec backend ./migrate -direction up
 ```
 
 Perbedaan utama `docker-compose.prod.yml`:
@@ -1111,10 +1113,10 @@ Ikuti checklist di `ppms-backend/docs/testing/soft-delete-checklist.md` sebelum 
 docker exec -it ppms-postgres psql -U ppms_user -d ppms_db
 
 # Jalankan semua migration yang pending
-docker compose exec backend go run ./cmd/migrate -direction up
+docker compose exec backend ./migrate -direction up
 
 # Rollback 1 migration terakhir
-docker compose exec backend go run ./cmd/migrate -direction down -steps 1
+docker compose exec backend ./migrate -direction down -steps 1
 
 # Lihat versi migration terakhir (via standalone CLI)
 migrate -path ppms-backend/migrations \
