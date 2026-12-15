@@ -74,10 +74,6 @@ services:
         condition: service_completed_successfully
     ports:
       - "${BACKEND_PORT:-8080}:8080"
-    volumes:
-      - ./backend:/app
-      - go-mod-cache:/go/pkg/mod
-    command: ["go", "run", "./cmd/api"]
 
   frontend:
     build:
@@ -133,4 +129,3 @@ services:
 volumes:
   postgres_data:
   minio_data:
-  go-mod-cache:
