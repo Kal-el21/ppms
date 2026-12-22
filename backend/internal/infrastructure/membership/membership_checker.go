@@ -54,6 +54,15 @@ func (c *checker) GetProjectIDByEntity(entityType string, entityID uint64) (uint
 		return 0, gorm.ErrRecordNotFound
 	}
 
+	// Isi project yang sudah dihapus diperlakukan seperti tidak ada.
+	var aktif int64
+	if err := c.db.Table("projects").Where("id = ? AND deleted_at IS NULL", projectID).Count(&aktif).Error; err != nil {
+		return 0, err
+	}
+	if aktif == 0 {
+		return 0, gorm.ErrRecordNotFound
+	}
+
 	return projectID, nil
 }
 

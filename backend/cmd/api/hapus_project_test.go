@@ -3,9 +3,11 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	projectentity "github.com/Kal-el21/backend/internal/domain/project/entity"
+	taskentity "github.com/Kal-el21/backend/internal/domain/task/entity"
 )
 
 // projectSekaliPakai membuat project dengan PM A sebagai PM, khusus untuk tes
@@ -52,4 +54,28 @@ func TestHapusProject(t *testing.T) {
 		harapKode(t, panggil(t, tokenUntuk(t, uji.A.PM), http.MethodGet, path+"/members", nil), http.StatusNotFound, "PM buka anggota project terhapus")
 		harapKode(t, panggil(t, tokenUntuk(t, uji.Admin), http.MethodDelete, path, nil), http.StatusNotFound, "hapus ulang")
 	})
+}
+
+// TestIsiProjectTerhapusTidakTerjangkau: task di project yang sudah dihapus
+// tidak boleh muncul lewat jalur di luar /projects/:id (lampiran, pencarian).
+func TestIsiProjectTerhapusTidakTerjangkau(t *testing.T) {
+	id := projectSekaliPakai(t, "ISI")
+	tk := taskentity.Task{ProjectID: id, Title: "Zebrapelangi terhapus", CreatedBy: uji.A.PM.ID}
+	if err := dbTes.Create(&tk).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := dbTes.Exec("UPDATE projects SET deleted_at = now() WHERE id = ?", id).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	lampiran := fmt.Sprintf("/api/v1/attachments?entity_type=TASK&entity_id=%d", tk.ID)
+	for _, aktor := range []userUji{uji.A.PM, uji.Admin} {
+		harapKode(t, panggil(t, tokenUntuk(t, aktor), http.MethodGet, lampiran, nil), http.StatusNotFound, "lampiran task di project terhapus")
+	}
+
+	w := panggil(t, tokenUntuk(t, uji.Admin), http.MethodGet, "/api/v1/search?q=Zebrapelangi", nil)
+	harapKode(t, w, http.StatusOK, "cari task")
+	if strings.Contains(w.Body.String(), "Zebrapelangi") {
+		t.Errorf("task di project terhapus muncul di pencarian: %s", w.Body.String())
+	}
 }
