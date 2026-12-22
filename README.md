@@ -1066,6 +1066,32 @@ k6 run \
 
 Ikuti checklist di `ppms-backend/docs/testing/soft-delete-checklist.md` sebelum go-live.
 
+### 16.4 Tes Otomatis Backend
+
+Dijalankan dari folder `backend/`:
+
+```bash
+docker compose up -d postgres   # dari root project
+go vet ./...
+go test ./...
+```
+
+Tes API di `backend/cmd/api/` memanggil router yang sama dengan server sungguhan. Setiap run, tes membuat ulang database `ppms_test`, menjalankan migrasi up, down, lalu up lagi, dan mengisi data uji sendiri, jadi database development tidak tersentuh. Kalau Postgres tidak bisa dihubungi, tes API gagal dengan pesan yang menjelaskan penyebabnya.
+
+| Env | Fungsi |
+|---|---|
+| `TES_DB_HOST`, `TES_DB_PORT` | Alamat Postgres untuk tes. Bawaan `127.0.0.1` dan `POSTGRES_HOST_PORT` (5433) |
+| `TES_DB_USER`, `TES_DB_PASSWORD` | Bawaan dari `DB_USER`/`DB_PASSWORD` di `.env` |
+| `TES_API_LEWATI=1` | Melewati semua tes API, mis. di mesin tanpa Postgres |
+| `TES_BUG=1` | Ikut menjalankan tes bug yang sudah diketahui tapi belum diperbaiki |
+
+Kalau Docker berjalan di WSL dan port 5433 tidak bisa diakses dari Windows, isi `TES_DB_HOST` dengan IP dari `wsl hostname -I`, dan biarkan satu terminal WSL tetap terbuka. Tanpa itu, VM WSL bisa berhenti sendiri dan Postgres ikut mati.
+
+Isi tes API:
+
+- Peta hak akses (`akses_test.go`). Setiap route selain daftar `routePublik` harus menolak request tanpa login. Peran yang lolos tiap route dicatat di `testdata/akses.golden`. Kalau hak akses memang sengaja diubah, perbarui file itu dengan `go test ./cmd/api -run TestFotoHakAkses -update` lalu commit, supaya perubahannya terlihat di diff PR.
+- Bug diketahui (`idor_test.go`). Tes untuk bug yang belum diperbaiki memanggil `bugDiketahui(...)` dan di-skip dengan pesan `BUG DIKETAHUI`. Setelah bug diperbaiki, jalankan dengan `TES_BUG=1` sampai lulus, lalu hapus panggilan itu.
+
 ---
 
 ## 17. Known Limitations & Roadmap
