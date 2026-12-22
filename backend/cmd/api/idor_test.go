@@ -1,0 +1,163 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"testing"
+
+	"github.com/Kal-el21/backend/internal/domain/auth/jwt"
+	"github.com/google/uuid"
+)
+
+// bugDiketahui melewati tes untuk bug yang sudah tercatat tapi belum
+// diperbaiki. Set TES_BUG=1 untuk tetap menjalankannya. Setelah bug
+// diperbaiki, buktikan dengan TES_BUG=1 lalu hapus panggilannya.
+func bugDiketahui(t testing.TB, ringkas string) {
+	t.Helper()
+	if os.Getenv("TES_BUG") == "" {
+		t.Skip("BUG DIKETAHUI: " + ringkas)
+	}
+}
+
+// fotoBaris mengembalikan isi satu baris tabel sebagai JSON, untuk
+// memastikan request yang ditolak tidak mengubah data.
+func fotoBaris(t testing.TB, tabel string, id uint64) string {
+	t.Helper()
+	var baris map[string]any
+	if err := dbTes.Table(tabel).Where("id = ?", id).Take(&baris).Error; err != nil {
+		t.Fatalf("membaca %s id %d: %v", tabel, id, err)
+	}
+	b, _ := json.Marshal(baris)
+	return string(b)
+}
+
+func hitungBaris(t testing.TB, tabel, kolom string, nilai uint64) string {
+	t.Helper()
+	var n int64
+	if err := dbTes.Table(tabel).Where(kolom+" = ?", nilai).Count(&n).Error; err != nil {
+		t.Fatalf("menghitung %s: %v", tabel, err)
+	}
+	return fmt.Sprint(n)
+}
+
+// TestObjekProjectLainTidakBisaDiakses: anggota project A memanggil route di
+// bawah /projects/A tapi dengan ID objek milik project B. Harus 404, dan data
+// project B tidak boleh berubah.
+func TestObjekProjectLainTidakBisaDiakses(t *testing.T) {
+	a, b := uji.A, uji.B
+	dasar := fmt.Sprintf("/api/v1/projects/%d", a.ID)
+
+	type kasus struct {
+		nama   string
+		aktor  userUji
+		method string
+		path   string
+		body   any
+		data   func(t testing.TB) string // keadaan data B yang tidak boleh berubah; nil untuk GET
+	}
+	milestoneB := func(t testing.TB) string { return fotoBaris(t, "milestones", b.MilestoneID) }
+	taskB := func(t testing.TB) string { return fotoBaris(t, "tasks", b.TaskID) }
+	budgetB := func(t testing.TB) string { return fotoBaris(t, "budgets", b.BudgetID) }
+	handoverB := func(t testing.TB) string { return fotoBaris(t, "handovers", b.HandoverID) }
+
+	daftar := []kasus{
+		// Baca
+		{"PM baca task B", a.PM, http.MethodGet,
+			fmt.Sprintf("%s/tasks/%d", dasar, b.TaskID), nil, nil},
+		{"MEMBER baca komentar task B", a.Member, http.MethodGet,
+			fmt.Sprintf("%s/tasks/%d/comments", dasar, b.TaskID), nil, nil},
+		{"MEMBER baca transaksi budget B", a.Member, http.MethodGet,
+			fmt.Sprintf("%s/budget/%d/transactions", dasar, b.BudgetID), nil, nil},
+
+		// Ubah
+		{"PM ubah milestone B", a.PM, http.MethodPut,
+			fmt.Sprintf("%s/milestones/%d", dasar, b.MilestoneID),
+			map[string]any{"name": "Diubah dari A", "version": 1}, milestoneB},
+		{"PM ubah status milestone B", a.PM, http.MethodPatch,
+			fmt.Sprintf("%s/milestones/%d/status", dasar, b.MilestoneID),
+			map[string]any{"status": "CANCELLED", "version": 1}, milestoneB},
+		{"PM ubah task B", a.PM, http.MethodPut,
+			fmt.Sprintf("%s/tasks/%d", dasar, b.TaskID),
+			map[string]any{"title": "Diubah dari A", "priority": "LOW", "version": 1}, taskB},
+		{"MEMBER ubah status task B", a.Member, http.MethodPatch,
+			fmt.Sprintf("%s/tasks/%d/status", dasar, b.TaskID),
+			map[string]any{"status": "IN_PROGRESS", "version": 1}, taskB},
+		{"MEMBER ubah progress task B", a.Member, http.MethodPatch,
+			fmt.Sprintf("%s/tasks/%d/progress", dasar, b.TaskID),
+			map[string]any{"progress": 50, "version": 1}, taskB},
+		{"PM assign user ke task B", a.PM, http.MethodPost,
+			fmt.Sprintf("%s/tasks/%d/assignees", dasar, b.TaskID),
+			map[string]any{"user_ids": []uint64{a.Member.ID}},
+			func(t testing.TB) string { return hitungBaris(t, "task_assignees", "task_id", b.TaskID) }},
+		{"MEMBER komentar di task B", a.Member, http.MethodPost,
+			fmt.Sprintf("%s/tasks/%d/comments", dasar, b.TaskID),
+			map[string]any{"comment": "komentar dari A"},
+			func(t testing.TB) string { return hitungBaris(t, "task_comments", "task_id", b.TaskID) }},
+		{"PM ubah budget B", a.PM, http.MethodPut,
+			fmt.Sprintf("%s/budget/%d", dasar, b.BudgetID),
+			map[string]any{"allocated_budget": 1, "version": 1}, budgetB},
+		{"PM buat transaksi di budget B", a.PM, http.MethodPost,
+			fmt.Sprintf("%s/budget/%d/transactions", dasar, b.BudgetID),
+			map[string]any{"type": "EXPENSE", "amount": 1000, "description": "dari A", "idempotency_key": uuid.NewString()},
+			func(t testing.TB) string { return hitungBaris(t, "budget_transactions", "budget_id", b.BudgetID) }},
+		{"MEMBER terima handover B", a.Member, http.MethodPatch,
+			fmt.Sprintf("%s/handovers/%d/received", dasar, b.HandoverID),
+			map[string]any{"version": 1}, handoverB},
+		{"PM kembalikan handover B", a.PM, http.MethodPatch,
+			fmt.Sprintf("%s/handovers/%d/returned", dasar, b.HandoverID),
+			map[string]any{"reason": "dikembalikan dari A", "version": 1}, handoverB},
+
+		// Hapus, paling akhir supaya kasus lain tetap punya objek B.
+		{"PM hapus task B", a.PM, http.MethodDelete,
+			fmt.Sprintf("%s/tasks/%d", dasar, b.TaskID), nil, taskB},
+		{"PM hapus milestone B", a.PM, http.MethodDelete,
+			fmt.Sprintf("%s/milestones/%d", dasar, b.MilestoneID), nil, milestoneB},
+	}
+
+	for _, k := range daftar {
+		t.Run(k.nama, func(t *testing.T) {
+			bugDiketahui(t, "objek milik project lain bisa diakses lewat ID di route /projects/:id/...")
+			var sebelum string
+			if k.data != nil {
+				sebelum = k.data(t)
+			}
+			w := panggil(t, tokenUntuk(t, k.aktor), k.method, k.path, k.body)
+			harapKode(t, w, http.StatusNotFound, k.nama)
+			if k.data != nil {
+				if sesudah := k.data(t); sesudah != sebelum {
+					t.Errorf("%s: data project B berubah\nsebelum: %s\nsesudah: %s", k.nama, sebelum, sesudah)
+				}
+			}
+		})
+	}
+}
+
+// TestTanpaTokenDibalas401: token hilang atau kedaluwarsa harus 401, karena
+// frontend hanya mencoba refresh token saat menerima 401.
+func TestTanpaTokenDibalas401(t *testing.T) {
+	bugDiketahui(t, "ErrUnauthorized dipetakan ke 403, refresh token di frontend tidak terpicu")
+	t.Run("tanpa token", func(t *testing.T) {
+		harapKode(t, panggil(t, "", http.MethodGet, "/api/v1/me", nil), http.StatusUnauthorized, "tanpa token")
+	})
+	t.Run("token kedaluwarsa", func(t *testing.T) {
+		kedaluwarsa, err := jwt.GenerateAccessToken(uji.Admin.ID, string(uji.Admin.Peran), nil, cfgTes.JWTAccessSecret, -1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		harapKode(t, panggil(t, kedaluwarsa, http.MethodGet, "/api/v1/me", nil), http.StatusUnauthorized, "token kedaluwarsa")
+	})
+}
+
+// TestPMMembuatHandover: PM membuat serah terima untuk anggota project-nya.
+func TestPMMembuatHandover(t *testing.T) {
+	bugDiketahui(t, "tabel handovers tidak punya kolom created_by, insert gagal 500")
+	a := uji.A
+	w := panggil(t, tokenUntuk(t, a.PM), http.MethodPost,
+		fmt.Sprintf("/api/v1/projects/%d/handovers", a.ID),
+		map[string]any{"receiver_id": a.Member.ID, "description": "serah terima uji"})
+	if w.Code != http.StatusCreated && w.Code != http.StatusOK {
+		t.Errorf("membuat handover: status %d, harap 201; body: %s", w.Code, w.Body.String())
+	}
+}
