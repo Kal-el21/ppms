@@ -12,6 +12,7 @@ import { Tabs } from "../../../components/ui/tabs";
 import { BulkActionsDropdown } from "@/components/shared/BulkActionsDropdown";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { useTableSelection } from "@/components/shared/useTableSelection";
+import { useAuth } from "@/features/auth/context/AuthContext";
 
 const WINDOWS = [
   { key: "overdue", label: "Overdue" },
@@ -25,6 +26,7 @@ const formatDate = (value?: string | null) =>
 
 function DeadlineTabContent({ list, onNavigate }: { list: ProjectDeadline[]; onNavigate: (id: number) => void }) {
   const deleteProject = useDeleteProject();
+  const isAdmin = useAuth().user?.system_role === "ADMIN";
   const {
     selectedIds,
     toggle,
@@ -57,9 +59,11 @@ function DeadlineTabContent({ list, onNavigate }: { list: ProjectDeadline[]; onN
 
   return (
     <>
-      <div className="mb-4">
-        <BulkActionsDropdown selectedCount={selectedCount} onDelete={handleBulkDelete} />
-      </div>
+      {isAdmin && (
+        <div className="mb-4">
+          <BulkActionsDropdown selectedCount={selectedCount} onDelete={handleBulkDelete} />
+        </div>
+      )}
       {list.length === 0 ? (
         <p className="text-[13px] text-ink-tertiary">Tidak ada project pada window ini.</p>
       ) : (

@@ -5,6 +5,7 @@ DELETE /api/v1/admin/budget-years/:id: ADMIN
 DELETE /api/v1/attachments/:id: ADMIN USER VIEWER PM MEMBER
 DELETE /api/v1/divisions/:id: ADMIN
 DELETE /api/v1/project-requests/:id: ADMIN USER PM MEMBER
+DELETE /api/v1/projects/:id: ADMIN
 DELETE /api/v1/projects/:id/members/:memberId: ADMIN PM
 DELETE /api/v1/projects/:id/milestones/:milestoneId: ADMIN PM
 DELETE /api/v1/projects/:id/tasks/:taskId: ADMIN PM

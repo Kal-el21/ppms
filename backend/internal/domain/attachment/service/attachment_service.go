@@ -48,11 +48,10 @@ func NewAttachmentService(
 // yang pakai ownership berbasis requester (bukan project membership),
 // karena request belum punya project sampai approved.
 func (s *attachmentService) checkAccess(entityType string, entityID uint64, userID uint64, isAdmin bool) error {
-	if isAdmin {
-		return nil
-	}
-
 	if entityType == "PROJECT_REQUEST" {
+		if isAdmin {
+			return nil
+		}
 		isOwner, err := s.requestChecker.IsRequestOwner(entityID, userID)
 		if err != nil {
 			return err

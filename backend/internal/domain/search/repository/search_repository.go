@@ -51,6 +51,7 @@ func (r *searchRepository) SearchTasks(query string, userID uint64, isAdmin bool
 
 	q := r.db.Table("tasks").
 		Select("'TASK' as entity_type, tasks.id as entity_id, tasks.title as title, tasks.description as snippet").
+		Joins("JOIN projects ON projects.id = tasks.project_id AND projects.deleted_at IS NULL").
 		Where("tasks.title % ? AND tasks.deleted_at IS NULL", query).
 		Order(clause.OrderBy{
 			Expression: clause.Expr{

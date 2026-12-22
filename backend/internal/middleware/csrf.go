@@ -40,15 +40,15 @@ func CSRFProtection() gin.HandlerFunc {
 
 		cookieToken, err := c.Cookie(cookie.CSRFTokenCookie)
 		if err != nil || cookieToken == "" {
-			response.Error(c, apperrors.New(apperrors.ErrUnauthorized, "missing csrf cookie"))
-			c.AbortWithStatus(http.StatusForbidden)
+			response.Error(c, apperrors.New(apperrors.ErrCSRFInvalid, "missing csrf cookie"))
+			c.Abort()
 			return
 		}
 
 		headerToken := c.GetHeader("X-CSRF-Token")
 		if headerToken == "" || headerToken != cookieToken {
-			response.Error(c, apperrors.New(apperrors.ErrUnauthorized, "csrf token mismatch"))
-			c.AbortWithStatus(http.StatusForbidden)
+			response.Error(c, apperrors.New(apperrors.ErrCSRFInvalid, "csrf token mismatch"))
+			c.Abort()
 			return
 		}
 

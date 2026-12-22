@@ -8,7 +8,7 @@ type TaskAssignee struct {
 	UserID uint64 `gorm:"not null" json:"user_id"`
 
 	AssignedBy uint64    `gorm:"not null" json:"assigned_by"`
-	AssignedAt time.Time `json:"assigned_at"`
+	AssignedAt time.Time `gorm:"default:now()" json:"assigned_at"`
 
 	UnassignedAt *time.Time `json:"unassigned_at,omitempty"`
 	UnassignedBy *uint64    `json:"unassigned_by,omitempty"`

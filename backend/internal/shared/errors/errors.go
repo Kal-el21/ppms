@@ -26,6 +26,9 @@ const (
 	ErrFileTooLarge    ErrorCode = "FILE_TOO_LARGE"
 	ErrUnsupportedFile ErrorCode = "UNSUPPORTED_FILE_TYPE"
 	ErrDuplicateEntry  ErrorCode = "DUPLICATE_ENTRY"
+
+	// CSRF gagal tetap 403: sesinya masih sah, jadi frontend tidak perlu refresh token.
+	ErrCSRFInvalid ErrorCode = "CSRF_INVALID"
 )
 
 type AppError struct {

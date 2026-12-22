@@ -38,16 +38,18 @@ func (r *ownershipResolver) ResolveProjectID(entityType string, entityID uint64)
 }
 
 func (r *ownershipResolver) ValidateAccess(entityType string, entityID uint64, userID uint64, isAdmin bool) error {
-	if isAdmin {
-		return nil // ADMIN Override (Permission Evaluation Order #1)
-	}
-
 	projectID, err := r.db.GetProjectIDByEntity(entityType, entityID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return apperrors.New(apperrors.ErrNotFound, "related entity not found")
 		}
 		return err
+	}
+
+	// ADMIN Override (Permission Evaluation Order #1), setelah entitasnya
+	// dipastikan ada dan project-nya belum dihapus.
+	if isAdmin {
+		return nil
 	}
 
 	isMember, err := r.db.IsActiveMember(projectID, userID)

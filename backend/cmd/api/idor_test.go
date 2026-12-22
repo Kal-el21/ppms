@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 
 	"github.com/Kal-el21/backend/internal/domain/auth/jwt"
+	"github.com/Kal-el21/backend/internal/shared/cookie"
 	"github.com/google/uuid"
 )
 
@@ -61,6 +63,11 @@ func TestObjekProjectLainTidakBisaDiakses(t *testing.T) {
 	taskB := func(t testing.TB) string { return fotoBaris(t, "tasks", b.TaskID) }
 	budgetB := func(t testing.TB) string { return fotoBaris(t, "budgets", b.BudgetID) }
 	handoverB := func(t testing.TB) string { return fotoBaris(t, "handovers", b.HandoverID) }
+	var anggotaB uint64
+	if err := dbTes.Table("project_members").Select("id").Where("project_id = ? AND user_id = ?", b.ID, b.Member.ID).Scan(&anggotaB).Error; err != nil || anggotaB == 0 {
+		t.Fatalf("anggota project B tidak ditemukan: %v", err)
+	}
+	anggotaBData := func(t testing.TB) string { return fotoBaris(t, "project_members", anggotaB) }
 
 	daftar := []kasus{
 		// Baca
@@ -108,17 +115,21 @@ func TestObjekProjectLainTidakBisaDiakses(t *testing.T) {
 		{"PM kembalikan handover B", a.PM, http.MethodPatch,
 			fmt.Sprintf("%s/handovers/%d/returned", dasar, b.HandoverID),
 			map[string]any{"reason": "dikembalikan dari A", "version": 1}, handoverB},
+		{"PM ubah peran anggota B", a.PM, http.MethodPatch,
+			fmt.Sprintf("%s/members/%d/role", dasar, anggotaB),
+			map[string]any{"project_role": "OBSERVER"}, anggotaBData},
 
 		// Hapus, paling akhir supaya kasus lain tetap punya objek B.
 		{"PM hapus task B", a.PM, http.MethodDelete,
 			fmt.Sprintf("%s/tasks/%d", dasar, b.TaskID), nil, taskB},
 		{"PM hapus milestone B", a.PM, http.MethodDelete,
 			fmt.Sprintf("%s/milestones/%d", dasar, b.MilestoneID), nil, milestoneB},
+		{"PM keluarkan anggota B", a.PM, http.MethodDelete,
+			fmt.Sprintf("%s/members/%d", dasar, anggotaB), nil, anggotaBData},
 	}
 
 	for _, k := range daftar {
 		t.Run(k.nama, func(t *testing.T) {
-			bugDiketahui(t, "objek milik project lain bisa diakses lewat ID di route /projects/:id/...")
 			var sebelum string
 			if k.data != nil {
 				sebelum = k.data(t)
@@ -134,10 +145,27 @@ func TestObjekProjectLainTidakBisaDiakses(t *testing.T) {
 	}
 }
 
+// TestObjekProjectSendiriTetapBisaDiakses menjadi kontrol untuk tes di atas:
+// pemeriksaan kepemilikan tidak boleh ikut menolak objek project sendiri.
+func TestObjekProjectSendiriTetapBisaDiakses(t *testing.T) {
+	a := uji.A
+	dasar := fmt.Sprintf("/api/v1/projects/%d", a.ID)
+	for _, k := range []struct {
+		nama  string
+		aktor userUji
+		path  string
+	}{
+		{"PM baca task A", a.PM, fmt.Sprintf("%s/tasks/%d", dasar, a.TaskID)},
+		{"MEMBER baca komentar task A", a.Member, fmt.Sprintf("%s/tasks/%d/comments", dasar, a.TaskID)},
+		{"MEMBER baca transaksi budget A", a.Member, fmt.Sprintf("%s/budget/%d/transactions", dasar, a.BudgetID)},
+	} {
+		harapKode(t, panggil(t, tokenUntuk(t, k.aktor), http.MethodGet, k.path, nil), http.StatusOK, k.nama)
+	}
+}
+
 // TestTanpaTokenDibalas401: token hilang atau kedaluwarsa harus 401, karena
 // frontend hanya mencoba refresh token saat menerima 401.
 func TestTanpaTokenDibalas401(t *testing.T) {
-	bugDiketahui(t, "ErrUnauthorized dipetakan ke 403, refresh token di frontend tidak terpicu")
 	t.Run("tanpa token", func(t *testing.T) {
 		harapKode(t, panggil(t, "", http.MethodGet, "/api/v1/me", nil), http.StatusUnauthorized, "tanpa token")
 	})
@@ -150,9 +178,35 @@ func TestTanpaTokenDibalas401(t *testing.T) {
 	})
 }
 
+// TestObjekTerhapusProjectLainTetapDitolak: objek project B yang sudah
+// di-soft-delete tetap tidak boleh disentuh lewat project A.
+func TestObjekTerhapusProjectLainTetapDitolak(t *testing.T) {
+	if err := dbTes.Exec("UPDATE tasks SET deleted_at = now() WHERE id = ?", uji.B.TaskID).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { dbTes.Exec("UPDATE tasks SET deleted_at = NULL WHERE id = ?", uji.B.TaskID) })
+	sebelum := hitungBaris(t, "task_comments", "task_id", uji.B.TaskID)
+	path := fmt.Sprintf("/api/v1/projects/%d/tasks/%d/comments", uji.A.ID, uji.B.TaskID)
+	harapKode(t, panggil(t, tokenUntuk(t, uji.A.PM), http.MethodPost, path, map[string]any{"comment": "titip"}), http.StatusNotFound, "komentar di task B yang terhapus")
+	if sesudah := hitungBaris(t, "task_comments", "task_id", uji.B.TaskID); sesudah != sebelum {
+		t.Errorf("komentar task B berubah dari %s menjadi %s", sebelum, sesudah)
+	}
+}
+
+// TestCSRFGagalDibalas403: sesi masih sah, jadi CSRF yang tidak cocok tetap
+// 403 supaya frontend tidak mencoba refresh token.
+func TestCSRFGagalDibalas403(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/revoke-sessions", nil)
+	req.Header.Set("Authorization", "Bearer "+tokenUntuk(t, uji.Admin))
+	req.AddCookie(&http.Cookie{Name: cookie.CSRFTokenCookie, Value: csrfUji})
+	req.Header.Set("X-CSRF-Token", "salah")
+	w := httptest.NewRecorder()
+	routerTes.ServeHTTP(w, req)
+	harapKode(t, w, http.StatusForbidden, "csrf tidak cocok")
+}
+
 // TestPMMembuatHandover: PM membuat serah terima untuk anggota project-nya.
 func TestPMMembuatHandover(t *testing.T) {
-	bugDiketahui(t, "tabel handovers tidak punya kolom created_by, insert gagal 500")
 	a := uji.A
 	w := panggil(t, tokenUntuk(t, a.PM), http.MethodPost,
 		fmt.Sprintf("/api/v1/projects/%d/handovers", a.ID),

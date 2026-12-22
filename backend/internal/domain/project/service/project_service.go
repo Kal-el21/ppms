@@ -24,6 +24,7 @@ type ProjectService interface {
 	GetDeadlineProjects(window string) ([]dto.ProjectDeadline, error)
 	Update(id uint64, req dto.UpdateProjectRequest) (*entity.Project, error)
 	ChangeStatus(id uint64, req dto.ChangeStatusRequest) (*entity.Project, error)
+	Delete(id uint64, deletedBy uint64) error
 	CalculateProgress(id uint64) (float64, error)
 	CalculateHealth(project *entity.Project, progress float64) string
 	RecalculateHealth(projectID uint64) error
@@ -221,6 +222,12 @@ func (s *projectService) RecalculateHealth(projectID uint64) error {
 
 	health := calculateProjectHealth(project, progress, time.Now())
 	return s.repo.UpdateHealth(projectID, health)
+}
+
+// Delete melakukan soft delete. Project yang sudah dihapus sudah ditolak
+// ProjectContextMiddleware, jadi di sini tidak dicek ulang.
+func (s *projectService) Delete(id uint64, deletedBy uint64) error {
+	return s.repo.Delete(id, deletedBy)
 }
 
 func (s *projectService) ChangeStatus(id uint64, req dto.ChangeStatusRequest) (*entity.Project, error) {

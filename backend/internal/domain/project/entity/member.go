@@ -27,7 +27,7 @@ type ProjectMember struct {
 	ProjectRole ProjectRole  `gorm:"not null" json:"project_role"`
 	Status      MemberStatus `gorm:"not null;default:ACTIVE" json:"status"`
 
-	JoinedAt time.Time  `json:"joined_at"`
+	JoinedAt time.Time  `gorm:"default:now()" json:"joined_at"`
 	LeftAt   *time.Time `json:"left_at,omitempty"`
 
 	StatusChangedBy *uint64    `json:"status_changed_by,omitempty"`

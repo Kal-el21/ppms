@@ -246,11 +246,18 @@ func (r *projectRepository) UpdateWithVersionCheck(project *entity.Project, expe
 	return result.RowsAffected, result.Error
 }
 
+// Delete men-soft-delete project beserta milestone, task, budget, dan
+// handover-nya dalam satu transaksi, supaya query yang hanya menyaring
+// deleted_at baris anak (dashboard, laporan, scheduler) ikut mengabaikannya.
+// Catatan: fitur pulihkan project nanti harus memulihkan isinya juga.
 func (r *projectRepository) Delete(id uint64, deletedBy uint64) error {
-	return r.db.Model(&entity.Project{}).
-		Where("id = ?", id).
-		Updates(map[string]interface{}{
-			"deleted_at": gorm.Expr("now()"),
-			"deleted_by": deletedBy,
-		}).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		tandai := map[string]interface{}{"deleted_at": gorm.Expr("now()"), "deleted_by": deletedBy}
+		for _, tabel := range []string{"milestones", "tasks", "budgets", "handovers"} {
+			if err := tx.Table(tabel).Where("project_id = ? AND deleted_at IS NULL", id).Updates(tandai).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Model(&entity.Project{}).Where("id = ?", id).Updates(tandai).Error
+	})
 }

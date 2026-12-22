@@ -528,13 +528,17 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 		// All routes under /projects/:id share the ProjectContextMiddleware which
 		// validates membership and injects project_role into the Gin context.
 		projectDetail := protected.Group("/projects/:id")
-		projectDetail.Use(middleware.ProjectContextMiddleware(memberRepository))
+		projectDetail.Use(middleware.ProjectContextMiddleware(db, memberRepository))
 		{
 			// Project
 			projectDetail.GET("", projectHdl.GetByID)
 			projectDetail.PUT("",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
 				projectHdl.Update,
+			)
+			projectDetail.DELETE("",
+				middleware.RequireSystemRole("ADMIN"),
+				projectHdl.Delete,
 			)
 			projectDetail.PATCH("/status",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
@@ -549,10 +553,12 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 			)
 			projectDetail.PATCH("/members/:memberId/role",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
+				middleware.ObjekMilikProject(db, "project_members", "memberId"),
 				memberHdl.ChangeRole,
 			)
 			projectDetail.DELETE("/members/:memberId",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
+				middleware.ObjekMilikProject(db, "project_members", "memberId"),
 				memberHdl.Remove,
 			)
 
@@ -597,7 +603,8 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 
 		// ── Milestone Detail ──────────────────────────────────────────────────
 		milestoneDetail := protected.Group("/projects/:id/milestones/:milestoneId")
-		milestoneDetail.Use(middleware.ProjectContextMiddleware(memberRepository))
+		milestoneDetail.Use(middleware.ProjectContextMiddleware(db, memberRepository),
+			middleware.ObjekMilikProject(db, "milestones", "milestoneId"))
 		{
 			milestoneDetail.PUT("",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
@@ -617,7 +624,8 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 		// MEMBER is allowed on status/progress/comments; the service layer applies
 		// the "assigned only" restriction for MEMBERs automatically.
 		taskDetail := protected.Group("/projects/:id/tasks/:taskId")
-		taskDetail.Use(middleware.ProjectContextMiddleware(memberRepository))
+		taskDetail.Use(middleware.ProjectContextMiddleware(db, memberRepository),
+			middleware.ObjekMilikProject(db, "tasks", "taskId"))
 		{
 			taskDetail.GET("", taskHdl.GetByID)
 			taskDetail.PUT("",
@@ -649,7 +657,8 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 
 		// ── Budget Detail (Transactions) ──────────────────────────────────────
 		budgetDetail := protected.Group("/projects/:id/budget/:budgetId")
-		budgetDetail.Use(middleware.ProjectContextMiddleware(memberRepository))
+		budgetDetail.Use(middleware.ProjectContextMiddleware(db, memberRepository),
+			middleware.ObjekMilikProject(db, "budgets", "budgetId"))
 		{
 			budgetDetail.PUT("",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
@@ -665,7 +674,8 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 
 		// ── Handover Detail ───────────────────────────────────────────────────
 		handoverDetail := protected.Group("/projects/:id/handovers/:handoverId")
-		handoverDetail.Use(middleware.ProjectContextMiddleware(memberRepository))
+		handoverDetail.Use(middleware.ProjectContextMiddleware(db, memberRepository),
+			middleware.ObjekMilikProject(db, "handovers", "handoverId"))
 		{
 			handoverDetail.PATCH("/received", handoverHdl.MarkReceived)
 			handoverDetail.PATCH("/returned",

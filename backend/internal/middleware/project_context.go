@@ -8,12 +8,14 @@ import (
 	apperrors "github.com/Kal-el21/backend/internal/shared/errors"
 	"github.com/Kal-el21/backend/internal/shared/response"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // ProjectContextMiddleware memvalidasi project membership dan project role,
 // lalu inject project_id dan project_role ke context.
 // ADMIN bypass: tetap lolos walau bukan member project.
-func ProjectContextMiddleware(memberRepo projectrepo.MemberRepository) gin.HandlerFunc {
+// Project yang tidak ada atau sudah dihapus dibalas 404, termasuk untuk ADMIN.
+func ProjectContextMiddleware(db *gorm.DB, memberRepo projectrepo.MemberRepository) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		projectIDStr := c.Param("id")
 		if projectIDStr == "" {
@@ -24,6 +26,18 @@ func ProjectContextMiddleware(memberRepo projectrepo.MemberRepository) gin.Handl
 		if err != nil {
 			response.Error(c, apperrors.New(apperrors.ErrValidation, "invalid project id"))
 			c.AbortWithStatus(http.StatusBadRequest)
+			return
+		}
+
+		var aktif int64
+		if err := db.Table("projects").Where("id = ? AND deleted_at IS NULL", projectID).Count(&aktif).Error; err != nil {
+			response.Error(c, err)
+			c.Abort()
+			return
+		}
+		if aktif == 0 {
+			response.Error(c, apperrors.New(apperrors.ErrNotFound, "project not found"))
+			c.Abort()
 			return
 		}
 
@@ -49,6 +63,38 @@ func ProjectContextMiddleware(memberRepo projectrepo.MemberRepository) gin.Handl
 		c.Set("project_role", string(member.ProjectRole))
 		c.Set("project_member_id", member.ID)
 
+		c.Next()
+	}
+}
+
+// ObjekMilikProject memastikan objek di parameter URL (mis. :milestoneId)
+// benar-benar milik project :id. Dipasang setelah ProjectContextMiddleware.
+// Objek milik project lain dibalas 404, sama seperti objek yang tidak ada.
+// Berlaku juga untuk ADMIN.
+//
+// project_id dibaca langsung dari tabel, termasuk baris yang sudah
+// di-soft-delete, supaya objek terhapus milik project lain tetap ditolak.
+// ID yang sama sekali tidak ada diteruskan agar pemeriksaan peran tetap jalan
+// lebih dulu dan handler yang membalas 404.
+func ObjekMilikProject(db *gorm.DB, tabel, param string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, err := strconv.ParseUint(c.Param(param), 10, 64)
+		if err != nil {
+			response.Error(c, apperrors.New(apperrors.ErrValidation, "invalid "+param))
+			c.Abort()
+			return
+		}
+		var projectIDs []uint64
+		if err := db.Table(tabel).Where("id = ?", id).Pluck("project_id", &projectIDs).Error; err != nil {
+			response.Error(c, err)
+			c.Abort()
+			return
+		}
+		if len(projectIDs) > 0 && projectIDs[0] != c.GetUint64("project_id") {
+			response.Error(c, apperrors.New(apperrors.ErrNotFound, "resource not found"))
+			c.Abort()
+			return
+		}
 		c.Next()
 	}
 }

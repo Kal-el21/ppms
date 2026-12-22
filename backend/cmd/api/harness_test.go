@@ -319,12 +319,8 @@ func buatDataUji() error {
 			SenderID:    p.PM.ID,
 			ReceiverID:  &p.Member.ID,
 			Description: "Serah terima " + kode,
-			CreatedBy:   p.PM.ID,
 		}
-		// Catatan: tabel handovers tidak punya kolom created_by walau entity
-		// memilikinya, jadi kolom itu dilewati di sini. Ganti ke Create biasa
-		// setelah migrasinya diperbaiki.
-		if err := dbTes.Omit("CreatedBy").Create(&ho).Error; err != nil {
+		if err := dbTes.Create(&ho).Error; err != nil {
 			return p, fmt.Errorf("handover %s: %w", kode, err)
 		}
 		p.HandoverID = ho.ID
@@ -390,10 +386,7 @@ func harapKode(t testing.TB, w *httptest.ResponseRecorder, kode int, konteks str
 // dan data uji terbaca lewat API.
 func TestHarness(t *testing.T) {
 	harapKode(t, panggil(t, "", http.MethodGet, "/health", nil), http.StatusOK, "health")
-	// Kode status penolakan (401 vs 403) diuji tersendiri; di sini cukup ditolak.
-	if w := panggil(t, "", http.MethodGet, "/api/v1/me", nil); w.Code != http.StatusUnauthorized && w.Code != http.StatusForbidden {
-		t.Errorf("me tanpa token: status %d, harap ditolak; body: %s", w.Code, w.Body.String())
-	}
+	harapKode(t, panggil(t, "", http.MethodGet, "/api/v1/me", nil), http.StatusUnauthorized, "me tanpa token")
 	harapKode(t, panggil(t, tokenUntuk(t, uji.Admin), http.MethodGet, "/api/v1/me", nil), http.StatusOK, "me admin")
 
 	path := fmt.Sprintf("/api/v1/projects/%d", uji.A.ID)
