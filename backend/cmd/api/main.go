@@ -13,6 +13,7 @@ import (
 	"github.com/Kal-el21/backend/internal/middleware"
 	"github.com/Kal-el21/backend/internal/shared/logger"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	// ── Auth ─────────────────────────────────────────────────────────────────
 	authhandler "github.com/Kal-el21/backend/internal/domain/auth/handler"
@@ -114,17 +115,34 @@ func main() {
 	}
 
 	// =========================================================================
-	// 3. EVENT BUS
-	// =========================================================================
-	eventBus := events.NewBus()
-
-	// =========================================================================
-	// 4. MINIO CLIENT
+	// 3. MINIO CLIENT
 	// =========================================================================
 	minioClient, err := minioclient.NewClient(cfg)
 	if err != nil {
 		logger.Log.Fatal().Err(err).Msg("failed to initialize minio client")
 	}
+
+	router := NewRouter(cfg, db, minioClient)
+
+	// =========================================================================
+	// 4. START SERVER
+	// =========================================================================
+	addr := fmt.Sprintf(":%s", cfg.AppPort)
+	logger.Log.Info().Msgf("PPMS backend starting on %s (env=%s)", addr, cfg.AppEnv)
+
+	if err := router.Run(addr); err != nil {
+		logger.Log.Fatal().Err(err).Msg("server failed to start")
+	}
+}
+
+// NewRouter menyusun repository, service, handler, event subscriber, dan
+// seluruh route. Dipisah dari main() supaya tes API bisa membuat router yang
+// sama persis dengan server sungguhan.
+func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client) *gin.Engine {
+	// =========================================================================
+	// EVENT BUS
+	// =========================================================================
+	eventBus := events.NewBus()
 
 	// =========================================================================
 	// 5. AUDIT SERVICE
@@ -731,13 +749,5 @@ func main() {
 		protected.GET("/search", searchHdl.Search)
 	}
 
-	// =========================================================================
-	// 14. START SERVER
-	// =========================================================================
-	addr := fmt.Sprintf(":%s", cfg.AppPort)
-	logger.Log.Info().Msgf("PPMS backend starting on %s (env=%s)", addr, cfg.AppEnv)
-
-	if err := router.Run(addr); err != nil {
-		logger.Log.Fatal().Err(err).Msg("server failed to start")
-	}
+	return router
 }
