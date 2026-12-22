@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 
 	"github.com/Kal-el21/backend/internal/domain/auth/jwt"
+	"github.com/Kal-el21/backend/internal/shared/cookie"
 	"github.com/google/uuid"
 )
 
@@ -154,7 +156,6 @@ func TestObjekProjectSendiriTetapBisaDiakses(t *testing.T) {
 // TestTanpaTokenDibalas401: token hilang atau kedaluwarsa harus 401, karena
 // frontend hanya mencoba refresh token saat menerima 401.
 func TestTanpaTokenDibalas401(t *testing.T) {
-	bugDiketahui(t, "ErrUnauthorized dipetakan ke 403, refresh token di frontend tidak terpicu")
 	t.Run("tanpa token", func(t *testing.T) {
 		harapKode(t, panggil(t, "", http.MethodGet, "/api/v1/me", nil), http.StatusUnauthorized, "tanpa token")
 	})
@@ -180,6 +181,18 @@ func TestObjekTerhapusProjectLainTetapDitolak(t *testing.T) {
 	if sesudah := hitungBaris(t, "task_comments", "task_id", uji.B.TaskID); sesudah != sebelum {
 		t.Errorf("komentar task B berubah dari %s menjadi %s", sebelum, sesudah)
 	}
+}
+
+// TestCSRFGagalDibalas403: sesi masih sah, jadi CSRF yang tidak cocok tetap
+// 403 supaya frontend tidak mencoba refresh token.
+func TestCSRFGagalDibalas403(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/revoke-sessions", nil)
+	req.Header.Set("Authorization", "Bearer "+tokenUntuk(t, uji.Admin))
+	req.AddCookie(&http.Cookie{Name: cookie.CSRFTokenCookie, Value: csrfUji})
+	req.Header.Set("X-CSRF-Token", "salah")
+	w := httptest.NewRecorder()
+	routerTes.ServeHTTP(w, req)
+	harapKode(t, w, http.StatusForbidden, "csrf tidak cocok")
 }
 
 // TestPMMembuatHandover: PM membuat serah terima untuk anggota project-nya.

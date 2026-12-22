@@ -17,6 +17,7 @@ export const errorMessageMap: Record<string, string> = {
   FILE_TOO_LARGE: "Ukuran file melebihi batas maksimal 25MB.",
   UNSUPPORTED_FILE_TYPE: "Jenis file tidak didukung.",
   DUPLICATE_ENTRY: "Data ini sudah pernah dikirim sebelumnya.",
+  CSRF_INVALID: "Permintaan ditolak karena token keamanan tidak cocok, silakan muat ulang halaman.",
   INTERNAL_ERROR: "Terjadi kesalahan pada server, silakan coba lagi.",
 };
 

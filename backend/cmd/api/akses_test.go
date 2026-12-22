@@ -81,12 +81,12 @@ func TestRoutePublikTerdaftar(t *testing.T) {
 }
 
 // TestSemuaRouteButuhLogin memastikan setiap route selain routePublik menolak
-// request tanpa token. Route baru otomatis ikut teruji.
+// request tanpa token dengan 401. Route baru otomatis ikut teruji.
 func TestSemuaRouteButuhLogin(t *testing.T) {
 	for _, r := range routeBerpengaman() {
 		w := panggil(t, "", r.Method, isiPath(r.Path), nil)
-		if !ditolak(w.Code) {
-			t.Errorf("%s bisa diakses tanpa login (status %d)", r, w.Code)
+		if w.Code != http.StatusUnauthorized {
+			t.Errorf("%s tanpa login: status %d, harap 401", r, w.Code)
 		}
 	}
 }
