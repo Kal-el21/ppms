@@ -118,7 +118,6 @@ func TestObjekProjectLainTidakBisaDiakses(t *testing.T) {
 
 	for _, k := range daftar {
 		t.Run(k.nama, func(t *testing.T) {
-			bugDiketahui(t, "objek milik project lain bisa diakses lewat ID di route /projects/:id/...")
 			var sebelum string
 			if k.data != nil {
 				sebelum = k.data(t)
@@ -131,6 +130,24 @@ func TestObjekProjectLainTidakBisaDiakses(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestObjekProjectSendiriTetapBisaDiakses menjadi kontrol untuk tes di atas:
+// pemeriksaan kepemilikan tidak boleh ikut menolak objek project sendiri.
+func TestObjekProjectSendiriTetapBisaDiakses(t *testing.T) {
+	a := uji.A
+	dasar := fmt.Sprintf("/api/v1/projects/%d", a.ID)
+	for _, k := range []struct {
+		nama  string
+		aktor userUji
+		path  string
+	}{
+		{"PM baca task A", a.PM, fmt.Sprintf("%s/tasks/%d", dasar, a.TaskID)},
+		{"MEMBER baca komentar task A", a.Member, fmt.Sprintf("%s/tasks/%d/comments", dasar, a.TaskID)},
+		{"MEMBER baca transaksi budget A", a.Member, fmt.Sprintf("%s/budget/%d/transactions", dasar, a.BudgetID)},
+	} {
+		harapKode(t, panggil(t, tokenUntuk(t, k.aktor), http.MethodGet, k.path, nil), http.StatusOK, k.nama)
 	}
 }
 

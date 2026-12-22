@@ -53,6 +53,29 @@ func ProjectContextMiddleware(memberRepo projectrepo.MemberRepository) gin.Handl
 	}
 }
 
+// ObjekMilikProject memastikan objek di parameter URL (mis. :milestoneId)
+// benar-benar milik project :id. Dipasang setelah ProjectContextMiddleware.
+// Objek milik project lain dibalas 404, sama seperti objek yang tidak ada.
+// Berlaku juga untuk ADMIN. Objek yang tidak ditemukan diteruskan supaya
+// pemeriksaan peran tetap jalan lebih dulu dan handler yang membalas 404.
+func ObjekMilikProject(param string, cariProject func(id uint64) (projectID uint64, ada bool)) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, err := strconv.ParseUint(c.Param(param), 10, 64)
+		if err != nil {
+			response.Error(c, apperrors.New(apperrors.ErrValidation, "invalid "+param))
+			c.Abort()
+			return
+		}
+		projectID, ada := cariProject(id)
+		if ada && projectID != c.GetUint64("project_id") {
+			response.Error(c, apperrors.New(apperrors.ErrNotFound, "resource not found"))
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
 // RequireProjectRole memvalidasi project_role dari context yang sudah di-set
 // oleh ProjectContextMiddleware. ADMIN_OVERRIDE selalu lolos.
 func RequireProjectRole(allowedRoles ...string) gin.HandlerFunc {
