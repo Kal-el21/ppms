@@ -30,7 +30,7 @@ type BudgetTransaction struct {
 	Reason      string `json:"reason"`
 	Description string `json:"description"`
 
-	TransactionDate time.Time `json:"transaction_date"`
+	TransactionDate time.Time `gorm:"default:now()" json:"transaction_date"`
 
 	IdempotencyKey *string `gorm:"unique" json:"idempotency_key,omitempty"`
 
