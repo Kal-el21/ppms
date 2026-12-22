@@ -1,11 +1,15 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 
+	budgetentity "github.com/Kal-el21/backend/internal/domain/budget/entity"
+	handoverentity "github.com/Kal-el21/backend/internal/domain/handover/entity"
+	milestoneentity "github.com/Kal-el21/backend/internal/domain/milestone/entity"
 	projectentity "github.com/Kal-el21/backend/internal/domain/project/entity"
 	taskentity "github.com/Kal-el21/backend/internal/domain/task/entity"
 )
@@ -77,5 +81,50 @@ func TestIsiProjectTerhapusTidakTerjangkau(t *testing.T) {
 	harapKode(t, w, http.StatusOK, "cari task")
 	if strings.Contains(w.Body.String(), "Zebrapelangi") {
 		t.Errorf("task di project terhapus muncul di pencarian: %s", w.Body.String())
+	}
+}
+
+// TestHapusProjectIkutMenghapusIsinya: milestone, task, budget, dan handover
+// ikut di-soft-delete, jadi dashboard tidak lagi menghitungnya.
+func TestHapusProjectIkutMenghapusIsinya(t *testing.T) {
+	id := projectSekaliPakai(t, "ISI2")
+	isi := []any{
+		&milestoneentity.Milestone{ProjectID: id, Name: "M isi"},
+		&taskentity.Task{ProjectID: id, Title: "T isi", CreatedBy: uji.A.PM.ID},
+		&budgetentity.Budget{ProjectID: id, BudgetName: "B isi", AllocatedBudget: 1000, CreatedBy: uji.A.PM.ID},
+		&handoverentity.Handover{ProjectID: id, SenderID: uji.A.PM.ID, Description: "H isi"},
+	}
+	for _, o := range isi {
+		if err := dbTes.Create(o).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	totalTask := func() float64 {
+		w := panggil(t, tokenUntuk(t, uji.Admin), http.MethodGet, "/api/v1/dashboard", nil)
+		harapKode(t, w, http.StatusOK, "dashboard")
+		var r struct {
+			Data struct {
+				TotalTasks float64 `json:"total_tasks"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &r); err != nil {
+			t.Fatal(err)
+		}
+		return r.Data.TotalTasks
+	}
+	sebelum := totalTask()
+
+	harapKode(t, panggil(t, tokenUntuk(t, uji.Admin), http.MethodDelete, fmt.Sprintf("/api/v1/projects/%d", id), nil), http.StatusOK, "hapus project")
+
+	for _, tabel := range []string{"milestones", "tasks", "budgets", "handovers"} {
+		var aktif int64
+		dbTes.Table(tabel).Where("project_id = ? AND (deleted_at IS NULL OR deleted_by IS DISTINCT FROM ?)", id, uji.Admin.ID).Count(&aktif)
+		if aktif != 0 {
+			t.Errorf("%s: %d baris tidak ikut terhapus oleh admin", tabel, aktif)
+		}
+	}
+	if sesudah := totalTask(); sesudah != sebelum-1 {
+		t.Errorf("total task dashboard %v, harap %v", sesudah, sebelum-1)
 	}
 }

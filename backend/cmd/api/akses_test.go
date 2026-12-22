@@ -121,8 +121,11 @@ func TestFotoHakAkses(t *testing.T) {
 			if w := panggil(t, token[p.nama], r.Method, isiPath(r.Path), nil); !ditolak(w.Code) {
 				lolos = append(lolos, p.nama)
 			}
-			// DELETE /projects/:id menghapus project A; pulihkan supaya
-			// pemanggilan berikutnya tetap memakai project yang aktif.
+			// DELETE /projects/:id menghapus project A beserta isinya; pulihkan
+			// supaya pemanggilan berikutnya tetap memakai project yang aktif.
+			for _, tabel := range []string{"milestones", "tasks", "budgets", "handovers"} {
+				dbTes.Exec("UPDATE "+tabel+" SET deleted_at = NULL, deleted_by = NULL WHERE project_id = ?", uji.A.ID)
+			}
 			dbTes.Exec("UPDATE projects SET deleted_at = NULL, deleted_by = NULL WHERE id = ?", uji.A.ID)
 		}
 		isi := "-"
