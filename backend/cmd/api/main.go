@@ -553,10 +553,12 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 			)
 			projectDetail.PATCH("/members/:memberId/role",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
+				middleware.ObjekMilikProject(db, "project_members", "memberId"),
 				memberHdl.ChangeRole,
 			)
 			projectDetail.DELETE("/members/:memberId",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
+				middleware.ObjekMilikProject(db, "project_members", "memberId"),
 				memberHdl.Remove,
 			)
 

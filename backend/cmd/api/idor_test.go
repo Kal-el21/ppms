@@ -63,6 +63,11 @@ func TestObjekProjectLainTidakBisaDiakses(t *testing.T) {
 	taskB := func(t testing.TB) string { return fotoBaris(t, "tasks", b.TaskID) }
 	budgetB := func(t testing.TB) string { return fotoBaris(t, "budgets", b.BudgetID) }
 	handoverB := func(t testing.TB) string { return fotoBaris(t, "handovers", b.HandoverID) }
+	var anggotaB uint64
+	if err := dbTes.Table("project_members").Select("id").Where("project_id = ? AND user_id = ?", b.ID, b.Member.ID).Scan(&anggotaB).Error; err != nil || anggotaB == 0 {
+		t.Fatalf("anggota project B tidak ditemukan: %v", err)
+	}
+	anggotaBData := func(t testing.TB) string { return fotoBaris(t, "project_members", anggotaB) }
 
 	daftar := []kasus{
 		// Baca
@@ -110,12 +115,17 @@ func TestObjekProjectLainTidakBisaDiakses(t *testing.T) {
 		{"PM kembalikan handover B", a.PM, http.MethodPatch,
 			fmt.Sprintf("%s/handovers/%d/returned", dasar, b.HandoverID),
 			map[string]any{"reason": "dikembalikan dari A", "version": 1}, handoverB},
+		{"PM ubah peran anggota B", a.PM, http.MethodPatch,
+			fmt.Sprintf("%s/members/%d/role", dasar, anggotaB),
+			map[string]any{"project_role": "OBSERVER"}, anggotaBData},
 
 		// Hapus, paling akhir supaya kasus lain tetap punya objek B.
 		{"PM hapus task B", a.PM, http.MethodDelete,
 			fmt.Sprintf("%s/tasks/%d", dasar, b.TaskID), nil, taskB},
 		{"PM hapus milestone B", a.PM, http.MethodDelete,
 			fmt.Sprintf("%s/milestones/%d", dasar, b.MilestoneID), nil, milestoneB},
+		{"PM keluarkan anggota B", a.PM, http.MethodDelete,
+			fmt.Sprintf("%s/members/%d", dasar, anggotaB), nil, anggotaBData},
 	}
 
 	for _, k := range daftar {
