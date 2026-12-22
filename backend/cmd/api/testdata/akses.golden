@@ -1,0 +1,94 @@
+# Peran yang lolos pengaman tiap endpoint. Tanda - berarti tidak ada.
+# PM dan MEMBER adalah anggota project A; USER bukan anggota project mana pun.
+# Dibuat oleh: go test ./cmd/api -run TestFotoHakAkses -update
+DELETE /api/v1/admin/budget-years/:id: ADMIN
+DELETE /api/v1/attachments/:id: ADMIN USER VIEWER PM MEMBER
+DELETE /api/v1/divisions/:id: ADMIN
+DELETE /api/v1/project-requests/:id: ADMIN USER PM MEMBER
+DELETE /api/v1/projects/:id/members/:memberId: ADMIN PM
+DELETE /api/v1/projects/:id/milestones/:milestoneId: ADMIN PM
+DELETE /api/v1/projects/:id/tasks/:taskId: ADMIN PM
+DELETE /api/v1/users/:id: ADMIN
+GET /api/v1/admin/budget-years: ADMIN
+GET /api/v1/admin/budget-years/:id: ADMIN
+GET /api/v1/admin/export: ADMIN
+GET /api/v1/approval-workflows: ADMIN
+GET /api/v1/approval-workflows/:id: ADMIN
+GET /api/v1/approval-workflows/:id/levels: ADMIN
+GET /api/v1/attachments: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/attachments/:id/download: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/attachments/:id/versions: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/audit-logs: ADMIN
+GET /api/v1/dashboard: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/divisions: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/divisions/:id: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/me: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/notifications: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/notifications/preferences: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/project-requests: ADMIN USER PM MEMBER
+GET /api/v1/project-requests/:id: ADMIN USER PM MEMBER
+GET /api/v1/project-requests/:id/approvals: ADMIN USER PM MEMBER
+GET /api/v1/project-requests/:id/revisions: ADMIN USER PM MEMBER
+GET /api/v1/projects: ADMIN USER PM MEMBER
+GET /api/v1/projects/:id: ADMIN PM MEMBER
+GET /api/v1/projects/:id/budget: ADMIN PM MEMBER
+GET /api/v1/projects/:id/budget/:budgetId/transactions: ADMIN PM MEMBER
+GET /api/v1/projects/:id/handovers: ADMIN PM MEMBER
+GET /api/v1/projects/:id/members: ADMIN PM MEMBER
+GET /api/v1/projects/:id/milestones: ADMIN PM MEMBER
+GET /api/v1/projects/:id/tasks: ADMIN PM MEMBER
+GET /api/v1/projects/:id/tasks/:taskId: ADMIN PM MEMBER
+GET /api/v1/projects/:id/tasks/:taskId/comments: ADMIN PM MEMBER
+GET /api/v1/projects/deadline: ADMIN USER PM MEMBER
+GET /api/v1/search: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/users: ADMIN
+GET /api/v1/users/:id: ADMIN
+PATCH /api/v1/notifications/:id/read: ADMIN USER VIEWER PM MEMBER
+PATCH /api/v1/notifications/read-all: ADMIN USER VIEWER PM MEMBER
+PATCH /api/v1/projects/:id/handovers/:handoverId/received: ADMIN PM MEMBER
+PATCH /api/v1/projects/:id/handovers/:handoverId/returned: ADMIN PM
+PATCH /api/v1/projects/:id/members/:memberId/role: ADMIN PM
+PATCH /api/v1/projects/:id/milestones/:milestoneId/status: ADMIN PM
+PATCH /api/v1/projects/:id/milestones/reorder: ADMIN PM
+PATCH /api/v1/projects/:id/status: ADMIN PM
+PATCH /api/v1/projects/:id/tasks/:taskId/progress: ADMIN PM MEMBER
+PATCH /api/v1/projects/:id/tasks/:taskId/status: ADMIN PM MEMBER
+PATCH /api/v1/users/:id/role: ADMIN
+POST /api/v1/admin/budget-years: ADMIN
+POST /api/v1/admin/import: ADMIN
+POST /api/v1/admin/projects: ADMIN
+POST /api/v1/approval-workflows: ADMIN
+POST /api/v1/approval-workflows/:id/levels: ADMIN
+POST /api/v1/attachments: ADMIN USER VIEWER PM MEMBER
+POST /api/v1/auth/change-password: ADMIN USER VIEWER PM MEMBER
+POST /api/v1/auth/revoke-sessions: ADMIN USER VIEWER PM MEMBER
+POST /api/v1/divisions: ADMIN
+POST /api/v1/me/photo: ADMIN USER VIEWER PM MEMBER
+POST /api/v1/me/toggle-2fa: ADMIN USER VIEWER PM MEMBER
+POST /api/v1/me/toggle-email-notification: ADMIN USER VIEWER PM MEMBER
+POST /api/v1/project-requests: ADMIN USER PM MEMBER
+POST /api/v1/project-requests/:id/review: ADMIN
+POST /api/v1/project-requests/:id/revise: ADMIN USER PM MEMBER
+POST /api/v1/project-requests/:id/submit: ADMIN USER PM MEMBER
+POST /api/v1/projects/:id/budget: ADMIN PM
+POST /api/v1/projects/:id/budget/:budgetId/transactions: ADMIN PM
+POST /api/v1/projects/:id/handovers: ADMIN PM
+POST /api/v1/projects/:id/members: ADMIN PM
+POST /api/v1/projects/:id/milestones: ADMIN PM
+POST /api/v1/projects/:id/reports/generate: ADMIN PM
+POST /api/v1/projects/:id/tasks: ADMIN PM
+POST /api/v1/projects/:id/tasks/:taskId/assignees: ADMIN PM
+POST /api/v1/projects/:id/tasks/:taskId/comments: ADMIN PM MEMBER
+POST /api/v1/reports/generate: ADMIN
+POST /api/v1/users: ADMIN
+POST /api/v1/users/:id/restore: ADMIN
+PUT /api/v1/admin/budget-years/:id: ADMIN
+PUT /api/v1/divisions/:id: ADMIN
+PUT /api/v1/me: ADMIN USER VIEWER PM MEMBER
+PUT /api/v1/notifications/preferences: ADMIN USER VIEWER PM MEMBER
+PUT /api/v1/project-requests/:id: ADMIN USER PM MEMBER
+PUT /api/v1/projects/:id: ADMIN PM
+PUT /api/v1/projects/:id/budget/:budgetId: ADMIN PM
+PUT /api/v1/projects/:id/milestones/:milestoneId: ADMIN PM
+PUT /api/v1/projects/:id/tasks/:taskId: ADMIN PM
+PUT /api/v1/users/:id: ADMIN
