@@ -28,7 +28,6 @@ type Handover struct {
 
 	Status HandoverStatus `gorm:"not null;default:PENDING" json:"status"`
 
-	CreatedBy uint64 `gorm:"not null" json:"created_by"`
 	UpdatedBy *uint64 `json:"updated_by,omitempty"`
 	DeletedBy *uint64 `json:"deleted_by,omitempty"`
 

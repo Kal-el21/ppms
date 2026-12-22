@@ -197,7 +197,6 @@ func TestCSRFGagalDibalas403(t *testing.T) {
 
 // TestPMMembuatHandover: PM membuat serah terima untuk anggota project-nya.
 func TestPMMembuatHandover(t *testing.T) {
-	bugDiketahui(t, "tabel handovers tidak punya kolom created_by, insert gagal 500")
 	a := uji.A
 	w := panggil(t, tokenUntuk(t, a.PM), http.MethodPost,
 		fmt.Sprintf("/api/v1/projects/%d/handovers", a.ID),

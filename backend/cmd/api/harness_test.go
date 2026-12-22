@@ -319,12 +319,8 @@ func buatDataUji() error {
 			SenderID:    p.PM.ID,
 			ReceiverID:  &p.Member.ID,
 			Description: "Serah terima " + kode,
-			CreatedBy:   p.PM.ID,
 		}
-		// Catatan: tabel handovers tidak punya kolom created_by walau entity
-		// memilikinya, jadi kolom itu dilewati di sini. Ganti ke Create biasa
-		// setelah migrasinya diperbaiki.
-		if err := dbTes.Omit("CreatedBy").Create(&ho).Error; err != nil {
+		if err := dbTes.Create(&ho).Error; err != nil {
 			return p, fmt.Errorf("handover %s: %w", kode, err)
 		}
 		p.HandoverID = ho.ID
