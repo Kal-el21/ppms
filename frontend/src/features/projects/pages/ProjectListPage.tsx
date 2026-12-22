@@ -163,7 +163,7 @@ function ProjectListContent() {
             <TableDensityToggle value={density} onChange={setDensity} />
             <BulkActionsDropdown
               selectedCount={selectedCount}
-              onDelete={handleBulkDelete}
+              onDelete={isAdmin ? handleBulkDelete : undefined}
             />
             {isAdmin && (
               <Button variant="outline" size="sm" onClick={() => navigate("/projects/new")}>

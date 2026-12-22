@@ -14,7 +14,8 @@ import (
 // ProjectContextMiddleware memvalidasi project membership dan project role,
 // lalu inject project_id dan project_role ke context.
 // ADMIN bypass: tetap lolos walau bukan member project.
-func ProjectContextMiddleware(memberRepo projectrepo.MemberRepository) gin.HandlerFunc {
+// Project yang tidak ada atau sudah dihapus dibalas 404, termasuk untuk ADMIN.
+func ProjectContextMiddleware(db *gorm.DB, memberRepo projectrepo.MemberRepository) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		projectIDStr := c.Param("id")
 		if projectIDStr == "" {
@@ -25,6 +26,18 @@ func ProjectContextMiddleware(memberRepo projectrepo.MemberRepository) gin.Handl
 		if err != nil {
 			response.Error(c, apperrors.New(apperrors.ErrValidation, "invalid project id"))
 			c.AbortWithStatus(http.StatusBadRequest)
+			return
+		}
+
+		var aktif int64
+		if err := db.Table("projects").Where("id = ? AND deleted_at IS NULL", projectID).Count(&aktif).Error; err != nil {
+			response.Error(c, err)
+			c.Abort()
+			return
+		}
+		if aktif == 0 {
+			response.Error(c, apperrors.New(apperrors.ErrNotFound, "project not found"))
+			c.Abort()
 			return
 		}
 

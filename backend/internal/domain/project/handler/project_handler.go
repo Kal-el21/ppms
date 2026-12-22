@@ -157,6 +157,30 @@ func (h *ProjectHandler) ChangeStatus(c *gin.Context) {
 	response.Success(c, http.StatusOK, h.buildProjectResponse(*project), "project status updated successfully")
 }
 
+func (h *ProjectHandler) Delete(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		response.Error(c, apperrors.New(apperrors.ErrValidation, "invalid project id"))
+		return
+	}
+
+	actorID := c.GetUint64("user_id")
+	if err := h.service.Delete(id, actorID); err != nil {
+		response.Error(c, err)
+		return
+	}
+
+	h.auditSvc.Log(auditservice.LogParams{
+		UserID:     &actorID,
+		Module:     "project",
+		Action:     "DELETE_PROJECT",
+		EntityType: "PROJECT",
+		EntityID:   &id,
+	})
+
+	response.Success(c, http.StatusOK, nil, "project deleted successfully")
+}
+
 func (h *ProjectHandler) CreateDirect(c *gin.Context) {
 	var req dto.CreateProjectDirectRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
