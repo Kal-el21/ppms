@@ -377,6 +377,8 @@ Akses:
 
 **Polymorphic Attachment:** Tabel `attachments` menggunakan `(entity_type, entity_id)` untuk menghubungkan ke berbagai entitas. Composite index `idx_attachments_entity` memastikan query tetap performant.
 
+**Akses per project:** Semua route `/projects/:id/...` melewati `ProjectContextMiddleware`. Project yang tidak ada atau sudah dihapus dibalas 404, termasuk untuk ADMIN. Untuk route dengan ID objek (`/milestones/:milestoneId`, `/tasks/:taskId`, `/budget/:budgetId`, `/handovers/:handoverId`), `ObjekMilikProject` memastikan objek itu milik project `:id`; objek milik project lain, termasuk yang sudah dihapus, dibalas 404. Route baru dengan pola ini cukup dipasang di grup yang sama.
+
 **Idempotency:** Kolom `budget_transactions.idempotency_key` (UNIQUE) mencegah transaksi duplikat akibat retry atau double-click. Jika key sudah ada, service mengembalikan transaksi yang ada tanpa insert baru.
 
 ### 6.3 Migration
@@ -513,12 +515,13 @@ Production:   https://api.ppms.yourcompany.com/api/v1
 | `INVALID_STATE_TRANSITION` | 400 | Transisi status tidak valid |
 | `NOT_FOUND` | 404 | Resource tidak ditemukan |
 | `VALIDATION_ERROR` | 400 | Data input tidak valid |
-| `UNAUTHORIZED` | 403 | Token tidak valid atau expired |
+| `UNAUTHORIZED` | 401 | Token tidak ada, tidak valid, atau expired. Frontend memperbarui token otomatis saat menerima 401 |
 | `CONFLICT` | 409 | Optimistic locking conflict (version mismatch) |
 | `RATE_LIMITED` | 429 | Terlalu banyak request |
 | `FILE_TOO_LARGE` | 400 | File melebihi 25MB |
 | `UNSUPPORTED_FILE_TYPE` | 400 | MIME type tidak diizinkan |
 | `DUPLICATE_ENTRY` | 409 | Idempotency key sudah dipakai |
+| `CSRF_INVALID` | 403 | Cookie `ppms_csrf_token` tidak ada atau tidak sama dengan header `X-CSRF-Token` |
 | `INTERNAL_ERROR` | 500 | Server error |
 
 ### 8.4 Endpoint Summary
@@ -600,6 +603,7 @@ Production:   https://api.ppms.yourcompany.com/api/v1
 | GET | `/projects/:id` | Member / ADMIN |
 | PUT | `/projects/:id` | PROJECT_MANAGER / ADMIN |
 | PATCH | `/projects/:id/status` | PROJECT_MANAGER / ADMIN |
+| DELETE | `/projects/:id` | ADMIN (soft delete) |
 
 #### Member Management
 | Method | Path | Role |
