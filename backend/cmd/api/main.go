@@ -598,13 +598,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 		// ── Milestone Detail ──────────────────────────────────────────────────
 		milestoneDetail := protected.Group("/projects/:id/milestones/:milestoneId")
 		milestoneDetail.Use(middleware.ProjectContextMiddleware(memberRepository),
-			middleware.ObjekMilikProject("milestoneId", func(id uint64) (uint64, bool) {
-				objek, err := milestoneRepository.FindByID(id)
-				if err != nil {
-					return 0, false
-				}
-				return objek.ProjectID, true
-			}))
+			middleware.ObjekMilikProject(db, "milestones", "milestoneId"))
 		{
 			milestoneDetail.PUT("",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
@@ -625,13 +619,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 		// the "assigned only" restriction for MEMBERs automatically.
 		taskDetail := protected.Group("/projects/:id/tasks/:taskId")
 		taskDetail.Use(middleware.ProjectContextMiddleware(memberRepository),
-			middleware.ObjekMilikProject("taskId", func(id uint64) (uint64, bool) {
-				objek, err := taskRepository.FindByID(id)
-				if err != nil {
-					return 0, false
-				}
-				return objek.ProjectID, true
-			}))
+			middleware.ObjekMilikProject(db, "tasks", "taskId"))
 		{
 			taskDetail.GET("", taskHdl.GetByID)
 			taskDetail.PUT("",
@@ -664,13 +652,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 		// ── Budget Detail (Transactions) ──────────────────────────────────────
 		budgetDetail := protected.Group("/projects/:id/budget/:budgetId")
 		budgetDetail.Use(middleware.ProjectContextMiddleware(memberRepository),
-			middleware.ObjekMilikProject("budgetId", func(id uint64) (uint64, bool) {
-				objek, err := budgetRepository.FindByID(id)
-				if err != nil {
-					return 0, false
-				}
-				return objek.ProjectID, true
-			}))
+			middleware.ObjekMilikProject(db, "budgets", "budgetId"))
 		{
 			budgetDetail.PUT("",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
@@ -687,13 +669,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 		// ── Handover Detail ───────────────────────────────────────────────────
 		handoverDetail := protected.Group("/projects/:id/handovers/:handoverId")
 		handoverDetail.Use(middleware.ProjectContextMiddleware(memberRepository),
-			middleware.ObjekMilikProject("handoverId", func(id uint64) (uint64, bool) {
-				objek, err := handoverRepository.FindByID(id)
-				if err != nil {
-					return 0, false
-				}
-				return objek.ProjectID, true
-			}))
+			middleware.ObjekMilikProject(db, "handovers", "handoverId"))
 		{
 			handoverDetail.PATCH("/received", handoverHdl.MarkReceived)
 			handoverDetail.PATCH("/returned",

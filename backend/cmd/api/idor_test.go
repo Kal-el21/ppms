@@ -167,6 +167,21 @@ func TestTanpaTokenDibalas401(t *testing.T) {
 	})
 }
 
+// TestObjekTerhapusProjectLainTetapDitolak: objek project B yang sudah
+// di-soft-delete tetap tidak boleh disentuh lewat project A.
+func TestObjekTerhapusProjectLainTetapDitolak(t *testing.T) {
+	if err := dbTes.Exec("UPDATE tasks SET deleted_at = now() WHERE id = ?", uji.B.TaskID).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { dbTes.Exec("UPDATE tasks SET deleted_at = NULL WHERE id = ?", uji.B.TaskID) })
+	sebelum := hitungBaris(t, "task_comments", "task_id", uji.B.TaskID)
+	path := fmt.Sprintf("/api/v1/projects/%d/tasks/%d/comments", uji.A.ID, uji.B.TaskID)
+	harapKode(t, panggil(t, tokenUntuk(t, uji.A.PM), http.MethodPost, path, map[string]any{"comment": "titip"}), http.StatusNotFound, "komentar di task B yang terhapus")
+	if sesudah := hitungBaris(t, "task_comments", "task_id", uji.B.TaskID); sesudah != sebelum {
+		t.Errorf("komentar task B berubah dari %s menjadi %s", sebelum, sesudah)
+	}
+}
+
 // TestPMMembuatHandover: PM membuat serah terima untuk anggota project-nya.
 func TestPMMembuatHandover(t *testing.T) {
 	bugDiketahui(t, "tabel handovers tidak punya kolom created_by, insert gagal 500")

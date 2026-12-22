@@ -8,6 +8,7 @@ import (
 	apperrors "github.com/Kal-el21/backend/internal/shared/errors"
 	"github.com/Kal-el21/backend/internal/shared/response"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // ProjectContextMiddleware memvalidasi project membership dan project role,
@@ -56,9 +57,13 @@ func ProjectContextMiddleware(memberRepo projectrepo.MemberRepository) gin.Handl
 // ObjekMilikProject memastikan objek di parameter URL (mis. :milestoneId)
 // benar-benar milik project :id. Dipasang setelah ProjectContextMiddleware.
 // Objek milik project lain dibalas 404, sama seperti objek yang tidak ada.
-// Berlaku juga untuk ADMIN. Objek yang tidak ditemukan diteruskan supaya
-// pemeriksaan peran tetap jalan lebih dulu dan handler yang membalas 404.
-func ObjekMilikProject(param string, cariProject func(id uint64) (projectID uint64, ada bool)) gin.HandlerFunc {
+// Berlaku juga untuk ADMIN.
+//
+// project_id dibaca langsung dari tabel, termasuk baris yang sudah
+// di-soft-delete, supaya objek terhapus milik project lain tetap ditolak.
+// ID yang sama sekali tidak ada diteruskan agar pemeriksaan peran tetap jalan
+// lebih dulu dan handler yang membalas 404.
+func ObjekMilikProject(db *gorm.DB, tabel, param string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id, err := strconv.ParseUint(c.Param(param), 10, 64)
 		if err != nil {
@@ -66,8 +71,13 @@ func ObjekMilikProject(param string, cariProject func(id uint64) (projectID uint
 			c.Abort()
 			return
 		}
-		projectID, ada := cariProject(id)
-		if ada && projectID != c.GetUint64("project_id") {
+		var projectIDs []uint64
+		if err := db.Table(tabel).Where("id = ?", id).Pluck("project_id", &projectIDs).Error; err != nil {
+			response.Error(c, err)
+			c.Abort()
+			return
+		}
+		if len(projectIDs) > 0 && projectIDs[0] != c.GetUint64("project_id") {
 			response.Error(c, apperrors.New(apperrors.ErrNotFound, "resource not found"))
 			c.Abort()
 			return
