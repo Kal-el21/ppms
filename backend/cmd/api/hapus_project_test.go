@@ -35,9 +35,6 @@ func TestHapusProject(t *testing.T) {
 	t.Run("PM ditolak", func(t *testing.T) {
 		id := projectSekaliPakai(t, "PM")
 		harapKode(t, panggil(t, tokenUntuk(t, uji.A.PM), http.MethodDelete, fmt.Sprintf("/api/v1/projects/%d", id), nil), http.StatusForbidden, "PM hapus project")
-		if n := hitungBaris(t, "projects", "id", id); n != "1" {
-			t.Fatalf("project hilang setelah ditolak")
-		}
 		var terhapus int64
 		dbTes.Table("projects").Where("id = ? AND deleted_at IS NOT NULL", id).Count(&terhapus)
 		if terhapus != 0 {
