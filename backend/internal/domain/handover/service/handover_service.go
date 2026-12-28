@@ -16,7 +16,7 @@ type HandoverService interface {
 	Create(projectID uint64, senderID uint64, req dto.CreateHandoverRequest) (*entity.Handover, error)
 	GetByID(id uint64) (*entity.Handover, error)
 	GetByProjectID(projectID uint64, statusFilter string) ([]entity.Handover, error)
-	MarkReceived(id uint64, receiverID uint64, req dto.MarkReceivedRequest) (*entity.Handover, error)
+	MarkReceived(id uint64, receiverID uint64, projectRole string, req dto.MarkReceivedRequest) (*entity.Handover, error)
 	MarkReturned(id uint64, req dto.MarkReturnedRequest) (*entity.Handover, error)
 }
 
@@ -105,7 +105,7 @@ func (s *handoverService) GetByProjectID(projectID uint64, statusFilter string) 
 	return s.repo.FindByProjectID(projectID, statusFilter)
 }
 
-func (s *handoverService) MarkReceived(id uint64, receiverID uint64, req dto.MarkReceivedRequest) (*entity.Handover, error) {
+func (s *handoverService) MarkReceived(id uint64, receiverID uint64, projectRole string, req dto.MarkReceivedRequest) (*entity.Handover, error) {
 	handover, err := s.GetByID(id)
 	if err != nil {
 		return nil, err
@@ -114,10 +114,13 @@ func (s *handoverService) MarkReceived(id uint64, receiverID uint64, req dto.Mar
 	if handover.Status != entity.StatusPending {
 		return nil, domainerrors.ErrInvalidStatusChange
 	}
-	// Serah terima tanpa penerima boleh dikonfirmasi anggota mana pun, yang
-	// lalu tercatat sebagai penerimanya.
+	// Serah terima tanpa penerima boleh dikonfirmasi anggota selain OBSERVER,
+	// yang lalu tercatat sebagai penerimanya.
 	if handover.ReceiverID != nil && *handover.ReceiverID != receiverID {
 		return nil, domainerrors.ErrNotReceiver
+	}
+	if handover.ReceiverID == nil && projectRole == "OBSERVER" {
+		return nil, domainerrors.ErrObserverCannotClaim
 	}
 
 	now := time.Now()

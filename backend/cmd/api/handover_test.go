@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	handoverentity "github.com/Kal-el21/backend/internal/domain/handover/entity"
+	projectentity "github.com/Kal-el21/backend/internal/domain/project/entity"
 )
 
 // handoverBaru membuat serah terima PENDING di project A dari PM ke penerima.
@@ -38,6 +39,20 @@ func TestKonfirmasiHandoverHanyaOlehPenerima(t *testing.T) {
 	t.Run("penerima berhasil", func(t *testing.T) {
 		id := handoverBaru(t, &uji.A.Member.ID)
 		harapKode(t, panggil(t, tokenUntuk(t, uji.A.Member), http.MethodPatch, path(id), versi), http.StatusOK, "MEMBER konfirmasi serah terimanya")
+	})
+
+	t.Run("OBSERVER tidak bisa mengambil serah terima tanpa penerima", func(t *testing.T) {
+		pengamat := projectentity.ProjectMember{ProjectID: uji.A.ID, UserID: uji.User.ID, ProjectRole: projectentity.RoleObserver, Status: projectentity.MemberActive}
+		if err := dbTes.Create(&pengamat).Error; err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { dbTes.Delete(&pengamat) })
+
+		id := handoverBaru(t, nil)
+		harapKode(t, panggil(t, tokenUntuk(t, uji.User), http.MethodPatch, path(id), versi), http.StatusForbidden, "OBSERVER ambil serah terima tanpa penerima")
+
+		ditujukan := handoverBaru(t, &uji.User.ID)
+		harapKode(t, panggil(t, tokenUntuk(t, uji.User), http.MethodPatch, path(ditujukan), versi), http.StatusOK, "OBSERVER konfirmasi serah terima untuknya")
 	})
 
 	t.Run("tanpa penerima, anggota menjadi penerima", func(t *testing.T) {
