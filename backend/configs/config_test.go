@@ -1,6 +1,7 @@
 package configs
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -9,6 +10,7 @@ func TestCekRahasiaProduction(t *testing.T) {
 	kuat := strings.Repeat("a", 32)
 	aman := func() Config {
 		return Config{
+			appEnvDiset:      true,
 			AppEnv:           "production",
 			JWTAccessSecret:  kuat,
 			JWTRefreshSecret: strings.Repeat("b", 32),
@@ -57,8 +59,29 @@ func TestCekRahasiaProduction(t *testing.T) {
 }
 
 func TestCekRahasiaDevelopmentBolehBawaan(t *testing.T) {
-	c := Config{AppEnv: "development", JWTAccessSecret: "secret", JWTRefreshSecret: "secret", MinioAccessKey: "minioadmin", MinioSecretKey: "minioadmin"}
+	c := Config{appEnvDiset: true, AppEnv: "development", JWTAccessSecret: "secret", JWTRefreshSecret: "secret", MinioAccessKey: "minioadmin", MinioSecretKey: "minioadmin"}
 	if err := c.CekRahasia(); err != nil {
 		t.Fatalf("development seharusnya boleh memakai nilai bawaan: %v", err)
+	}
+}
+
+// APP_ENV yang lupa diisi tidak boleh membuat secret bawaan lolos.
+func TestLoadTanpaAPPENVDicekSepertiProduction(t *testing.T) {
+	t.Setenv("APP_ENV", "x")
+	os.Unsetenv("APP_ENV")
+	for _, k := range []string{"JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY"} {
+		t.Setenv(k, "x")
+		os.Unsetenv(k)
+	}
+	err := Load().CekRahasia()
+	if err == nil || !strings.Contains(err.Error(), "APP_ENV tidak diisi") {
+		t.Fatalf("APP_ENV kosong dengan secret bawaan harus ditolak, dapat: %v", err)
+	}
+}
+
+func TestCookieSecureMengikutiAPPENVTanpaPeduliHurufBesar(t *testing.T) {
+	t.Setenv("APP_ENV", "Production")
+	if !Load().CookieSecure {
+		t.Fatal("APP_ENV=Production harus mengaktifkan cookie Secure")
 	}
 }
