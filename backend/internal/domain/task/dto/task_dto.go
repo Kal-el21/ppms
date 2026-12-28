@@ -52,5 +52,5 @@ type TaskResponse struct {
 	DueDate     *time.Time `json:"due_date"`
 	CompletedAt *time.Time `json:"completed_at,omitempty"`
 	Version     int        `json:"version"`
-	Assignees   []uint64   `json:"assignee_ids,omitempty"`
+	Assignees   []uint64   `json:"assignee_ids"`
 }

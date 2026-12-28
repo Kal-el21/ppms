@@ -15,6 +15,7 @@ import (
 type TaskService interface {
 	Create(projectID uint64, createdBy uint64, req dto.CreateTaskRequest) (*entity.Task, error)
 	GetByID(id uint64) (*entity.Task, error)
+	GetDetail(id uint64) (*dto.TaskResponse, error)
 	GetByProjectID(projectID uint64) ([]dto.TaskResponse, error)
 	Update(id uint64, req dto.UpdateTaskRequest) (*entity.Task, error)
 	ChangeStatus(id uint64, userID uint64, isAssignedOnly bool, req dto.ChangeTaskStatusRequest) (*entity.Task, error)
@@ -86,30 +87,45 @@ func (s *taskService) GetByProjectID(projectID uint64) ([]dto.TaskResponse, erro
 	}
 
 	result := make([]dto.TaskResponse, len(tasks))
-	for i, t := range tasks {
-		assignees, _ := s.assigneeRepo.FindActiveByTaskID(t.ID)
-		assigneeIDs := make([]uint64, len(assignees))
-		for j, a := range assignees {
-			assigneeIDs[j] = a.UserID
-		}
-
-		result[i] = dto.TaskResponse{
-			ID:          t.ID,
-			ProjectID:   t.ProjectID,
-			MilestoneID: t.MilestoneID,
-			Title:       t.Title,
-			Description: t.Description,
-			Priority:    string(t.Priority),
-			Status:      string(t.Status),
-			Progress:    t.Progress,
-			StartDate:   t.StartDate,
-			DueDate:     t.DueDate,
-			Version:     t.Version,
-			Assignees:   assigneeIDs,
-		}
+	for i := range tasks {
+		result[i] = s.toResponse(&tasks[i])
 	}
 
 	return result, nil
+}
+
+// GetDetail sama dengan GetByID, tapi berbentuk respons API lengkap dengan assignee.
+func (s *taskService) GetDetail(id uint64) (*dto.TaskResponse, error) {
+	task, err := s.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+	res := s.toResponse(task)
+	return &res, nil
+}
+
+func (s *taskService) toResponse(t *entity.Task) dto.TaskResponse {
+	assignees, _ := s.assigneeRepo.FindActiveByTaskID(t.ID)
+	assigneeIDs := make([]uint64, len(assignees))
+	for j, a := range assignees {
+		assigneeIDs[j] = a.UserID
+	}
+
+	return dto.TaskResponse{
+		ID:          t.ID,
+		ProjectID:   t.ProjectID,
+		MilestoneID: t.MilestoneID,
+		Title:       t.Title,
+		Description: t.Description,
+		Priority:    string(t.Priority),
+		Status:      string(t.Status),
+		Progress:    t.Progress,
+		StartDate:   t.StartDate,
+		DueDate:     t.DueDate,
+		CompletedAt: t.CompletedAt,
+		Version:     t.Version,
+		Assignees:   assigneeIDs,
+	}
 }
 
 func (s *taskService) Update(id uint64, req dto.UpdateTaskRequest) (*entity.Task, error) {
