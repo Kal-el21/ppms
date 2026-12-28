@@ -434,6 +434,10 @@ Authorization: Bearer <access_token>
 
 Setiap kali refresh token digunakan, token tersebut langsung direvoke dan pasangan token baru diterbitkan. Ini mencegah replay attack jika token bocor.
 
+**Versi token.** Kolom `users.token_version` naik saat password diganti atau semua perangkat dikeluarkan (`POST /auth/revoke-sessions`). Access token membawa versi itu di claim `ver`, dan setiap sesi di `user_sessions` mencatat versi saat dibuat. Access token atau refresh dengan versi lama langsung ditolak 401, tanpa menunggu 15 menit. Token tanpa claim `ver` (terbit sebelum fitur ini) dibaca sebagai versi 0.
+
+Peran sistem dan divisi dibaca dari database di setiap request, bukan dari isi token, jadi perubahan peran oleh admin langsung berlaku.
+
 ### 7.3 Middleware Stack (per request)
 
 ```
@@ -546,8 +550,8 @@ Production:   https://api.ppms.yourcompany.com/api/v1
 #### Auth (Protected)
 | Method | Path | Deskripsi |
 |---|---|---|
-| POST | `/auth/change-password` | Ganti password, revoke semua sesi lain |
-| POST | `/auth/revoke-sessions` | Revoke semua sesi aktif |
+| POST | `/auth/change-password` | Ganti password, revoke semua sesi dan access token yang sudah terbit |
+| POST | `/auth/revoke-sessions` | Revoke semua sesi dan access token yang sudah terbit |
 
 #### Profile & Settings (Protected)
 | Method | Path | Deskripsi |
