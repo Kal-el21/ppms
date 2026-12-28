@@ -82,7 +82,7 @@ func (h *TaskHandler) GetByID(c *gin.Context) {
 		return
 	}
 
-	task, err := h.service.GetByID(taskID)
+	task, err := h.service.GetDetail(taskID)
 	if err != nil {
 		response.Error(c, err)
 		return
