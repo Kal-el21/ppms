@@ -33,6 +33,13 @@ func TestCekRahasiaProduction(t *testing.T) {
 		{"MinIO secret bawaan", func(c *Config) { c.MinioSecretKey = "minioadmin" }, "MINIO_SECRET_KEY"},
 		{"MinIO secret kosong", func(c *Config) { c.MinioSecretKey = "" }, "MINIO_SECRET_KEY"},
 		{"MinIO access bawaan", func(c *Config) { c.MinioAccessKey = "minioadmin" }, "MINIO_ACCESS_KEY"},
+		{"MinIO secret contoh .env.example", func(c *Config) { c.MinioSecretKey = "change_me_minio_secret" }, "MINIO_SECRET_KEY"},
+		{"MinIO secret pendek", func(c *Config) { c.MinioSecretKey = "pendek123" }, "MINIO_SECRET_KEY"},
+		{"MinIO access contoh .env.example", func(c *Config) { c.MinioAccessKey = "minio_admin" }, "MINIO_ACCESS_KEY"},
+		{"JWT contoh .env.example", func(c *Config) { c.JWTAccessSecret = "change_me_" + kuat }, "JWT_ACCESS_SECRET"},
+		{"APP_ENV huruf besar", func(c *Config) { c.AppEnv = "Production"; c.JWTAccessSecret = "secret" }, "JWT_ACCESS_SECRET"},
+		{"APP_ENV selain development dan test", func(c *Config) { c.AppEnv = "staging"; c.MinioSecretKey = "minioadmin" }, "MINIO_SECRET_KEY"},
+		{"APP_ENV kosong", func(c *Config) { c.AppEnv = ""; c.MinioSecretKey = "minioadmin" }, "MINIO_SECRET_KEY"},
 	}
 	for _, k := range kasus {
 		t.Run(k.nama, func(t *testing.T) {

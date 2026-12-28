@@ -100,31 +100,39 @@ func Load() *Config {
 	}
 }
 
-// CekRahasia menolak secret bawaan atau lemah saat APP_ENV=production.
-// Pesan error hanya menyebut nama env, tidak pernah nilainya.
+// CekRahasia menolak secret bawaan atau lemah kecuali APP_ENV development/test.
+// Nilai APP_ENV lain (production, staging, salah ketik) ikut dicek supaya
+// gagal aman. Pesan error hanya menyebut nama env, tidak pernah nilainya.
 func (c Config) CekRahasia() error {
-	if c.AppEnv != "production" {
+	switch strings.ToLower(strings.TrimSpace(c.AppEnv)) {
+	case "development", "test":
 		return nil
 	}
 	var salah []string
-	if c.JWTAccessSecret == "secret" || len(c.JWTAccessSecret) < 32 {
-		salah = append(salah, "JWT_ACCESS_SECRET (minimal 32 karakter, bukan nilai bawaan)")
+	if lemah(c.JWTAccessSecret, 32) {
+		salah = append(salah, "JWT_ACCESS_SECRET (minimal 32 karakter, bukan nilai bawaan atau contoh)")
 	}
-	if c.JWTRefreshSecret == "secret" || len(c.JWTRefreshSecret) < 32 {
-		salah = append(salah, "JWT_REFRESH_SECRET (minimal 32 karakter, bukan nilai bawaan)")
+	if lemah(c.JWTRefreshSecret, 32) {
+		salah = append(salah, "JWT_REFRESH_SECRET (minimal 32 karakter, bukan nilai bawaan atau contoh)")
 	} else if c.JWTRefreshSecret == c.JWTAccessSecret {
 		salah = append(salah, "JWT_REFRESH_SECRET (harus berbeda dari JWT_ACCESS_SECRET)")
 	}
-	if c.MinioAccessKey == "" || c.MinioAccessKey == "minioadmin" {
-		salah = append(salah, "MINIO_ACCESS_KEY (bukan nilai bawaan)")
+	if lemah(c.MinioAccessKey, 1) {
+		salah = append(salah, "MINIO_ACCESS_KEY (bukan nilai bawaan atau contoh)")
 	}
-	if c.MinioSecretKey == "" || c.MinioSecretKey == "minioadmin" {
-		salah = append(salah, "MINIO_SECRET_KEY (bukan nilai bawaan)")
+	if lemah(c.MinioSecretKey, 16) {
+		salah = append(salah, "MINIO_SECRET_KEY (minimal 16 karakter, bukan nilai bawaan atau contoh)")
 	}
 	if len(salah) > 0 {
-		return fmt.Errorf("konfigurasi production tidak aman: %s", strings.Join(salah, "; "))
+		return fmt.Errorf("konfigurasi tidak aman untuk APP_ENV=%q: %s", c.AppEnv, strings.Join(salah, "; "))
 	}
 	return nil
+}
+
+// lemah: kosong, terlalu pendek, nilai bawaan kode, atau nilai contoh .env.example.
+func lemah(v string, minPanjang int) bool {
+	k := strings.ToLower(v)
+	return len(v) < minPanjang || k == "secret" || k == "minioadmin" || k == "minio_admin" || strings.HasPrefix(k, "change_me")
 }
 
 func getEnv(key, fallback string) string {
