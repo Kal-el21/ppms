@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Kal-el21/backend/internal/domain/auth/jwt"
 	userentity "github.com/Kal-el21/backend/internal/domain/user/entity"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -69,5 +70,11 @@ func TestWajibGantiPasswordMemblokirSampaiDiganti(t *testing.T) {
 	if wajibGanti(t, "id", u.ID) {
 		t.Fatal("tanda wajib ganti password harus mati setelah password diganti")
 	}
-	harapKode(t, panggil(t, token, http.MethodGet, "/api/v1/projects", nil), http.StatusOK, "endpoint biasa setelah ganti password")
+	// Token lama ditolak karena versi token naik; token baru (versi 1) dipakai sesudahnya.
+	harapKode(t, panggil(t, token, http.MethodGet, "/api/v1/projects", nil), http.StatusUnauthorized, "token lama setelah ganti password")
+	baru, err := jwt.GenerateAccessToken(u.ID, string(userentity.RoleAdmin), nil, 1, cfgTes.JWTAccessSecret, 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	harapKode(t, panggil(t, baru, http.MethodGet, "/api/v1/projects", nil), http.StatusOK, "endpoint biasa setelah ganti password")
 }

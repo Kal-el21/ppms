@@ -11,14 +11,17 @@ type Claims struct {
 	UserID     uint64  `json:"user_id"`
 	SystemRole string  `json:"system_role"`
 	DivisionID *uint64 `json:"division_id"`
+	// Version harus sama dengan users.token_version; token tanpa claim ini dibaca 0.
+	Version int `json:"ver"`
 	jwt.RegisteredClaims
 }
 
-func GenerateAccessToken(userID uint64, systemRole string, divisionID *uint64, secret string, expiryMinutes int) (string, error) {
+func GenerateAccessToken(userID uint64, systemRole string, divisionID *uint64, version int, secret string, expiryMinutes int) (string, error) {
 	claims := Claims{
 		UserID:     userID,
 		SystemRole: systemRole,
 		DivisionID: divisionID,
+		Version:    version,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expiryMinutes) * time.Minute)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),

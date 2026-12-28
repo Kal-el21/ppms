@@ -287,7 +287,7 @@ func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult,
 		return nil, err
 	}
 
-	newAccessToken, err := jwt.GenerateAccessToken(user.ID, string(user.SystemRole), user.DivisionID, s.cfg.JWTAccessSecret, s.cfg.JWTAccessExpiryMinutes)
+	newAccessToken, err := jwt.GenerateAccessToken(user.ID, string(user.SystemRole), user.DivisionID, user.TokenVersion, s.cfg.JWTAccessSecret, s.cfg.JWTAccessExpiryMinutes)
 	if err != nil {
 		return nil, err
 	}
@@ -352,6 +352,7 @@ func (s *authService) ChangePassword(userID uint64, req dto.ChangePasswordReques
 
 	user.PasswordHash = string(newHash)
 	user.MustChangePassword = false
+	user.TokenVersion++
 	user.Version++
 
 	if err := s.userRepo.Update(user); err != nil {
@@ -362,11 +363,15 @@ func (s *authService) ChangePassword(userID uint64, req dto.ChangePasswordReques
 }
 
 func (s *authService) RevokeAllSessions(userID uint64, reason string) error {
+	// Naikkan versi token supaya access token yang sudah terbit ikut ditolak.
+	if err := s.userRepo.UpdateField(userID, "token_version", gormerrors.Expr("token_version + 1")); err != nil {
+		return err
+	}
 	return s.sessionRepo.RevokeAllByUserID(userID, reason)
 }
 
 func (s *authService) createSessionAndTokens(user *userentity.User, ipAddress, deviceInfo string) (*LoginResult, error) {
-	accessToken, err := jwt.GenerateAccessToken(user.ID, string(user.SystemRole), user.DivisionID, s.cfg.JWTAccessSecret, s.cfg.JWTAccessExpiryMinutes)
+	accessToken, err := jwt.GenerateAccessToken(user.ID, string(user.SystemRole), user.DivisionID, user.TokenVersion, s.cfg.JWTAccessSecret, s.cfg.JWTAccessExpiryMinutes)
 	if err != nil {
 		return nil, err
 	}
