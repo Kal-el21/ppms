@@ -283,6 +283,12 @@ func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult,
 		return nil, domainerrors.ErrUserInactive
 	}
 
+	// Sesi dari versi token lama (mis. rotasi yang berbalapan dengan pencabutan
+	// semua sesi) tidak boleh dipakai lagi.
+	if session.TokenVersion != user.TokenVersion {
+		return nil, domainerrors.ErrSessionRevoked
+	}
+
 	if err := s.sessionRepo.RevokeByID(session.ID, "rotated"); err != nil {
 		return nil, err
 	}
@@ -300,6 +306,7 @@ func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult,
 	newSession := &entity.UserSession{
 		UserID:           user.ID,
 		RefreshTokenHash: hashToken(newRefreshToken),
+		TokenVersion:     user.TokenVersion,
 		DeviceInfo:       session.DeviceInfo,
 		IPAddress:        session.IPAddress,
 		ExpiresAt:        time.Now().AddDate(0, 0, s.cfg.JWTRefreshExpiryDays),
@@ -350,12 +357,7 @@ func (s *authService) ChangePassword(userID uint64, req dto.ChangePasswordReques
 		return err
 	}
 
-	user.PasswordHash = string(newHash)
-	user.MustChangePassword = false
-	user.TokenVersion++
-	user.Version++
-
-	if err := s.userRepo.Update(user); err != nil {
+	if err := s.userRepo.GantiPassword(userID, string(newHash)); err != nil {
 		return err
 	}
 
@@ -384,6 +386,7 @@ func (s *authService) createSessionAndTokens(user *userentity.User, ipAddress, d
 	session := &entity.UserSession{
 		UserID:           user.ID,
 		RefreshTokenHash: hashToken(refreshToken),
+		TokenVersion:     user.TokenVersion,
 		DeviceInfo:       deviceInfo,
 		IPAddress:        ipAddress,
 		ExpiresAt:        time.Now().AddDate(0, 0, s.cfg.JWTRefreshExpiryDays),
