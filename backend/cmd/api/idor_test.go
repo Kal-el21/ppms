@@ -170,7 +170,7 @@ func TestTanpaTokenDibalas401(t *testing.T) {
 		harapKode(t, panggil(t, "", http.MethodGet, "/api/v1/me", nil), http.StatusUnauthorized, "tanpa token")
 	})
 	t.Run("token kedaluwarsa", func(t *testing.T) {
-		kedaluwarsa, err := jwt.GenerateAccessToken(uji.Admin.ID, string(uji.Admin.Peran), nil, cfgTes.JWTAccessSecret, -1)
+		kedaluwarsa, err := jwt.GenerateAccessToken(uji.Admin.ID, string(uji.Admin.Peran), nil, 0, cfgTes.JWTAccessSecret, -1)
 		if err != nil {
 			t.Fatal(err)
 		}

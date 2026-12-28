@@ -48,6 +48,13 @@ func AuthMiddleware(cfg *configs.Config, userRepo userrepo.UserRepository) gin.H
 			return
 		}
 
+		// Versi naik saat password diganti atau semua perangkat dikeluarkan.
+		if claims.Version != user.TokenVersion {
+			response.Error(c, apperrors.New(apperrors.ErrUnauthorized, "access token has been revoked"))
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+
 		// Selama wajib ganti password, hanya profil sendiri dan ganti password yang dibuka.
 		rute := c.Request.Method + " " + c.FullPath()
 		if user.MustChangePassword && rute != "GET /api/v1/me" && rute != "POST /api/v1/auth/change-password" {
@@ -57,8 +64,9 @@ func AuthMiddleware(cfg *configs.Config, userRepo userrepo.UserRepository) gin.H
 		}
 
 		c.Set("user_id", claims.UserID)
-		c.Set("system_role", claims.SystemRole)
-		c.Set("division_id", claims.DivisionID)
+		// Peran dan divisi dari database, bukan dari token, supaya perubahan langsung berlaku.
+		c.Set("system_role", string(user.SystemRole))
+		c.Set("division_id", user.DivisionID)
 
 		c.Next()
 	}

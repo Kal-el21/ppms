@@ -7,6 +7,7 @@ type UserSession struct {
 	UserID uint64 `gorm:"not null" json:"user_id"`
 
 	RefreshTokenHash string `gorm:"not null" json:"-"`
+	TokenVersion     int    `gorm:"default:0" json:"-"`
 	DeviceInfo       string `json:"device_info"`
 	IPAddress        string `json:"ip_address"`
 

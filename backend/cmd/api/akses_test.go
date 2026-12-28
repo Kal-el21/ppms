@@ -127,6 +127,8 @@ func TestFotoHakAkses(t *testing.T) {
 				dbTes.Exec("UPDATE "+tabel+" SET deleted_at = NULL, deleted_by = NULL WHERE project_id = ?", uji.A.ID)
 			}
 			dbTes.Exec("UPDATE projects SET deleted_at = NULL, deleted_by = NULL WHERE id = ?", uji.A.ID)
+			// POST /auth/revoke-sessions menaikkan versi token user uji; kembalikan supaya token tes tetap berlaku.
+			dbTes.Exec("UPDATE users SET token_version = 0")
 		}
 		isi := "-"
 		if len(lolos) > 0 {

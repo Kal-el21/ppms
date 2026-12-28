@@ -35,6 +35,7 @@ type User struct {
 	TwoFAEnabled             bool    `gorm:"default:false" json:"two_fa_enabled"`
 	EmailNotificationEnabled bool    `gorm:"default:true" json:"email_notification_enabled"`
 	MustChangePassword       bool    `gorm:"default:false" json:"must_change_password"`
+	TokenVersion             int     `gorm:"default:0" json:"-"`
 }
 
 func (User) TableName() string {

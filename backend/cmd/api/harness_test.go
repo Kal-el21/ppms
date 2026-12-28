@@ -342,7 +342,7 @@ func buatDataUji() error {
 // token dan mengecek user ke database.
 func tokenUntuk(t testing.TB, u userUji) string {
 	t.Helper()
-	token, err := jwt.GenerateAccessToken(u.ID, string(u.Peran), nil, cfgTes.JWTAccessSecret, 15)
+	token, err := jwt.GenerateAccessToken(u.ID, string(u.Peran), nil, 0, cfgTes.JWTAccessSecret, 15)
 	if err != nil {
 		t.Fatalf("membuat token: %v", err)
 	}

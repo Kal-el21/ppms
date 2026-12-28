@@ -15,6 +15,7 @@ type UserRepository interface {
 	Deactivate(id uint64) error
 	Restore(id uint64) error
 	UpdateField(id uint64, field string, value interface{}) error
+	GantiPassword(id uint64, hashLama, hashBaru string) (bool, error)
 }
 
 type userRepository struct {
@@ -73,8 +74,25 @@ func (r *userRepository) FindAll(page, limit int) ([]entity.User, int64, error) 
 	return users, total, err
 }
 
+// Update tidak menulis kolom keamanan, supaya salinan user yang dibaca sebelum
+// ganti password tidak mengembalikan password atau versi token lama.
 func (r *userRepository) Update(user *entity.User) error {
-	return r.db.Save(user).Error
+	return r.db.Omit("password_hash", "token_version", "must_change_password").Save(user).Error
+}
+
+// GantiPassword mengganti password dan menaikkan versi token dalam satu UPDATE.
+// Hanya berlaku kalau hash di database masih hashLama (yang tadi diverifikasi);
+// false berarti password sudah diganti proses lain lebih dulu.
+func (r *userRepository) GantiPassword(id uint64, hashLama, hashBaru string) (bool, error) {
+	res := r.db.Model(&entity.User{}).
+		Where("id = ? AND password_hash = ?", id, hashLama).
+		Updates(map[string]interface{}{
+			"password_hash":        hashBaru,
+			"must_change_password": false,
+			"token_version":        gorm.Expr("token_version + 1"),
+			"version":              gorm.Expr("version + 1"),
+		})
+	return res.RowsAffected == 1, res.Error
 }
 
 func (r *userRepository) Deactivate(id uint64) error {

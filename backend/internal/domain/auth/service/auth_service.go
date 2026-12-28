@@ -283,11 +283,17 @@ func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult,
 		return nil, domainerrors.ErrUserInactive
 	}
 
+	// Sesi dari versi token lama (mis. rotasi yang berbalapan dengan pencabutan
+	// semua sesi) tidak boleh dipakai lagi.
+	if session.TokenVersion != user.TokenVersion {
+		return nil, domainerrors.ErrSessionRevoked
+	}
+
 	if err := s.sessionRepo.RevokeByID(session.ID, "rotated"); err != nil {
 		return nil, err
 	}
 
-	newAccessToken, err := jwt.GenerateAccessToken(user.ID, string(user.SystemRole), user.DivisionID, s.cfg.JWTAccessSecret, s.cfg.JWTAccessExpiryMinutes)
+	newAccessToken, err := jwt.GenerateAccessToken(user.ID, string(user.SystemRole), user.DivisionID, user.TokenVersion, s.cfg.JWTAccessSecret, s.cfg.JWTAccessExpiryMinutes)
 	if err != nil {
 		return nil, err
 	}
@@ -300,6 +306,7 @@ func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult,
 	newSession := &entity.UserSession{
 		UserID:           user.ID,
 		RefreshTokenHash: hashToken(newRefreshToken),
+		TokenVersion:     user.TokenVersion,
 		DeviceInfo:       session.DeviceInfo,
 		IPAddress:        session.IPAddress,
 		ExpiresAt:        time.Now().AddDate(0, 0, s.cfg.JWTRefreshExpiryDays),
@@ -350,23 +357,27 @@ func (s *authService) ChangePassword(userID uint64, req dto.ChangePasswordReques
 		return err
 	}
 
-	user.PasswordHash = string(newHash)
-	user.MustChangePassword = false
-	user.Version++
-
-	if err := s.userRepo.Update(user); err != nil {
+	berhasil, err := s.userRepo.GantiPassword(userID, user.PasswordHash, string(newHash))
+	if err != nil {
 		return err
+	}
+	if !berhasil {
+		return domainerrors.ErrWrongOldPassword
 	}
 
 	return s.sessionRepo.RevokeAllByUserID(userID, "password_changed")
 }
 
 func (s *authService) RevokeAllSessions(userID uint64, reason string) error {
+	// Naikkan versi token supaya access token yang sudah terbit ikut ditolak.
+	if err := s.userRepo.UpdateField(userID, "token_version", gormerrors.Expr("token_version + 1")); err != nil {
+		return err
+	}
 	return s.sessionRepo.RevokeAllByUserID(userID, reason)
 }
 
 func (s *authService) createSessionAndTokens(user *userentity.User, ipAddress, deviceInfo string) (*LoginResult, error) {
-	accessToken, err := jwt.GenerateAccessToken(user.ID, string(user.SystemRole), user.DivisionID, s.cfg.JWTAccessSecret, s.cfg.JWTAccessExpiryMinutes)
+	accessToken, err := jwt.GenerateAccessToken(user.ID, string(user.SystemRole), user.DivisionID, user.TokenVersion, s.cfg.JWTAccessSecret, s.cfg.JWTAccessExpiryMinutes)
 	if err != nil {
 		return nil, err
 	}
@@ -379,6 +390,7 @@ func (s *authService) createSessionAndTokens(user *userentity.User, ipAddress, d
 	session := &entity.UserSession{
 		UserID:           user.ID,
 		RefreshTokenHash: hashToken(refreshToken),
+		TokenVersion:     user.TokenVersion,
 		DeviceInfo:       deviceInfo,
 		IPAddress:        ipAddress,
 		ExpiresAt:        time.Now().AddDate(0, 0, s.cfg.JWTRefreshExpiryDays),
