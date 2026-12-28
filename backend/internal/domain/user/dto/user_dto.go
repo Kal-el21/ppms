@@ -38,4 +38,5 @@ type UserResponse struct {
 	ProfilePhotoURL          *string `json:"profile_photo_url,omitempty"`
 	TwoFAEnabled             bool    `json:"two_fa_enabled"`
 	EmailNotificationEnabled bool    `json:"email_notification_enabled"`
+	MustChangePassword       bool    `json:"must_change_password"`
 }

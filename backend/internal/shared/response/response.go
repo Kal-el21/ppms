@@ -48,7 +48,8 @@ func Error(c *gin.Context, err error) {
 func mapCodeToStatus(code apperrors.ErrorCode) int {
 	switch code {
 	case apperrors.ErrInsufficientSystemRole, apperrors.ErrInsufficientProjectRole,
-		apperrors.ErrNotProjectMember, apperrors.ErrResourceNotOwned, apperrors.ErrCSRFInvalid:
+		apperrors.ErrNotProjectMember, apperrors.ErrResourceNotOwned, apperrors.ErrCSRFInvalid,
+		apperrors.ErrPasswordChangeRequired:
 		return http.StatusForbidden
 	case apperrors.ErrUnauthorized:
 		return http.StatusUnauthorized

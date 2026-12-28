@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../features/auth/context/AuthContext";
 import type { SystemRole } from "../types";
 
@@ -19,10 +19,15 @@ function PageLoader() {
 
 export default function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading, user } = useAuth();
+  const { pathname } = useLocation();
 
   if (isLoading) return <PageLoader />;
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
+
+  if (user?.must_change_password && pathname !== "/ganti-password") {
+    return <Navigate to="/ganti-password" replace />;
+  }
 
   if (allowedRoles && user && !allowedRoles.includes(user.system_role)) {
     return <Navigate to="/dashboard" replace />;

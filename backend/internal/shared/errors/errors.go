@@ -29,6 +29,8 @@ const (
 
 	// CSRF gagal tetap 403: sesinya masih sah, jadi frontend tidak perlu refresh token.
 	ErrCSRFInvalid ErrorCode = "CSRF_INVALID"
+	// ErrPasswordChangeRequired: user wajib mengganti password sebelum memakai endpoint lain.
+	ErrPasswordChangeRequired ErrorCode = "PASSWORD_CHANGE_REQUIRED"
 )
 
 type AppError struct {

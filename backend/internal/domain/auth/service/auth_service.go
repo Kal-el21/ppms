@@ -346,6 +346,7 @@ func (s *authService) ChangePassword(userID uint64, req dto.ChangePasswordReques
 	}
 
 	user.PasswordHash = string(newHash)
+	user.MustChangePassword = false
 	user.Version++
 
 	if err := s.userRepo.Update(user); err != nil {
@@ -386,11 +387,12 @@ func (s *authService) createSessionAndTokens(user *userentity.User, ipAddress, d
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
 		User: dto.UserSummary{
-			ID:         user.ID,
-			FullName:   user.FullName,
-			Email:      user.Email,
-			SystemRole: string(user.SystemRole),
-			DivisionID: user.DivisionID,
+			ID:                 user.ID,
+			FullName:           user.FullName,
+			Email:              user.Email,
+			SystemRole:         string(user.SystemRole),
+			DivisionID:         user.DivisionID,
+			MustChangePassword: user.MustChangePassword,
 		},
 	}, nil
 }

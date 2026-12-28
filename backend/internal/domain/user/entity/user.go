@@ -34,6 +34,7 @@ type User struct {
 	ProfilePhotoURL          *string `json:"profile_photo_url,omitempty"`
 	TwoFAEnabled             bool    `gorm:"default:false" json:"two_fa_enabled"`
 	EmailNotificationEnabled bool    `gorm:"default:true" json:"email_notification_enabled"`
+	MustChangePassword       bool    `gorm:"default:false" json:"must_change_password"`
 }
 
 func (User) TableName() string {
