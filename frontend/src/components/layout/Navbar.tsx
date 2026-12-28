@@ -49,7 +49,8 @@ function getBreadcrumbs(pathname: string) {
   let accumulated = "";
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
-    if (/^\d+$/.test(part) || /^[0-9a-f]{8}-[0-9a-f]{4}/.test(part)) continue;
+    // "dashboard" sudah diwakili crumb Home.
+    if (/^\d+$/.test(part) || /^[0-9a-f]{8}-[0-9a-f]{4}/.test(part) || part === "dashboard") continue;
     accumulated += `/${part}`;
     const entry = routeMap[part];
     if (entry) {
