@@ -434,7 +434,7 @@ Authorization: Bearer <access_token>
 
 Setiap kali refresh token digunakan, token tersebut langsung direvoke dan pasangan token baru diterbitkan. Ini mencegah replay attack jika token bocor.
 
-**Versi token.** Kolom `users.token_version` naik saat password diganti atau semua perangkat dikeluarkan (`POST /auth/revoke-sessions`). Access token membawa versi itu di claim `ver`, dan setiap sesi di `user_sessions` mencatat versi saat dibuat. Access token atau refresh dengan versi lama langsung ditolak 401, tanpa menunggu 15 menit. Token tanpa claim `ver` (terbit sebelum fitur ini) dibaca sebagai versi 0.
+**Versi token.** Kolom `users.token_version` naik saat password diganti atau semua perangkat dikeluarkan (`POST /auth/revoke-sessions`). Access token membawa versi itu di claim `ver`, dan setiap sesi di `user_sessions` mencatat versi saat dibuat. Access token atau refresh dengan versi lama langsung ditolak 401, tanpa menunggu 15 menit. Token tanpa claim `ver` (terbit sebelum fitur ini) dibaca sebagai versi 0. Login 2FA yang masih menunggu OTP juga mencatat versi ini, jadi `verify-otp` dan `resend-otp` ditolak 401 kalau password diganti, semua perangkat dikeluarkan, atau akun dinonaktifkan di antara kedua langkah login.
 
 Peran sistem dan divisi dibaca dari database di setiap request, bukan dari isi token, jadi perubahan peran oleh admin langsung berlaku.
 
@@ -661,7 +661,7 @@ Production:   https://api.ppms.yourcompany.com/api/v1
 | Method | Path | Role |
 |---|---|---|
 | GET | `/projects/:id/handovers` | Member / ADMIN |
-| POST | `/projects/:id/handovers` | PROJECT_MANAGER / ADMIN; `receiver_id` harus anggota aktif project dan bukan pengirimnya |
+| POST | `/projects/:id/handovers` | PROJECT_MANAGER / ADMIN; `receiver_id` harus anggota aktif project dan bukan pengirimnya; divisi pengirim diambil dari data pengirim |
 | PATCH | `/projects/:id/handovers/:handoverId/received` | Penerima yang dituju, tidak pernah pengirimnya. Kalau belum ada penerima: anggota aktif selain OBSERVER dan selain pengirimnya, yang lalu tercatat sebagai penerima |
 | PATCH | `/projects/:id/handovers/:handoverId/returned` | PROJECT_MANAGER / ADMIN |
 
