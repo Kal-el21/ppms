@@ -13,7 +13,7 @@ import (
 )
 
 type HandoverService interface {
-	Create(projectID uint64, senderID uint64, req dto.CreateHandoverRequest) (*entity.Handover, error)
+	Create(projectID uint64, senderID uint64, senderDivisionID *uint64, req dto.CreateHandoverRequest) (*entity.Handover, error)
 	GetByID(id uint64) (*entity.Handover, error)
 	GetByProjectID(projectID uint64, statusFilter string) ([]entity.Handover, error)
 	MarkReceived(id uint64, receiverID uint64, projectRole string, req dto.MarkReceivedRequest) (*entity.Handover, error)
@@ -36,7 +36,7 @@ func NewHandoverService(repo repository.HandoverRepository, members MemberChecke
 	return &handoverService{repo: repo, members: members, eventBus: eventBus}
 }
 
-func (s *handoverService) Create(projectID uint64, senderID uint64, req dto.CreateHandoverRequest) (*entity.Handover, error) {
+func (s *handoverService) Create(projectID uint64, senderID uint64, senderDivisionID *uint64, req dto.CreateHandoverRequest) (*entity.Handover, error) {
 	if req.ReceiverID != nil {
 		if *req.ReceiverID == senderID {
 			return nil, domainerrors.ErrReceiverIsSender
@@ -58,7 +58,7 @@ func (s *handoverService) Create(projectID uint64, senderID uint64, req dto.Crea
 	handover := &entity.Handover{
 		ProjectID:        projectID,
 		SenderID:         senderID,
-		SenderDivisionID: req.SenderDivisionID,
+		SenderDivisionID: senderDivisionID,
 		ReceiverID:       req.ReceiverID,
 		Description:      req.Description,
 		DeliveryDate:     req.DeliveryDate,

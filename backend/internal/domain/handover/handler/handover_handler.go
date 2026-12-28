@@ -35,8 +35,10 @@ func (h *HandoverHandler) Create(c *gin.Context) {
 	}
 
 	senderID := c.GetUint64("user_id")
+	// Divisi pengirim dari data user (diisi AuthMiddleware), bukan dari request.
+	senderDivisionID, _ := c.Value("division_id").(*uint64)
 
-	handover, err := h.service.Create(projectID, senderID, req)
+	handover, err := h.service.Create(projectID, senderID, senderDivisionID, req)
 	if err != nil {
 		response.Error(c, err)
 		return
