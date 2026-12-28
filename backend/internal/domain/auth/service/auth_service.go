@@ -357,8 +357,12 @@ func (s *authService) ChangePassword(userID uint64, req dto.ChangePasswordReques
 		return err
 	}
 
-	if err := s.userRepo.GantiPassword(userID, string(newHash)); err != nil {
+	berhasil, err := s.userRepo.GantiPassword(userID, user.PasswordHash, string(newHash))
+	if err != nil {
 		return err
+	}
+	if !berhasil {
+		return domainerrors.ErrWrongOldPassword
 	}
 
 	return s.sessionRepo.RevokeAllByUserID(userID, "password_changed")

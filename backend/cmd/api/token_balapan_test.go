@@ -67,3 +67,22 @@ func TestRefreshDitolakKalauVersiTokenBerubah(t *testing.T) {
 	routerTes.ServeHTTP(r, req)
 	harapKode(t, r, http.StatusUnauthorized, "refresh dengan sesi dari versi token lama")
 }
+
+// Ganti password hanya berlaku kalau password di database masih yang tadi
+// diverifikasi; dua ganti password yang berbalapan tidak saling menimpa.
+func TestGantiPasswordGagalKalauPasswordSudahBerubah(t *testing.T) {
+	u, _ := userBaru(t, "ganti-balapan", userentity.RoleUser)
+	repo := userrepo.NewUserRepository(dbTes)
+	berhasil, err := repo.GantiPassword(u.ID, "hash-yang-sudah-tidak-berlaku", "hash-baru")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if berhasil {
+		t.Fatal("ganti password harus gagal kalau hash lama sudah tidak cocok")
+	}
+	var sekarang userentity.User
+	dbTes.First(&sekarang, u.ID)
+	if sekarang.PasswordHash != u.PasswordHash || sekarang.TokenVersion != 0 {
+		t.Fatal("data user tidak boleh berubah saat ganti password gagal")
+	}
+}
