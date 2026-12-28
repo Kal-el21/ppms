@@ -20,16 +20,33 @@ type HandoverService interface {
 	MarkReturned(id uint64, req dto.MarkReturnedRequest) (*entity.Handover, error)
 }
 
+// MemberChecker dipakai untuk memastikan penerima anggota project, tanpa
+// import langsung ke domain project.
+type MemberChecker interface {
+	IsActiveMember(projectID uint64, userID uint64) (bool, error)
+}
+
 type handoverService struct {
 	repo     repository.HandoverRepository
+	members  MemberChecker
 	eventBus *events.Bus
 }
 
-func NewHandoverService(repo repository.HandoverRepository, eventBus *events.Bus) HandoverService {
-	return &handoverService{repo: repo, eventBus: eventBus}
+func NewHandoverService(repo repository.HandoverRepository, members MemberChecker, eventBus *events.Bus) HandoverService {
+	return &handoverService{repo: repo, members: members, eventBus: eventBus}
 }
 
 func (s *handoverService) Create(projectID uint64, senderID uint64, req dto.CreateHandoverRequest) (*entity.Handover, error) {
+	if req.ReceiverID != nil {
+		anggota, err := s.members.IsActiveMember(projectID, *req.ReceiverID)
+		if err != nil {
+			return nil, err
+		}
+		if !anggota {
+			return nil, domainerrors.ErrReceiverNotMember
+		}
+	}
+
 	var deliveryTime *string
 	if req.DeliveryTime != "" {
 		deliveryTime = &req.DeliveryTime

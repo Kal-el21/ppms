@@ -50,3 +50,22 @@ func TestKonfirmasiHandoverHanyaOlehPenerima(t *testing.T) {
 		}
 	})
 }
+
+// TestPenerimaHandoverHarusAnggota: serah terima tidak boleh dikirim ke user
+// di luar project.
+func TestPenerimaHandoverHarusAnggota(t *testing.T) {
+	path := fmt.Sprintf("/api/v1/projects/%d/handovers", uji.A.ID)
+	sebelum := hitungBaris(t, "handovers", "project_id", uji.A.ID)
+	for _, k := range []struct {
+		nama     string
+		penerima uint64
+	}{
+		{"user bukan anggota", uji.User.ID},
+		{"anggota project B", uji.B.Member.ID},
+	} {
+		harapKode(t, panggil(t, tokenUntuk(t, uji.A.PM), http.MethodPost, path, map[string]any{"receiver_id": k.penerima, "description": "salah alamat"}), http.StatusBadRequest, k.nama)
+	}
+	if sesudah := hitungBaris(t, "handovers", "project_id", uji.A.ID); sesudah != sebelum {
+		t.Errorf("serah terima tetap tersimpan: %s menjadi %s", sebelum, sesudah)
+	}
+}

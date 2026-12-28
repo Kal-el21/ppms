@@ -264,7 +264,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 	approvalLevelSvc := approvalservice.NewApprovalLevelService(approvalLevelRepository)
 
 	// Handover
-	handoverSvc := handoverservice.NewHandoverService(handoverRepository, eventBus)
+	handoverSvc := handoverservice.NewHandoverService(handoverRepository, membershipChecker, eventBus)
 
 	// Notification
 	notificationSvc := notificationservice.NewNotificationService(
