@@ -55,6 +55,12 @@ func TestKonfirmasiHandoverHanyaOlehPenerima(t *testing.T) {
 		harapKode(t, panggil(t, tokenUntuk(t, uji.User), http.MethodPatch, path(ditujukan), versi), http.StatusOK, "OBSERVER konfirmasi serah terima untuknya")
 	})
 
+	t.Run("pengirim dan ADMIN bukan anggota tidak bisa mengambil serah terima tanpa penerima", func(t *testing.T) {
+		id := handoverBaru(t, nil)
+		harapKode(t, panggil(t, tokenUntuk(t, uji.A.PM), http.MethodPatch, path(id), versi), http.StatusForbidden, "pengirim konfirmasi sendiri")
+		harapKode(t, panggil(t, tokenUntuk(t, uji.Admin), http.MethodPatch, path(handoverBaru(t, nil)), versi), http.StatusForbidden, "ADMIN bukan anggota mengambil")
+	})
+
 	t.Run("tanpa penerima, anggota menjadi penerima", func(t *testing.T) {
 		id := handoverBaru(t, nil)
 		harapKode(t, panggil(t, tokenUntuk(t, uji.A.Member), http.MethodPatch, path(id), versi), http.StatusOK, "konfirmasi serah terima tanpa penerima")

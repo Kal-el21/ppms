@@ -114,13 +114,25 @@ func (s *handoverService) MarkReceived(id uint64, receiverID uint64, projectRole
 	if handover.Status != entity.StatusPending {
 		return nil, domainerrors.ErrInvalidStatusChange
 	}
-	// Serah terima tanpa penerima boleh dikonfirmasi anggota selain OBSERVER,
-	// yang lalu tercatat sebagai penerimanya.
 	if handover.ReceiverID != nil && *handover.ReceiverID != receiverID {
 		return nil, domainerrors.ErrNotReceiver
 	}
-	if handover.ReceiverID == nil && projectRole == "OBSERVER" {
-		return nil, domainerrors.ErrObserverCannotClaim
+	// Serah terima tanpa penerima boleh diambil anggota aktif selain OBSERVER
+	// dan selain pengirimnya, yang lalu tercatat sebagai penerima.
+	if handover.ReceiverID == nil {
+		if projectRole == "OBSERVER" {
+			return nil, domainerrors.ErrObserverCannotClaim
+		}
+		if receiverID == handover.SenderID {
+			return nil, domainerrors.ErrNotReceiver
+		}
+		anggota, err := s.members.IsActiveMember(handover.ProjectID, receiverID)
+		if err != nil {
+			return nil, err
+		}
+		if !anggota {
+			return nil, domainerrors.ErrNotReceiver
+		}
 	}
 
 	now := time.Now()
