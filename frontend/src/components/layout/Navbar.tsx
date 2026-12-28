@@ -42,6 +42,15 @@ const routeMap: Record<string, { label: string; icon?: typeof LayoutDashboard }>
   edit: { label: "Edit", icon: undefined },
 };
 
+// Label crumb untuk segmen ID, menurut segmen sebelumnya. "tasks" dan
+// "milestones" tidak punya halaman daftar, jadi hanya detailnya yang jadi crumb.
+const detailLabel: Record<string, string> = {
+  projects: "Detail Project",
+  "project-requests": "Detail Request",
+  tasks: "Task",
+  milestones: "Milestone",
+};
+
 function getBreadcrumbs(pathname: string) {
   const parts = pathname.split("/").filter(Boolean);
   const crumbs: { label: string; to: string }[] = [{ label: "Home", to: "/dashboard" }];
@@ -49,9 +58,15 @@ function getBreadcrumbs(pathname: string) {
   let accumulated = "";
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
-    // "dashboard" sudah diwakili crumb Home.
-    if (/^\d+$/.test(part) || /^[0-9a-f]{8}-[0-9a-f]{4}/.test(part) || part === "dashboard") continue;
     accumulated += `/${part}`;
+    // "dashboard" sudah diwakili crumb Home.
+    if (part === "dashboard") continue;
+    // ID menjadi crumb detail, dilabeli menurut segmen sebelumnya.
+    if (/^\d+$/.test(part) || /^[0-9a-f]{8}-[0-9a-f]{4}/.test(part)) {
+      const label = detailLabel[parts[i - 1]];
+      if (label) crumbs.push({ label, to: accumulated });
+      continue;
+    }
     const entry = routeMap[part];
     if (entry) {
       crumbs.push({ label: entry.label, to: accumulated });
