@@ -10,6 +10,7 @@ export interface User {
   profile_photo_url?: string | null;
   two_fa_enabled?: boolean;
   email_notification_enabled?: boolean;
+  must_change_password?: boolean;
 }
 
 export interface Division {

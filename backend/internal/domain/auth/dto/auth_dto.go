@@ -13,11 +13,12 @@ type LoginResponse struct {
 }
 
 type UserSummary struct {
-	ID         uint64  `json:"id"`
-	FullName   string  `json:"full_name"`
-	Email      string  `json:"email"`
-	SystemRole string  `json:"system_role"`
-	DivisionID *uint64 `json:"division_id"`
+	ID                 uint64  `json:"id"`
+	FullName           string  `json:"full_name"`
+	Email              string  `json:"email"`
+	SystemRole         string  `json:"system_role"`
+	DivisionID         *uint64 `json:"division_id"`
+	MustChangePassword bool    `json:"must_change_password"`
 }
 
 type RefreshTokenRequest struct {

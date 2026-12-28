@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
 import DashboardLayout from "../components/layout/DashboardLayout";
 import LoginPage from "../features/auth/pages/LoginPage";
+import GantiPasswordPage from "../features/auth/pages/GantiPasswordPage";
 import DashboardPage from "../features/dashboard/pages/DashboardPage";
 import UsersPage from "../features/users/pages/UsersPage";
 import DivisionsPage from "../features/divisions/pages/DivisionsPage";
@@ -30,6 +31,7 @@ function AppRouter() {
         <Route path="/login" element={<LoginPage />} />
 
         <Route element={<ProtectedRoute />}>
+          <Route path="/ganti-password" element={<GantiPasswordPage />} />
           <Route element={<DashboardLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/divisions" element={<DivisionsPage />} />

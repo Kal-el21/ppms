@@ -105,6 +105,9 @@ func main() {
 	// =========================================================================
 	cfg := configs.Load()
 	logger.Init(cfg.AppEnv)
+	if err := cfg.CekRahasia(); err != nil {
+		logger.Log.Fatal().Err(err).Msg("server tidak dijalankan")
+	}
 
 	// =========================================================================
 	// 2. DATABASE

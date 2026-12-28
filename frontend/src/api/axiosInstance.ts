@@ -47,6 +47,18 @@ axiosInstance.interceptors.response.use(
       error.friendlyMessage = getErrorMessage(error.response.data.code, error.response.data.message);
     }
 
+    // Data user di sessionStorage bisa belum memuat tanda ini (login sebelum rilis),
+    // jadi tanda dari backend yang menentukan arah ke halaman ganti password.
+    if (error.response?.data?.code === "PASSWORD_CHANGE_REQUIRED") {
+      const cached = sessionStorage.getItem("ppms_user");
+      if (cached) {
+        sessionStorage.setItem("ppms_user", JSON.stringify({ ...JSON.parse(cached), must_change_password: true }));
+      }
+      if (window.location.pathname !== "/ganti-password") {
+        window.location.assign("/ganti-password");
+      }
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url?.includes("/auth/")) {
       if (isRefreshing) {
         return new Promise((resolve) => {

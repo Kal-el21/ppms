@@ -232,6 +232,7 @@ func toUserResponse(u *entity.User) *dto.UserResponse {
 		ProfilePhotoURL:          u.ProfilePhotoURL,
 		TwoFAEnabled:             u.TwoFAEnabled,
 		EmailNotificationEnabled: u.EmailNotificationEnabled,
+		MustChangePassword:       u.MustChangePassword,
 	}
 }
 func (h *UserHandler) UpdateProfile(c *gin.Context) {

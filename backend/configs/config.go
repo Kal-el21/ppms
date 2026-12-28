@@ -48,6 +48,10 @@ type Config struct {
 	SMTPFrom     string
 
 	BcryptCost int
+
+	// appEnvDiset false kalau APP_ENV tidak diisi sama sekali; CekRahasia lalu
+	// memperlakukannya seperti production supaya lupa mengisi tetap aman.
+	appEnvDiset bool
 }
 
 func Load() *Config {
@@ -60,11 +64,14 @@ func Load() *Config {
 	bcryptCost, _ := strconv.Atoi(getEnv("BCRYPT_COST", "12"))
 	minioSSL, _ := strconv.ParseBool(getEnv("MINIO_USE_SSL", "false"))
 	smtpPort, _ := strconv.Atoi(getEnv("SMTP_PORT", "587"))
+	_, appEnvDiset := os.LookupEnv("APP_ENV")
+	appEnv := getEnv("APP_ENV", "development")
 
 	return &Config{
-		AppEnv:  getEnv("APP_ENV", "development"),
-		AppPort: getEnv("APP_PORT", "8080"),
-		AppName: getEnv("APP_NAME", "ppms-backend"),
+		appEnvDiset: appEnvDiset,
+		AppEnv:      appEnv,
+		AppPort:     getEnv("APP_PORT", "8080"),
+		AppName:     getEnv("APP_NAME", "ppms-backend"),
 
 		FrontendURL:        getEnv("FRONTEND_URL", "http://localhost:5174"),
 		CORSAllowedOrigins: splitCORS(getEnv("CORS_ALLOWED_ORIGINS", "")),
@@ -82,7 +89,7 @@ func Load() *Config {
 		JWTRefreshExpiryDays:   refreshExpiry,
 
 		CookieDomain: getEnv("COOKIE_DOMAIN", ""),
-		CookieSecure: getEnv("APP_ENV", "development") == "production",
+		CookieSecure: strings.ToLower(strings.TrimSpace(appEnv)) == "production",
 
 		MinioEndpoint:  getEnv("MINIO_ENDPOINT", "localhost:9000"),
 		MinioAccessKey: getEnv("MINIO_ACCESS_KEY", "minioadmin"),
@@ -98,6 +105,46 @@ func Load() *Config {
 
 		BcryptCost: bcryptCost,
 	}
+}
+
+// CekRahasia menolak secret bawaan atau lemah kecuali APP_ENV development/test.
+// Nilai APP_ENV lain (production, staging, salah ketik) ikut dicek supaya
+// gagal aman. Pesan error hanya menyebut nama env, tidak pernah nilainya.
+func (c Config) CekRahasia() error {
+	if c.appEnvDiset {
+		switch strings.ToLower(strings.TrimSpace(c.AppEnv)) {
+		case "development", "test":
+			return nil
+		}
+	}
+	var salah []string
+	if lemah(c.JWTAccessSecret, 32) {
+		salah = append(salah, "JWT_ACCESS_SECRET (minimal 32 karakter, bukan nilai bawaan atau contoh)")
+	}
+	if lemah(c.JWTRefreshSecret, 32) {
+		salah = append(salah, "JWT_REFRESH_SECRET (minimal 32 karakter, bukan nilai bawaan atau contoh)")
+	} else if c.JWTRefreshSecret == c.JWTAccessSecret {
+		salah = append(salah, "JWT_REFRESH_SECRET (harus berbeda dari JWT_ACCESS_SECRET)")
+	}
+	if lemah(c.MinioAccessKey, 1) {
+		salah = append(salah, "MINIO_ACCESS_KEY (bukan nilai bawaan atau contoh)")
+	}
+	if lemah(c.MinioSecretKey, 16) {
+		salah = append(salah, "MINIO_SECRET_KEY (minimal 16 karakter, bukan nilai bawaan atau contoh)")
+	}
+	if len(salah) > 0 {
+		if !c.appEnvDiset {
+			return fmt.Errorf("APP_ENV tidak diisi, jadi dicek seperti production; isi APP_ENV=development untuk lokal. Konfigurasi tidak aman: %s", strings.Join(salah, "; "))
+		}
+		return fmt.Errorf("konfigurasi tidak aman untuk APP_ENV=%q: %s", c.AppEnv, strings.Join(salah, "; "))
+	}
+	return nil
+}
+
+// lemah: kosong, terlalu pendek, nilai bawaan kode, atau nilai contoh .env.example.
+func lemah(v string, minPanjang int) bool {
+	k := strings.ToLower(v)
+	return len(v) < minPanjang || k == "secret" || k == "minioadmin" || k == "minio_admin" || strings.HasPrefix(k, "change_me")
 }
 
 func getEnv(key, fallback string) string {

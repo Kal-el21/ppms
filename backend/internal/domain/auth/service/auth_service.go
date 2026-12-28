@@ -340,12 +340,18 @@ func (s *authService) ChangePassword(userID uint64, req dto.ChangePasswordReques
 		return domainerrors.ErrWrongOldPassword
 	}
 
+	// Tag validate di DTO tidak dibaca Gin, jadi syarat password baru dicek di sini.
+	if len(req.NewPassword) < 8 || req.NewPassword == req.OldPassword {
+		return domainerrors.ErrWeakNewPassword
+	}
+
 	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), s.cfg.BcryptCost)
 	if err != nil {
 		return err
 	}
 
 	user.PasswordHash = string(newHash)
+	user.MustChangePassword = false
 	user.Version++
 
 	if err := s.userRepo.Update(user); err != nil {
@@ -386,11 +392,12 @@ func (s *authService) createSessionAndTokens(user *userentity.User, ipAddress, d
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
 		User: dto.UserSummary{
-			ID:         user.ID,
-			FullName:   user.FullName,
-			Email:      user.Email,
-			SystemRole: string(user.SystemRole),
-			DivisionID: user.DivisionID,
+			ID:                 user.ID,
+			FullName:           user.FullName,
+			Email:              user.Email,
+			SystemRole:         string(user.SystemRole),
+			DivisionID:         user.DivisionID,
+			MustChangePassword: user.MustChangePassword,
 		},
 	}, nil
 }
