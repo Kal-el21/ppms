@@ -90,3 +90,15 @@ func TestPenerimaHandoverHarusAnggota(t *testing.T) {
 		t.Errorf("serah terima tetap tersimpan: %s menjadi %s", sebelum, sesudah)
 	}
 }
+
+// TestHandoverKeDiriSendiri: pengirim tidak boleh menjadi penerima, baik
+// saat membuat maupun saat mengonfirmasi.
+func TestHandoverKeDiriSendiri(t *testing.T) {
+	buat := fmt.Sprintf("/api/v1/projects/%d/handovers", uji.A.ID)
+	harapKode(t, panggil(t, tokenUntuk(t, uji.A.PM), http.MethodPost, buat, map[string]any{"receiver_id": uji.A.PM.ID, "description": "ke diri sendiri"}), http.StatusBadRequest, "buat serah terima ke diri sendiri")
+
+	// Data lama yang terlanjur pengirim = penerima tetap tidak bisa dikonfirmasi.
+	id := handoverBaru(t, &uji.A.PM.ID)
+	konfirmasi := fmt.Sprintf("/api/v1/projects/%d/handovers/%d/received", uji.A.ID, id)
+	harapKode(t, panggil(t, tokenUntuk(t, uji.A.PM), http.MethodPatch, konfirmasi, map[string]any{"version": 1}), http.StatusForbidden, "konfirmasi serah terima ke diri sendiri")
+}

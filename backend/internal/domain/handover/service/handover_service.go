@@ -38,6 +38,9 @@ func NewHandoverService(repo repository.HandoverRepository, members MemberChecke
 
 func (s *handoverService) Create(projectID uint64, senderID uint64, req dto.CreateHandoverRequest) (*entity.Handover, error) {
 	if req.ReceiverID != nil {
+		if *req.ReceiverID == senderID {
+			return nil, domainerrors.ErrReceiverIsSender
+		}
 		anggota, err := s.members.IsActiveMember(projectID, *req.ReceiverID)
 		if err != nil {
 			return nil, err
@@ -114,17 +117,18 @@ func (s *handoverService) MarkReceived(id uint64, receiverID uint64, projectRole
 	if handover.Status != entity.StatusPending {
 		return nil, domainerrors.ErrInvalidStatusChange
 	}
+	// Pengirim tidak pernah boleh mengonfirmasi serah terimanya sendiri.
+	if receiverID == handover.SenderID {
+		return nil, domainerrors.ErrNotReceiver
+	}
 	if handover.ReceiverID != nil && *handover.ReceiverID != receiverID {
 		return nil, domainerrors.ErrNotReceiver
 	}
-	// Serah terima tanpa penerima boleh diambil anggota aktif selain OBSERVER
-	// dan selain pengirimnya, yang lalu tercatat sebagai penerima.
+	// Serah terima tanpa penerima boleh diambil anggota aktif selain OBSERVER,
+	// yang lalu tercatat sebagai penerima.
 	if handover.ReceiverID == nil {
 		if projectRole == "OBSERVER" {
 			return nil, domainerrors.ErrObserverCannotClaim
-		}
-		if receiverID == handover.SenderID {
-			return nil, domainerrors.ErrNotReceiver
 		}
 		anggota, err := s.members.IsActiveMember(handover.ProjectID, receiverID)
 		if err != nil {
