@@ -304,7 +304,7 @@ Generate JWT secret yang aman untuk production:
 openssl rand -base64 32
 ```
 
-Selain `APP_ENV=development` dan `APP_ENV=test`, backend menolak start kalau secret masih lemah. Pesan error-nya menyebut env mana yang perlu diganti:
+Selain `APP_ENV=development` dan `APP_ENV=test`, backend menolak start kalau secret masih lemah. `APP_ENV` yang tidak diisi sama sekali ikut dicek seperti production. Pesan error-nya menyebut env mana yang perlu diganti:
 - `JWT_ACCESS_SECRET` dan `JWT_REFRESH_SECRET` minimal 32 karakter dan tidak boleh sama.
 - `MINIO_SECRET_KEY` minimal 16 karakter.
 - Nilai bawaan kode (`secret`, `minioadmin`) dan nilai contoh dari `.env.example` (`change_me...`, `minio_admin`) ditolak.
