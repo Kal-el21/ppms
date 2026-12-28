@@ -340,6 +340,11 @@ func (s *authService) ChangePassword(userID uint64, req dto.ChangePasswordReques
 		return domainerrors.ErrWrongOldPassword
 	}
 
+	// Tag validate di DTO tidak dibaca Gin, jadi syarat password baru dicek di sini.
+	if len(req.NewPassword) < 8 || req.NewPassword == req.OldPassword {
+		return domainerrors.ErrWeakNewPassword
+	}
+
 	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), s.cfg.BcryptCost)
 	if err != nil {
 		return err

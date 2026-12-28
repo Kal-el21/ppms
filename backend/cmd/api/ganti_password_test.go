@@ -50,6 +50,18 @@ func TestWajibGantiPasswordMemblokirSampaiDiganti(t *testing.T) {
 		t.Fatalf("profil harus memberi tahu wajib ganti password, dapat: %s", w.Body.String())
 	}
 
+	harapKode(t, panggil(t, token, http.MethodPut, "/api/v1/me", map[string]string{"full_name": "ubah"}),
+		http.StatusForbidden, "ubah profil sebelum ganti password")
+
+	for nama, baru := range map[string]string{"sama dengan password lama": passwordUji, "kurang dari 8 karakter": "Ab#1"} {
+		w = panggil(t, token, http.MethodPost, "/api/v1/auth/change-password",
+			map[string]string{"old_password": passwordUji, "new_password": baru})
+		harapKode(t, w, http.StatusBadRequest, "password baru "+nama)
+		if !wajibGanti(t, "id", u.ID) {
+			t.Fatalf("tanda wajib ganti tidak boleh mati karena password baru %s", nama)
+		}
+	}
+
 	w = panggil(t, token, http.MethodPost, "/api/v1/auth/change-password",
 		map[string]string{"old_password": passwordUji, "new_password": "PasswordBaru#2026"})
 	harapKode(t, w, http.StatusOK, "ganti password")

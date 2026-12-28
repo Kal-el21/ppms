@@ -49,7 +49,8 @@ func AuthMiddleware(cfg *configs.Config, userRepo userrepo.UserRepository) gin.H
 		}
 
 		// Selama wajib ganti password, hanya profil sendiri dan ganti password yang dibuka.
-		if user.MustChangePassword && c.FullPath() != "/api/v1/me" && c.FullPath() != "/api/v1/auth/change-password" {
+		rute := c.Request.Method + " " + c.FullPath()
+		if user.MustChangePassword && rute != "GET /api/v1/me" && rute != "POST /api/v1/auth/change-password" {
 			response.Error(c, apperrors.New(apperrors.ErrPasswordChangeRequired, "password must be changed before continuing"))
 			c.Abort()
 			return
