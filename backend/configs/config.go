@@ -100,6 +100,33 @@ func Load() *Config {
 	}
 }
 
+// CekRahasia menolak secret bawaan atau lemah saat APP_ENV=production.
+// Pesan error hanya menyebut nama env, tidak pernah nilainya.
+func (c Config) CekRahasia() error {
+	if c.AppEnv != "production" {
+		return nil
+	}
+	var salah []string
+	if c.JWTAccessSecret == "secret" || len(c.JWTAccessSecret) < 32 {
+		salah = append(salah, "JWT_ACCESS_SECRET (minimal 32 karakter, bukan nilai bawaan)")
+	}
+	if c.JWTRefreshSecret == "secret" || len(c.JWTRefreshSecret) < 32 {
+		salah = append(salah, "JWT_REFRESH_SECRET (minimal 32 karakter, bukan nilai bawaan)")
+	} else if c.JWTRefreshSecret == c.JWTAccessSecret {
+		salah = append(salah, "JWT_REFRESH_SECRET (harus berbeda dari JWT_ACCESS_SECRET)")
+	}
+	if c.MinioAccessKey == "" || c.MinioAccessKey == "minioadmin" {
+		salah = append(salah, "MINIO_ACCESS_KEY (bukan nilai bawaan)")
+	}
+	if c.MinioSecretKey == "" || c.MinioSecretKey == "minioadmin" {
+		salah = append(salah, "MINIO_SECRET_KEY (bukan nilai bawaan)")
+	}
+	if len(salah) > 0 {
+		return fmt.Errorf("konfigurasi production tidak aman: %s", strings.Join(salah, "; "))
+	}
+	return nil
+}
+
 func getEnv(key, fallback string) string {
 	if val, ok := os.LookupEnv(key); ok {
 		return val
