@@ -8,8 +8,10 @@ import (
 )
 
 type OTPSession struct {
-	UserID    uint64
-	ExpiresAt time.Time
+	UserID uint64
+	// TokenVersion saat langkah 1; verifikasi ditolak kalau versi user sudah naik.
+	TokenVersion int
+	ExpiresAt    time.Time
 }
 
 type OTPSessionStore struct {
@@ -25,7 +27,7 @@ func NewOTPSessionStore() *OTPSessionStore {
 	return store
 }
 
-func (s *OTPSessionStore) Create(userID uint64, ttl time.Duration) (string, error) {
+func (s *OTPSessionStore) Create(userID uint64, tokenVersion int, ttl time.Duration) (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
@@ -33,35 +35,35 @@ func (s *OTPSessionStore) Create(userID uint64, ttl time.Duration) (string, erro
 	token := hex.EncodeToString(b)
 
 	s.mu.Lock()
-	s.sessions[token] = OTPSession{UserID: userID, ExpiresAt: time.Now().Add(ttl)}
+	s.sessions[token] = OTPSession{UserID: userID, TokenVersion: tokenVersion, ExpiresAt: time.Now().Add(ttl)}
 	s.mu.Unlock()
 
 	return token, nil
 }
 
-func (s *OTPSessionStore) Consume(token string) (uint64, bool) {
+func (s *OTPSessionStore) Consume(token string) (OTPSession, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	session, ok := s.sessions[token]
 	if !ok || time.Now().After(session.ExpiresAt) {
 		delete(s.sessions, token)
-		return 0, false
+		return OTPSession{}, false
 	}
 
 	delete(s.sessions, token) // consumed = single-use
-	return session.UserID, true
+	return session, true
 }
 
-func (s *OTPSessionStore) Peek(token string) (uint64, bool) {
+func (s *OTPSessionStore) Peek(token string) (OTPSession, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	session, ok := s.sessions[token]
 	if !ok || time.Now().After(session.ExpiresAt) {
-		return 0, false
+		return OTPSession{}, false
 	}
-	return session.UserID, true
+	return session, true
 }
 
 func (s *OTPSessionStore) cleanupLoop() {

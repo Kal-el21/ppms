@@ -15,17 +15,12 @@ import (
 func TestUpdateUserTidakMenimpaPasswordDanVersiToken(t *testing.T) {
 	u, uu := userBaru(t, "salinan-lama", userentity.RoleUser)
 	repo := userrepo.NewUserRepository(dbTes)
-	lama, err := repo.FindByID(u.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	token := tokenUntuk(t, uu)
 	harapKode(t, panggil(t, token, http.MethodPost, "/api/v1/auth/change-password",
 		map[string]string{"old_password": passwordUji, "new_password": "PasswordBaru#2026"}), http.StatusOK, "ganti password")
 
-	lama.FullName = "nama dari salinan lama"
-	if err := repo.Update(lama); err != nil {
+	if err := repo.UbahKolom(u.ID, map[string]interface{}{"full_name": "nama baru"}); err != nil {
 		t.Fatal(err)
 	}
 

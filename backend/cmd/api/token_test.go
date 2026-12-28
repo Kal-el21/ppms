@@ -46,8 +46,13 @@ func TestTokenLamaDitolakSetelahGantiPassword(t *testing.T) {
 		map[string]string{"old_password": passwordUji, "new_password": "PasswordBaru#2026"}), http.StatusOK, "ganti password")
 
 	harapKode(t, panggil(t, lama, http.MethodGet, "/api/v1/me", nil), http.StatusUnauthorized, "token lama setelah ganti password")
-	baru := loginToken(t, u.Email, "PasswordBaru#2026")
-	harapKode(t, panggil(t, baru, http.MethodGet, "/api/v1/me", nil), http.StatusOK, "token baru setelah login ulang")
+	// Token versi baru dibuat langsung (login dibatasi 5 request per menit);
+	// token hasil login dengan versi terbaru diuji di otp_test.go.
+	baru, err := jwt.GenerateAccessToken(u.ID, string(u.SystemRole), nil, 1, cfgTes.JWTAccessSecret, 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	harapKode(t, panggil(t, baru, http.MethodGet, "/api/v1/me", nil), http.StatusOK, "token versi baru")
 }
 
 func TestTokenLamaDitolakSetelahKeluarkanSemuaPerangkat(t *testing.T) {

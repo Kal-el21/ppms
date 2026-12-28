@@ -3,11 +3,10 @@ package dto
 import "time"
 
 type CreateHandoverRequest struct {
-	ReceiverID       *uint64    `json:"receiver_id"`
-	Description      string     `json:"description" validate:"max=1000"`
-	DeliveryDate     *time.Time `json:"delivery_date"`
-	DeliveryTime     string     `json:"delivery_time" validate:"omitempty"` // format "HH:MM:SS" atau "HH:MM"
-	SenderDivisionID *uint64    `json:"sender_division_id"`
+	ReceiverID   *uint64    `json:"receiver_id"`
+	Description  string     `json:"description" validate:"max=1000"`
+	DeliveryDate *time.Time `json:"delivery_date"`
+	DeliveryTime string     `json:"delivery_time" validate:"omitempty"` // format "HH:MM:SS" atau "HH:MM"
 }
 
 type MarkReceivedRequest struct {

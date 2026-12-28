@@ -183,7 +183,7 @@ func (s *authService) InitLogin(req dto.LoginRequest, ipAddress, deviceInfo stri
 		_ = s.emailSvc.SendOTP(user.Email, user.FullName, otpCode)
 	}()
 
-	sessionToken, err := s.otpSessions.Create(user.ID, 15*time.Minute)
+	sessionToken, err := s.otpSessions.Create(user.ID, user.TokenVersion, 15*time.Minute)
 	if err != nil {
 		return nil, err
 	}
@@ -195,14 +195,21 @@ func (s *authService) InitLogin(req dto.LoginRequest, ipAddress, deviceInfo stri
 }
 
 func (s *authService) VerifyOTPAndLogin(req dto.VerifyOTPRequest, ipAddress, deviceInfo string) (*LoginResult, error) {
-	userID, ok := s.otpSessions.Consume(req.OTPSessionToken)
+	otpSesi, ok := s.otpSessions.Consume(req.OTPSessionToken)
 	if !ok {
 		return nil, apperrors.New(apperrors.ErrUnauthorized, "otp session expired or invalid, please login again")
 	}
+	userID := otpSesi.UserID
 
 	user, err := s.userRepo.FindByID(userID)
 	if err != nil {
 		return nil, domainerrors.ErrInvalidCredentials
+	}
+
+	// Password diganti, semua perangkat dikeluarkan, atau akun dinonaktifkan
+	// setelah langkah 1: login ini tidak boleh diselesaikan.
+	if !user.IsActive || user.TokenVersion != otpSesi.TokenVersion {
+		return nil, apperrors.New(apperrors.ErrUnauthorized, "otp session expired or invalid, please login again")
 	}
 
 	otpRecord, err := s.otpRepo.FindActiveByUserAndPurpose(userID, entity.OTPLogin)
@@ -222,14 +229,17 @@ func (s *authService) VerifyOTPAndLogin(req dto.VerifyOTPRequest, ipAddress, dev
 }
 
 func (s *authService) ResendOTP(req dto.ResendOTPRequest) error {
-	userID, ok := s.otpSessions.Peek(req.OTPSessionToken)
+	otpSesi, ok := s.otpSessions.Peek(req.OTPSessionToken)
 	if !ok {
 		return apperrors.New(apperrors.ErrUnauthorized, "otp session expired, please login again")
 	}
 
-	user, err := s.userRepo.FindByID(userID)
+	user, err := s.userRepo.FindByID(otpSesi.UserID)
 	if err != nil {
 		return err
+	}
+	if !user.IsActive || user.TokenVersion != otpSesi.TokenVersion {
+		return apperrors.New(apperrors.ErrUnauthorized, "otp session expired, please login again")
 	}
 
 	otpCode, err := generateOTPCode()
@@ -243,7 +253,7 @@ func (s *authService) ResendOTP(req dto.ResendOTPRequest) error {
 	}
 
 	otpRecord := &entity.OTPToken{
-		UserID:    userID,
+		UserID:    otpSesi.UserID,
 		TokenHash: string(otpHash),
 		Purpose:   entity.OTPLogin,
 		ExpiresAt: time.Now().Add(10 * time.Minute),
