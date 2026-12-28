@@ -304,6 +304,11 @@ Generate JWT secret yang aman untuk production:
 openssl rand -base64 32
 ```
 
+Selain `APP_ENV=development` dan `APP_ENV=test`, backend menolak start kalau secret masih lemah. Pesan error-nya menyebut env mana yang perlu diganti:
+- `JWT_ACCESS_SECRET` dan `JWT_REFRESH_SECRET` minimal 32 karakter dan tidak boleh sama.
+- `MINIO_SECRET_KEY` minimal 16 karakter.
+- Nilai bawaan kode (`secret`, `minioadmin`) dan nilai contoh dari `.env.example` (`change_me...`, `minio_admin`) ditolak.
+
 ### 5.3 Environment Variables (Frontend)
 
 ```env
@@ -344,7 +349,7 @@ Akses:
 | Email | admin@ppms.local |
 | Password | Admin@12345 |
 
-> **Wajib ganti password ini setelah first login!**
+> Setelah login pertama, admin langsung diarahkan ke halaman ganti password. Sebelum password diganti, semua endpoint selain `GET /me` dan `POST /auth/change-password` dibalas 403 `PASSWORD_CHANGE_REQUIRED`.
 
 ---
 
@@ -524,6 +529,7 @@ Production:   https://api.ppms.yourcompany.com/api/v1
 | `UNSUPPORTED_FILE_TYPE` | 400 | MIME type tidak diizinkan |
 | `DUPLICATE_ENTRY` | 409 | Idempotency key sudah dipakai |
 | `CSRF_INVALID` | 403 | Cookie `ppms_csrf_token` tidak ada atau tidak sama dengan header `X-CSRF-Token` |
+| `PASSWORD_CHANGE_REQUIRED` | 403 | User masih memakai password awal dan wajib menggantinya lewat `POST /auth/change-password` |
 | `INTERNAL_ERROR` | 500 | Server error |
 
 ### 8.4 Endpoint Summary
@@ -1006,6 +1012,7 @@ docker compose exec backend ./migrate -direction up
 ```
 
 Perbedaan utama `docker-compose.prod.yml`:
+- `APP_ENV` diisi `production`, sehingga backend menolak start kalau secret di `.env` masih lemah (lihat 5.2)
 - Port PostgreSQL tidak diekspos ke publik (hanya accessible via Docker network)
 - Frontend di-build static + served via nginx (bukan Vite dev server)
 - Resource limits (CPU/memory) diset pada service backend
