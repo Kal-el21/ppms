@@ -97,6 +97,11 @@ func (s *handoverService) MarkReceived(id uint64, receiverID uint64, req dto.Mar
 	if handover.Status != entity.StatusPending {
 		return nil, domainerrors.ErrInvalidStatusChange
 	}
+	// Serah terima tanpa penerima boleh dikonfirmasi anggota mana pun, yang
+	// lalu tercatat sebagai penerimanya.
+	if handover.ReceiverID != nil && *handover.ReceiverID != receiverID {
+		return nil, domainerrors.ErrNotReceiver
+	}
 
 	now := time.Now()
 	handover.Status = entity.StatusReceived
