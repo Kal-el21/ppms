@@ -87,7 +87,7 @@ func (h *HandoverHandler) MarkReceived(c *gin.Context) {
 
 	receiverID := c.GetUint64("user_id")
 
-	handover, err := h.service.MarkReceived(handoverID, receiverID, req)
+	handover, err := h.service.MarkReceived(handoverID, receiverID, c.GetString("project_role"), req)
 	if err != nil {
 		response.Error(c, err)
 		return

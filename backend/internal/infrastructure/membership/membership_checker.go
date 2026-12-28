@@ -27,16 +27,16 @@ func (c *checker) GetProjectIDByEntity(entityType string, entityID uint64) (uint
 	case "PROJECT":
 		err = c.db.Table("projects").Select("id").Where("id = ?", entityID).Scan(&projectID).Error
 	case "MILESTONE":
-		err = c.db.Table("milestones").Select("project_id").Where("id = ?", entityID).Scan(&projectID).Error
+		err = c.db.Table("milestones").Select("project_id").Where("id = ? AND deleted_at IS NULL", entityID).Scan(&projectID).Error
 	case "TASK":
-		err = c.db.Table("tasks").Select("project_id").Where("id = ?", entityID).Scan(&projectID).Error
+		err = c.db.Table("tasks").Select("project_id").Where("id = ? AND deleted_at IS NULL", entityID).Scan(&projectID).Error
 	case "HANDOVER":
-		err = c.db.Table("handovers").Select("project_id").Where("id = ?", entityID).Scan(&projectID).Error
+		err = c.db.Table("handovers").Select("project_id").Where("id = ? AND deleted_at IS NULL", entityID).Scan(&projectID).Error
 	case "BUDGET_TRANSACTION":
 		err = c.db.Table("budget_transactions").
 			Select("budgets.project_id").
 			Joins("JOIN budgets ON budgets.id = budget_transactions.budget_id").
-			Where("budget_transactions.id = ?", entityID).
+			Where("budget_transactions.id = ? AND budgets.deleted_at IS NULL", entityID).
 			Scan(&projectID).Error
 	case "PROJECT_REQUEST":
 		// Project request belum punya project_id (sebelum approved).

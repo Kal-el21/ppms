@@ -651,15 +651,15 @@ Production:   https://api.ppms.yourcompany.com/api/v1
 | Method | Path | Role |
 |---|---|---|
 | GET | `/projects/:id/handovers` | Member / ADMIN |
-| POST | `/projects/:id/handovers` | PROJECT_MANAGER / ADMIN |
-| PATCH | `/projects/:id/handovers/:handoverId/received` | Member / ADMIN |
+| POST | `/projects/:id/handovers` | PROJECT_MANAGER / ADMIN; `receiver_id` harus anggota aktif project dan bukan pengirimnya |
+| PATCH | `/projects/:id/handovers/:handoverId/received` | Penerima yang dituju, tidak pernah pengirimnya. Kalau belum ada penerima: anggota aktif selain OBSERVER dan selain pengirimnya, yang lalu tercatat sebagai penerima |
 | PATCH | `/projects/:id/handovers/:handoverId/returned` | PROJECT_MANAGER / ADMIN |
 
 #### Attachment
 | Method | Path | Catatan |
 |---|---|---|
 | POST | `/attachments` | multipart/form-data; ownership divalidasi di service |
-| GET | `/attachments?entity_type=X&entity_id=Y` | Ownership divalidasi di service |
+| GET | `/attachments?entity_type=X&entity_id=Y` | Ownership divalidasi di service; data yang sudah dihapus atau project terhapus dibalas 404 |
 | GET | `/attachments/:id/download` | Mengembalikan presigned URL (15 menit) |
 | GET | `/attachments/:id/versions` | Riwayat versi file dengan nama sama |
 | DELETE | `/attachments/:id` | Soft delete DB + delete dari MinIO |

@@ -16,20 +16,40 @@ type HandoverService interface {
 	Create(projectID uint64, senderID uint64, req dto.CreateHandoverRequest) (*entity.Handover, error)
 	GetByID(id uint64) (*entity.Handover, error)
 	GetByProjectID(projectID uint64, statusFilter string) ([]entity.Handover, error)
-	MarkReceived(id uint64, receiverID uint64, req dto.MarkReceivedRequest) (*entity.Handover, error)
+	MarkReceived(id uint64, receiverID uint64, projectRole string, req dto.MarkReceivedRequest) (*entity.Handover, error)
 	MarkReturned(id uint64, req dto.MarkReturnedRequest) (*entity.Handover, error)
+}
+
+// MemberChecker dipakai untuk memastikan penerima anggota project, tanpa
+// import langsung ke domain project.
+type MemberChecker interface {
+	IsActiveMember(projectID uint64, userID uint64) (bool, error)
 }
 
 type handoverService struct {
 	repo     repository.HandoverRepository
+	members  MemberChecker
 	eventBus *events.Bus
 }
 
-func NewHandoverService(repo repository.HandoverRepository, eventBus *events.Bus) HandoverService {
-	return &handoverService{repo: repo, eventBus: eventBus}
+func NewHandoverService(repo repository.HandoverRepository, members MemberChecker, eventBus *events.Bus) HandoverService {
+	return &handoverService{repo: repo, members: members, eventBus: eventBus}
 }
 
 func (s *handoverService) Create(projectID uint64, senderID uint64, req dto.CreateHandoverRequest) (*entity.Handover, error) {
+	if req.ReceiverID != nil {
+		if *req.ReceiverID == senderID {
+			return nil, domainerrors.ErrReceiverIsSender
+		}
+		anggota, err := s.members.IsActiveMember(projectID, *req.ReceiverID)
+		if err != nil {
+			return nil, err
+		}
+		if !anggota {
+			return nil, domainerrors.ErrReceiverNotMember
+		}
+	}
+
 	var deliveryTime *string
 	if req.DeliveryTime != "" {
 		deliveryTime = &req.DeliveryTime
@@ -88,7 +108,7 @@ func (s *handoverService) GetByProjectID(projectID uint64, statusFilter string) 
 	return s.repo.FindByProjectID(projectID, statusFilter)
 }
 
-func (s *handoverService) MarkReceived(id uint64, receiverID uint64, req dto.MarkReceivedRequest) (*entity.Handover, error) {
+func (s *handoverService) MarkReceived(id uint64, receiverID uint64, projectRole string, req dto.MarkReceivedRequest) (*entity.Handover, error) {
 	handover, err := s.GetByID(id)
 	if err != nil {
 		return nil, err
@@ -96,6 +116,27 @@ func (s *handoverService) MarkReceived(id uint64, receiverID uint64, req dto.Mar
 
 	if handover.Status != entity.StatusPending {
 		return nil, domainerrors.ErrInvalidStatusChange
+	}
+	// Pengirim tidak pernah boleh mengonfirmasi serah terimanya sendiri.
+	if receiverID == handover.SenderID {
+		return nil, domainerrors.ErrNotReceiver
+	}
+	if handover.ReceiverID != nil && *handover.ReceiverID != receiverID {
+		return nil, domainerrors.ErrNotReceiver
+	}
+	// Serah terima tanpa penerima boleh diambil anggota aktif selain OBSERVER,
+	// yang lalu tercatat sebagai penerima.
+	if handover.ReceiverID == nil {
+		if projectRole == "OBSERVER" {
+			return nil, domainerrors.ErrObserverCannotClaim
+		}
+		anggota, err := s.members.IsActiveMember(handover.ProjectID, receiverID)
+		if err != nil {
+			return nil, err
+		}
+		if !anggota {
+			return nil, domainerrors.ErrNotReceiver
+		}
 	}
 
 	now := time.Now()
