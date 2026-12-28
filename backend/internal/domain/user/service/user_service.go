@@ -144,49 +144,30 @@ func (s *userService) GetAll(page, limit int) ([]entity.User, int64, error) {
 }
 
 func (s *userService) Update(id uint64, req dto.UpdateUserRequest) (*entity.User, error) {
-	user, err := s.GetByID(id)
-	if err != nil {
+	if _, err := s.GetByID(id); err != nil {
 		return nil, err
 	}
-
-	user.FullName = req.FullName
-	user.DivisionID = req.DivisionID
-	user.Version++
-
-	if err := s.repo.Update(user); err != nil {
+	if err := s.repo.UbahKolom(id, map[string]interface{}{"full_name": req.FullName, "division_id": req.DivisionID}); err != nil {
 		return nil, err
 	}
-
-	return user, nil
+	return s.GetByID(id)
 }
 
 func (s *userService) AssignRole(id uint64, req dto.AssignRoleRequest) (*entity.User, error) {
-	user, err := s.GetByID(id)
-	if err != nil {
+	if _, err := s.GetByID(id); err != nil {
 		return nil, err
 	}
-
-	user.SystemRole = entity.SystemRole(req.SystemRole)
-	user.Version++
-
-	if err := s.repo.Update(user); err != nil {
+	if err := s.repo.UbahKolom(id, map[string]interface{}{"system_role": req.SystemRole}); err != nil {
 		return nil, err
 	}
-
-	return user, nil
+	return s.GetByID(id)
 }
 
 func (s *userService) Deactivate(id uint64, deletedBy uint64) error {
-	_, err := s.GetByID(id)
-	if err != nil {
+	if _, err := s.GetByID(id); err != nil {
 		return err
 	}
-
-	user, _ := s.repo.FindByID(id)
-	user.IsActive = false
-	user.DeletedBy = &deletedBy
-
-	return s.repo.Update(user)
+	return s.repo.UbahKolom(id, map[string]interface{}{"is_active": false, "deleted_by": deletedBy})
 }
 
 func (s *userService) Restore(id uint64) error {
@@ -198,19 +179,13 @@ func (s *userService) UpdateProfile(id uint64, req dto.UpdateProfileRequest) (*e
 		return nil, domainerrors.ErrInvalidFullName
 	}
 
-	user, err := s.GetByID(id)
-	if err != nil {
+	if _, err := s.GetByID(id); err != nil {
 		return nil, err
 	}
-
-	user.FullName = req.FullName
-	user.Version++
-
-	if err := s.repo.Update(user); err != nil {
+	if err := s.repo.UbahKolom(id, map[string]interface{}{"full_name": req.FullName}); err != nil {
 		return nil, err
 	}
-
-	return user, nil
+	return s.GetByID(id)
 }
 
 func (s *userService) UpdateProfilePhoto(id uint64, photoURL string) error {

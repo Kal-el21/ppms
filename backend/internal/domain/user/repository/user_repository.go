@@ -11,8 +11,7 @@ type UserRepository interface {
 	FindByEmail(email string) (*entity.User, error)
 	FindBySystemRole(role entity.SystemRole) ([]entity.User, error)
 	FindAll(page, limit int) ([]entity.User, int64, error)
-	Update(user *entity.User) error
-	Deactivate(id uint64) error
+	UbahKolom(id uint64, kolom map[string]interface{}) error
 	Restore(id uint64) error
 	UpdateField(id uint64, field string, value interface{}) error
 	GantiPassword(id uint64, hashLama, hashBaru string) (bool, error)
@@ -74,10 +73,11 @@ func (r *userRepository) FindAll(page, limit int) ([]entity.User, int64, error) 
 	return users, total, err
 }
 
-// Update tidak menulis kolom keamanan, supaya salinan user yang dibaca sebelum
-// ganti password tidak mengembalikan password atau versi token lama.
-func (r *userRepository) Update(user *entity.User) error {
-	return r.db.Omit("password_hash", "token_version", "must_change_password").Save(user).Error
+// UbahKolom hanya menulis kolom yang diberikan dan menaikkan version, supaya
+// perubahan yang berjalan bersamaan (peran, status, password) tidak saling timpa.
+func (r *userRepository) UbahKolom(id uint64, kolom map[string]interface{}) error {
+	kolom["version"] = gorm.Expr("version + 1")
+	return r.db.Model(&entity.User{}).Where("id = ?", id).Updates(kolom).Error
 }
 
 // GantiPassword mengganti password dan menaikkan versi token dalam satu UPDATE.
@@ -93,12 +93,6 @@ func (r *userRepository) GantiPassword(id uint64, hashLama, hashBaru string) (bo
 			"version":              gorm.Expr("version + 1"),
 		})
 	return res.RowsAffected == 1, res.Error
-}
-
-func (r *userRepository) Deactivate(id uint64) error {
-	return r.db.Model(&entity.User{}).
-		Where("id = ?", id).
-		Update("is_active", false).Error
 }
 
 func (r *userRepository) Restore(id uint64) error {
