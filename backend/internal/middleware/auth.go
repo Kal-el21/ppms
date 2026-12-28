@@ -64,8 +64,9 @@ func AuthMiddleware(cfg *configs.Config, userRepo userrepo.UserRepository) gin.H
 		}
 
 		c.Set("user_id", claims.UserID)
-		c.Set("system_role", claims.SystemRole)
-		c.Set("division_id", claims.DivisionID)
+		// Peran dan divisi dari database, bukan dari token, supaya perubahan langsung berlaku.
+		c.Set("system_role", string(user.SystemRole))
+		c.Set("division_id", user.DivisionID)
 
 		c.Next()
 	}

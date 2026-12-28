@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/Kal-el21/backend/internal/domain/auth/jwt"
 	userentity "github.com/Kal-el21/backend/internal/domain/user/entity"
 	"github.com/Kal-el21/backend/internal/shared/cookie"
 	"golang.org/x/crypto/bcrypt"
@@ -50,10 +51,27 @@ func TestTokenLamaDitolakSetelahGantiPassword(t *testing.T) {
 }
 
 func TestTokenLamaDitolakSetelahKeluarkanSemuaPerangkat(t *testing.T) {
-	u, _ := userBaru(t, "token-revoke", userentity.RoleUser)
-	lama := loginToken(t, u.Email, passwordUji)
+	// Token langsung (versi 0) dipakai di sini; endpoint login dibatasi 5 request per menit.
+	_, uu := userBaru(t, "token-revoke", userentity.RoleUser)
+	lama := tokenUntuk(t, uu)
 	harapKode(t, panggil(t, lama, http.MethodPost, "/api/v1/auth/revoke-sessions", nil), http.StatusOK, "keluarkan semua perangkat")
 	harapKode(t, panggil(t, lama, http.MethodGet, "/api/v1/me", nil), http.StatusUnauthorized, "token lama setelah keluarkan semua perangkat")
-	baru := loginToken(t, u.Email, passwordUji)
-	harapKode(t, panggil(t, baru, http.MethodGet, "/api/v1/me", nil), http.StatusOK, "token baru setelah login ulang")
+	baru, err := jwt.GenerateAccessToken(uu.ID, string(uu.Peran), nil, 1, cfgTes.JWTAccessSecret, 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	harapKode(t, panggil(t, baru, http.MethodGet, "/api/v1/me", nil), http.StatusOK, "token versi baru")
+}
+
+// Peran sistem dibaca dari database, jadi penurunan peran langsung berlaku
+// walau access token masih menyimpan peran lama.
+func TestPeranDiturunkanLangsungBerlaku(t *testing.T) {
+	u, uu := userBaru(t, "admin-diturunkan", userentity.RoleAdmin)
+	token := tokenUntuk(t, uu)
+	harapKode(t, panggil(t, token, http.MethodGet, "/api/v1/users", nil), http.StatusOK, "admin membuka daftar user")
+
+	if err := dbTes.Exec("UPDATE users SET system_role = 'USER' WHERE id = ?", u.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	harapKode(t, panggil(t, token, http.MethodGet, "/api/v1/users", nil), http.StatusForbidden, "token lama setelah peran diturunkan ke USER")
 }
