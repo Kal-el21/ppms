@@ -129,6 +129,7 @@ func RegisterNotificationSubscriber(
 		data := e.Data.(map[string]interface{})
 		userID := data["user_id"].(uint64)
 		taskID := data["task_id"].(uint64)
+		projectID := data["project_id"].(uint64)
 
 		err := notifSvc.Create(notificationservice.CreateNotificationParams{
 			UserID:     userID,
@@ -137,7 +138,7 @@ func RegisterNotificationSubscriber(
 			Message:    "You have been assigned to a new task.",
 			EntityType: "TASK",
 			EntityID:   &taskID,
-			ActionURL:  "/tasks/" + uint64ToStr(taskID),
+			ActionURL:  "/projects/" + uint64ToStr(projectID) + "/tasks/" + uint64ToStr(taskID),
 		})
 		if err != nil {
 			logger.Log.Error().Err(err).Msg("failed to create notification for task assignment")
@@ -174,68 +175,6 @@ func RegisterNotificationSubscriber(
 				ActionURL:  "/projects/" + uint64ToStr(projectID),
 			})
 		}
-	})
-
-	bus.Subscribe("task.overdue", func(e Event) {
-		data := e.Data.(map[string]interface{})
-		taskID := data["task_id"].(uint64)
-		title := data["title"].(string)
-
-		assigneeIDRaw, ok := data["assignee_id"]
-		if !ok {
-			return
-		}
-		assigneeID := assigneeIDRaw.(uint64)
-
-		projectIDRaw, ok := data["project_id"]
-		if !ok {
-			return
-		}
-		projectID := projectIDRaw.(uint64)
-
-		_ = notifSvc.Create(notificationservice.CreateNotificationParams{
-			UserID:     assigneeID,
-			Type:       "TASK_OVERDUE",
-			Title:      "Task Overdue",
-			Message:    "Task \"" + title + "\" is overdue.",
-			EntityType: "TASK",
-			EntityID:   &taskID,
-			ActionURL:  "/projects/" + uint64ToStr(projectID) + "/tasks/" + uint64ToStr(taskID),
-		})
-	})
-
-	bus.Subscribe("task.due_soon", func(e Event) {
-		data := e.Data.(map[string]interface{})
-		taskID := data["task_id"].(uint64)
-		title := data["title"].(string)
-
-		assigneeIDRaw, ok := data["assignee_id"]
-		if !ok {
-			return
-		}
-		assigneeID := assigneeIDRaw.(uint64)
-
-		projectIDRaw, ok := data["project_id"]
-		if !ok {
-			return
-		}
-		projectID := projectIDRaw.(uint64)
-
-		dueDateRaw, ok := data["due_date"]
-		if !ok {
-			return
-		}
-		dueDate := dueDateRaw.(string)
-
-		_ = notifSvc.Create(notificationservice.CreateNotificationParams{
-			UserID:     assigneeID,
-			Type:       "TASK_DUE_SOON",
-			Title:      "Task Due Soon",
-			Message:    "Task \"" + title + "\" is due on " + dueDate + ".",
-			EntityType: "TASK",
-			EntityID:   &taskID,
-			ActionURL:  "/projects/" + uint64ToStr(projectID) + "/tasks/" + uint64ToStr(taskID),
-		})
 	})
 
 	bus.Subscribe("budget.warning", func(e Event) {

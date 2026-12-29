@@ -279,6 +279,11 @@ func (s *taskService) UpdateProgress(id uint64, userID uint64, isAssignedOnly bo
 }
 
 func (s *taskService) AssignUsers(taskID uint64, assignedBy uint64, req dto.AssignUserRequest) error {
+	task, err := s.GetByID(taskID)
+	if err != nil {
+		return err
+	}
+
 	for _, userID := range req.UserIDs {
 		assignee := &entity.TaskAssignee{
 			TaskID:     taskID,
@@ -291,7 +296,7 @@ func (s *taskService) AssignUsers(taskID uint64, assignedBy uint64, req dto.Assi
 
 		s.eventBus.Publish(events.Event{
 			Name: "task.assigned",
-			Data: map[string]interface{}{"task_id": taskID, "user_id": userID},
+			Data: map[string]interface{}{"task_id": taskID, "user_id": userID, "project_id": task.ProjectID},
 		})
 	}
 	return nil

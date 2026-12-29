@@ -7,6 +7,7 @@ import (
 
 type NotificationRepository interface {
 	Create(notification *entity.Notification) error
+	SentToday(userID uint64, notifType string, entityID uint64) (bool, error)
 	FindByUserID(userID uint64, page, limit int, unreadOnly bool) ([]entity.Notification, int64, error)
 	CountUnread(userID uint64) (int64, error)
 	MarkAsRead(id uint64, userID uint64) error
@@ -23,6 +24,14 @@ func NewNotificationRepository(db *gorm.DB) NotificationRepository {
 
 func (r *notificationRepository) Create(notification *entity.Notification) error {
 	return r.db.Create(notification).Error
+}
+
+func (r *notificationRepository) SentToday(userID uint64, notifType string, entityID uint64) (bool, error) {
+	var count int64
+	err := r.db.Model(&entity.Notification{}).
+		Where("user_id = ? AND type = ? AND entity_id = ? AND created_at >= CURRENT_DATE", userID, notifType, entityID).
+		Count(&count).Error
+	return count > 0, err
 }
 
 func (r *notificationRepository) FindByUserID(userID uint64, page, limit int, unreadOnly bool) ([]entity.Notification, int64, error) {

@@ -30,6 +30,7 @@ type UserEmailProvider interface {
 
 type NotificationService interface {
 	Create(params CreateNotificationParams) error
+	CreateOncePerDay(params CreateNotificationParams) error
 	GetByUserID(userID uint64, page, limit int, unreadOnly bool) ([]entity.Notification, int64, error)
 	CountUnread(userID uint64) (int64, error)
 	MarkAsRead(id uint64, userID uint64) error
@@ -114,6 +115,16 @@ func (s *notificationService) Create(params CreateNotificationParams) error {
 	}()
 
 	return nil
+}
+
+// CreateOncePerDay melewati notifikasi yang jenis, penerima, dan entity-nya sama kalau hari ini
+// sudah dikirim. EntityID wajib diisi.
+func (s *notificationService) CreateOncePerDay(params CreateNotificationParams) error {
+	sent, err := s.repo.SentToday(params.UserID, params.Type, *params.EntityID)
+	if err != nil || sent {
+		return err
+	}
+	return s.Create(params)
 }
 
 func (s *notificationService) GetByUserID(userID uint64, page, limit int, unreadOnly bool) ([]entity.Notification, int64, error) {

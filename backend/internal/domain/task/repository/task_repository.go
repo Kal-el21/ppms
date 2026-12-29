@@ -102,16 +102,18 @@ func (r *taskRepository) Delete(id uint64, deletedBy uint64) error {
 		}).Error
 }
 
+// FindOverdue: task yang jatuh tempo hari ini belum terlambat, sama seperti hitungan dashboard.
 func (r *taskRepository) FindOverdue() ([]entity.Task, error) {
 	var tasks []entity.Task
-	err := r.db.Where("deleted_at IS NULL AND due_date IS NOT NULL AND due_date < now() AND status != ? AND status != ?", entity.StatusDone, entity.StatusCancelled).
+	err := r.db.Where("deleted_at IS NULL AND due_date IS NOT NULL AND due_date < CURRENT_DATE AND status != ? AND status != ?", entity.StatusDone, entity.StatusCancelled).
 		Find(&tasks).Error
 	return tasks, err
 }
 
+// FindDueSoon mengambil task yang jatuh tempo hari ini atau besok.
 func (r *taskRepository) FindDueSoon() ([]entity.Task, error) {
 	var tasks []entity.Task
-	err := r.db.Where("deleted_at IS NULL AND due_date IS NOT NULL AND due_date >= now() AND due_date <= now() + interval '24 hours' AND status != ? AND status != ?", entity.StatusDone, entity.StatusCancelled).
+	err := r.db.Where("deleted_at IS NULL AND due_date IS NOT NULL AND due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 1 AND status != ? AND status != ?", entity.StatusDone, entity.StatusCancelled).
 		Find(&tasks).Error
 	return tasks, err
 }

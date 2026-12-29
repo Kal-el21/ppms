@@ -365,66 +365,13 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 	go func() {
 		ticker := time.NewTicker(1 * time.Hour)
 		defer ticker.Stop()
-		dueSoonNotified := make(map[uint64]time.Time)
 		for range ticker.C {
-			now := time.Now()
-
 			if err := projectSvc.RecalculateRunningHealth(); err != nil {
 				logger.Log.Error().Err(err).Msg("scheduler: failed to recalculate project health")
 			}
 
-			overdueTasks, err := taskRepository.FindOverdue()
-			if err != nil {
-				logger.Log.Error().Err(err).Msg("scheduler: failed to find overdue tasks")
-			} else {
-				for _, task := range overdueTasks {
-					assignees, err := assigneeRepository.FindActiveByTaskID(task.ID)
-					if err != nil {
-						logger.Log.Error().Err(err).Uint64("task_id", task.ID).Msg("scheduler: failed to find assignees for overdue task")
-						continue
-					}
-					for _, assignee := range assignees {
-						eventBus.Publish(events.Event{
-							Name: "task.overdue",
-							Data: map[string]interface{}{
-								"task_id":     task.ID,
-								"title":       task.Title,
-								"project_id":  task.ProjectID,
-								"assignee_id": assignee.UserID,
-							},
-						})
-					}
-				}
-			}
-
-			dueSoonTasks, err := taskRepository.FindDueSoon()
-			if err != nil {
-				logger.Log.Error().Err(err).Msg("scheduler: failed to find due soon tasks")
-			} else {
-				for _, task := range dueSoonTasks {
-					if lastNotified, ok := dueSoonNotified[task.ID]; ok && now.Sub(lastNotified) < 24*time.Hour {
-						continue
-					}
-
-					assignees, err := assigneeRepository.FindActiveByTaskID(task.ID)
-					if err != nil {
-						logger.Log.Error().Err(err).Uint64("task_id", task.ID).Msg("scheduler: failed to find assignees for due soon task")
-						continue
-					}
-					for _, assignee := range assignees {
-						eventBus.Publish(events.Event{
-							Name: "task.due_soon",
-							Data: map[string]interface{}{
-								"task_id":     task.ID,
-								"title":       task.Title,
-								"project_id":  task.ProjectID,
-								"assignee_id": assignee.UserID,
-								"due_date":    task.DueDate.Format("2006-01-02"),
-							},
-						})
-					}
-					dueSoonNotified[task.ID] = now
-				}
+			if err := sendTaskReminders(taskRepository, assigneeRepository, notificationSvc); err != nil {
+				logger.Log.Error().Err(err).Msg("scheduler: failed to send task reminders")
 			}
 		}
 	}()
