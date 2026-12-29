@@ -15,3 +15,12 @@ export interface Task {
   version: number;
   assignee_ids: number[];
 }
+
+export interface TaskComment {
+  id: number;
+  task_id: number;
+  user_id: number;
+  user_name: string;
+  comment: string;
+  created_at: string;
+}

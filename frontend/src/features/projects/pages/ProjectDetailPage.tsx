@@ -841,7 +841,7 @@ export default function ProjectDetailPage() {
                                     <div key={comment.id} className="text-[12.5px]">
                                       <p className="m-0">{comment.comment}</p>
                                       <p className="m-0 text-[11px] text-ink-tertiary">
-                                        User #{comment.user_id} - {new Date(comment.created_at).toLocaleString("id-ID")}
+                                        {comment.user_name} - {new Date(comment.created_at).toLocaleString("id-ID")}
                                       </p>
                                     </div>
                                   ))

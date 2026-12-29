@@ -31,8 +31,10 @@ func (r *commentRepository) FindByTaskID(taskID uint64, page, limit int) ([]enti
 		return nil, 0, err
 	}
 
-	err := r.db.Where("task_id = ?", taskID).
-		Order("created_at DESC").
+	err := r.db.Select("task_comments.*, users.full_name AS user_name").
+		Joins("JOIN users ON users.id = task_comments.user_id").
+		Where("task_comments.task_id = ?", taskID).
+		Order("task_comments.created_at DESC").
 		Limit(limit).Offset(offset).
 		Find(&comments).Error
 

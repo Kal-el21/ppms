@@ -138,10 +138,10 @@ export default function TaskDetailPage() {
         <CardHeader><CardTitle>Comments</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">
-            {(comments?.data || []).map((c: any) => (
+            {(comments?.data || []).map((c) => (
               <div key={c.id} className="border-b border-border pb-2">
                 <p className="text-[12.5px] text-ink-primary m-0">
-                  <strong>{c.user.full_name}</strong> — {new Date(c.created_at).toLocaleString()}
+                  <strong>{c.user_name}</strong> — {new Date(c.created_at).toLocaleString()}
                 </p>
                 <p className="text-[13px] text-ink-secondary m-0 mt-0.5">{c.comment}</p>
               </div>
