@@ -61,6 +61,10 @@ func (r *milestoneRepository) UpdateWithVersionCheck(milestone *entity.Milestone
 // Reorder menyimpan semua urutan sekaligus; batal semua kalau ada milestone yang bukan milik project.
 func (r *milestoneRepository) Reorder(projectID uint64, orderedIDs []uint64) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
+		// Bergantian per project, supaya dua urutan yang berlawanan tidak saling mengunci.
+		if err := tx.Exec("SELECT 1 FROM projects WHERE id = ? FOR NO KEY UPDATE", projectID).Error; err != nil {
+			return err
+		}
 		for index, id := range orderedIDs {
 			result := tx.Model(&entity.Milestone{}).
 				Where("id = ? AND project_id = ? AND deleted_at IS NULL", id, projectID).

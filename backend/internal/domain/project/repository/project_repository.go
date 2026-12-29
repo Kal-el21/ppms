@@ -48,7 +48,7 @@ type ProjectRepository interface {
 	FindWithFilters(filter ProjectListFilter) ([]ProjectListRow, int64, error)
 	FindDeadlineProjects(window string, now time.Time) ([]ProjectDeadlineRow, error)
 	FindRunningIDs() ([]uint64, error)
-	UpdateHealth(projectID uint64, health string) error
+	UpdateHealth(projectID uint64, health string) (changed bool, err error)
 	UpdateWithVersionCheck(project *entity.Project, expectedVersion int) (int64, error)
 	Delete(id uint64, deletedBy uint64) error
 }
@@ -232,10 +232,11 @@ func (r *projectRepository) FindRunningIDs() ([]uint64, error) {
 
 // UpdateHealth menyimpan hasil perhitungan kesehatan project. Nilai yang sama tidak ditulis ulang,
 // supaya hitung ulang berkala tidak mengubah updated_at semua project.
-func (r *projectRepository) UpdateHealth(projectID uint64, health string) error {
-	return r.db.Model(&entity.Project{}).
+func (r *projectRepository) UpdateHealth(projectID uint64, health string) (changed bool, err error) {
+	result := r.db.Model(&entity.Project{}).
 		Where("id = ? AND health IS DISTINCT FROM ?", projectID, health).
-		Update("health", health).Error
+		Update("health", health)
+	return result.RowsAffected > 0, result.Error
 }
 
 func (r *projectRepository) UpdateWithVersionCheck(project *entity.Project, expectedVersion int) (int64, error) {

@@ -41,7 +41,7 @@ func NewMilestoneService(repo repository.MilestoneRepository, taskProvider TaskP
 
 // progressChanged memicu hitung ulang health, karena progress project bergantung pada milestone.
 func (s *milestoneService) progressChanged(projectID uint64) {
-	s.eventBus.Publish(events.Event{
+	s.eventBus.PublishAndWait(events.Event{
 		Name: "milestone.updated",
 		Data: map[string]interface{}{"project_id": projectID},
 	})

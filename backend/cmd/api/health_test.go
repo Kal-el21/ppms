@@ -65,14 +65,11 @@ func TestHealthDihitungUlangSaatTaskAtauMilestoneBerubah(t *testing.T) {
 	langkah := func(nama, method, path string, isi any, kode int, harap string) {
 		t.Helper()
 		harapKode(t, panggil(t, token, method, url+path, isi), kode, nama)
-		for range 60 {
-			if healthProject(p) == harap {
-				return
-			}
-			time.Sleep(50 * time.Millisecond)
+		// Langsung dicek tanpa menunggu: halaman project memuat ulang health begitu respons tiba.
+		if h := healthProject(p); h != harap {
+			t.Errorf("%s: health %s, harap %s", nama, h, harap)
+			dbTes.Exec("UPDATE projects SET health = ? WHERE id = ?", harap, p) // langkah berikutnya tetap teruji
 		}
-		t.Errorf("%s: health %s, harap %s", nama, healthProject(p), harap)
-		dbTes.Exec("UPDATE projects SET health = ? WHERE id = ?", harap, p) // langkah berikutnya tetap teruji
 	}
 	aktif := func() uint64 { return taskHealthUji(t, p, m, taskentity.StatusInProgress, 0) }
 
@@ -120,3 +117,25 @@ func TestHealthBerkalaMenandaiProjectLewatTenggat(t *testing.T) {
 type tanpaProgress struct{}
 
 func (tanpaProgress) GetAverageProgressByProject(uint64) (float64, error) { return 0, nil }
+
+// progressBerubah meniru perubahan lain yang tersimpan tepat setelah progress pertama dibaca.
+type progressBerubah struct{ dibaca int }
+
+func (p *progressBerubah) GetAverageProgressByProject(uint64) (float64, error) {
+	p.dibaca++
+	if p.dibaca == 1 {
+		return 0, nil
+	}
+	return 100, nil
+}
+
+func TestHealthTidakTertimpaHitunganLama(t *testing.T) {
+	id := projectHealthUji(t, projectentity.ProjectActive, nil)
+	svc := projectservice.NewProjectService(projectrepository.NewProjectRepository(dbTes), &progressBerubah{}, nil)
+	if err := svc.RecalculateHealth(id); err != nil {
+		t.Fatal(err)
+	}
+	if h := healthProject(id); h != "GREEN" {
+		t.Errorf("health %s, harap GREEN", h)
+	}
+}

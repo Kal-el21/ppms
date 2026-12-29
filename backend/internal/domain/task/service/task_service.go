@@ -78,7 +78,7 @@ func (s *taskService) Create(projectID uint64, createdBy uint64, req dto.CreateT
 // progressChanged memicu hitung ulang health, karena progress milestone dan project
 // bergantung pada task-nya.
 func (s *taskService) progressChanged(task *entity.Task) {
-	s.eventBus.Publish(events.Event{
+	s.eventBus.PublishAndWait(events.Event{
 		Name: "task.progress_updated",
 		Data: map[string]interface{}{"task_id": task.ID, "project_id": task.ProjectID},
 	})

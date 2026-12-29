@@ -207,22 +207,28 @@ func (s *projectService) Update(id uint64, req dto.UpdateProjectRequest) (*entit
 
 // RecalculateHealth menghitung ulang kesehatan project berdasarkan status,
 // end_date, dan progress milestone terkini, lalu menyimpannya ke kolom `health`.
+// Diulang sampai hasilnya tidak berubah: kalau data berubah di tengah hitungan, hasil yang
+// terlanjur basi tidak menetap menimpa hitungan yang lebih baru.
 func (s *projectService) RecalculateHealth(projectID uint64) error {
-	project, err := s.repo.FindByID(projectID)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil
+	for {
+		project, err := s.repo.FindByID(projectID)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return err
 		}
-		return err
-	}
 
-	progress, err := s.milestoneRepo.GetAverageProgressByProject(projectID)
-	if err != nil {
-		return err
-	}
+		progress, err := s.milestoneRepo.GetAverageProgressByProject(projectID)
+		if err != nil {
+			return err
+		}
 
-	health := calculateProjectHealth(project, progress, time.Now())
-	return s.repo.UpdateHealth(projectID, health)
+		changed, err := s.repo.UpdateHealth(projectID, calculateProjectHealth(project, progress, time.Now()))
+		if err != nil || !changed {
+			return err
+		}
+	}
 }
 
 // RecalculateRunningHealth menghitung ulang semua project berjalan, karena project bisa melewati

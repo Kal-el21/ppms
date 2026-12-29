@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sync"
 	"testing"
 
 	milestoneentity "github.com/Kal-el21/backend/internal/domain/milestone/entity"
@@ -73,4 +74,32 @@ func TestUrutanMilestoneHanyaDiProjectSendiri(t *testing.T) {
 	harapKode(t, panggil(t, token, http.MethodPatch, url, map[string]any{"ordered_ids": []uint64{dua, satu}}), http.StatusOK, "urutan milestone sendiri")
 	harapUrutan("dua", dua, 0)
 	harapUrutan("satu", satu, 1)
+}
+
+// Klik pindah dua kali dengan cepat mengirim urutan yang berlawanan; keduanya tidak boleh saling mengunci.
+func TestUrutanMilestoneBersamaanTidakSalingMengunci(t *testing.T) {
+	a, token := uji.A, tokenUntuk(t, uji.A.PM)
+	url := fmt.Sprintf("/api/v1/projects/%d/milestones/reorder", a.ID)
+	satu, tengah, dua := milestoneUji(t, a.ID, 80), milestoneUji(t, a.ID, 81), milestoneUji(t, a.ID, 82)
+
+	// Baris tengah ditahan supaya kedua permintaan sempat mengunci baris pertamanya masing-masing.
+	kunci := dbTes.Begin()
+	defer kunci.Rollback()
+	if err := kunci.Exec("SELECT 1 FROM milestones WHERE id = ? FOR UPDATE", tengah).Error; err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	kode := make([]int, 2)
+	for i, urutan := range [][]uint64{{satu, tengah, dua}, {dua, tengah, satu}} {
+		wg.Go(func() { kode[i] = panggil(t, token, http.MethodPatch, url, map[string]any{"ordered_ids": urutan}).Code })
+	}
+	menunggu := tungguTertahan(2)
+	kunci.Rollback()
+	wg.Wait()
+	if menunggu != 2 {
+		t.Fatalf("hanya %d dari 2 permintaan yang sempat bertabrakan", menunggu)
+	}
+	if kode[0] != http.StatusOK || kode[1] != http.StatusOK {
+		t.Errorf("status %v, harap keduanya 200", kode)
+	}
 }
