@@ -28,8 +28,8 @@ type RequestService interface {
 	GetByID(id uint64, requesterID uint64, isAdmin bool) (*entity.ProjectRequest, error)
 	GetOwnRequests(requesterID uint64, page, limit int) ([]entity.ProjectRequest, int64, error)
 	GetAllRequests(page, limit int, statusFilter string) ([]entity.ProjectRequest, int64, error)
-	GetRevisionHistory(id uint64) ([]entity.ProjectRequestRevision, error)
-	GetApprovalHistory(id uint64) ([]entity.ProjectRequestApproval, error)
+	GetRevisionHistory(id uint64, requesterID uint64, isAdmin bool) ([]entity.ProjectRequestRevision, error)
+	GetApprovalHistory(id uint64, requesterID uint64, isAdmin bool) ([]entity.ProjectRequestApproval, error)
 	DeleteDraft(id uint64, requesterID uint64) error
 }
 
@@ -562,11 +562,17 @@ func (s *requestService) GetAllRequests(page, limit int, statusFilter string) ([
 	return s.requestRepo.FindAllRequests(page, limit, statusFilter)
 }
 
-func (s *requestService) GetRevisionHistory(id uint64) ([]entity.ProjectRequestRevision, error) {
+func (s *requestService) GetRevisionHistory(id uint64, requesterID uint64, isAdmin bool) ([]entity.ProjectRequestRevision, error) {
+	if _, err := s.GetByID(id, requesterID, isAdmin); err != nil {
+		return nil, err
+	}
 	return s.revisionRepo.FindByRequestID(id)
 }
 
-func (s *requestService) GetApprovalHistory(id uint64) ([]entity.ProjectRequestApproval, error) {
+func (s *requestService) GetApprovalHistory(id uint64, requesterID uint64, isAdmin bool) ([]entity.ProjectRequestApproval, error) {
+	if _, err := s.GetByID(id, requesterID, isAdmin); err != nil {
+		return nil, err
+	}
 	return s.approvalRepo.FindByRequestID(id)
 }
 

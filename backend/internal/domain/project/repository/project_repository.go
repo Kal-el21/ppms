@@ -46,7 +46,7 @@ type ProjectRepository interface {
 	FindAll(page, limit int, statusFilter string) ([]entity.Project, int64, error)
 	FindByMemberUserID(userID uint64, page, limit int) ([]entity.Project, int64, error)
 	FindWithFilters(filter ProjectListFilter) ([]ProjectListRow, int64, error)
-	FindDeadlineProjects(window string, now time.Time) ([]ProjectDeadlineRow, error)
+	FindDeadlineProjects(window string, now time.Time, memberUserID *uint64) ([]ProjectDeadlineRow, error)
 	FindRunningIDs() ([]uint64, error)
 	UpdateHealth(projectID uint64, health string) (changed bool, err error)
 	UpdateWithVersionCheck(project *entity.Project, expectedVersion int) (int64, error)
@@ -188,8 +188,8 @@ func (r *projectRepository) FindWithFilters(f ProjectListFilter) ([]ProjectListR
 
 // FindDeadlineProjects mengambil project yang end_date-nya masuk dalam window
 // (overdue | 30 | 60 | 90 hari ke depan). Project yang sudah COMPLETED/CANCELLED
-// dikecualikan.
-func (r *projectRepository) FindDeadlineProjects(window string, now time.Time) ([]ProjectDeadlineRow, error) {
+// dikecualikan. memberUserID membatasi ke project yang diikuti user itu; nil = semua.
+func (r *projectRepository) FindDeadlineProjects(window string, now time.Time, memberUserID *uint64) ([]ProjectDeadlineRow, error) {
 	var rows []ProjectDeadlineRow
 
 	base := r.db.Model(&entity.Project{}).
@@ -197,6 +197,10 @@ func (r *projectRepository) FindDeadlineProjects(window string, now time.Time) (
 		Where("projects.deleted_at IS NULL").
 		Where("projects.status NOT IN ('COMPLETED', 'CANCELLED')").
 		Where("projects.end_date IS NOT NULL")
+
+	if memberUserID != nil {
+		base = base.Where("projects.id IN (SELECT project_id FROM project_members WHERE user_id = ? AND status = 'ACTIVE')", *memberUserID)
+	}
 
 	switch window {
 	case "overdue":
