@@ -638,8 +638,9 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | Method | Path | Role |
 |---|---|---|
 | GET | `/projects/:id/members` | Member / ADMIN |
-| POST | `/projects/:id/members` | PROJECT_MANAGER / ADMIN |
-| PATCH | `/projects/:id/members/:memberId/role` | PROJECT_MANAGER / ADMIN |
+| GET | `/projects/:id/member-candidates` | PROJECT_MANAGER / ADMIN. ID dan nama user aktif yang belum menjadi anggota |
+| POST | `/projects/:id/members` | PROJECT_MANAGER / ADMIN. Hanya ADMIN yang bisa menambah PROJECT_MANAGER, dan akun VIEWER tidak bisa menjadi PROJECT_MANAGER. Anggota yang pernah dikeluarkan diaktifkan lagi dengan role baru |
+| PATCH | `/projects/:id/members/:memberId/role` | PROJECT_MANAGER / ADMIN. Hanya ADMIN yang bisa mengangkat atau menurunkan PROJECT_MANAGER |
 | DELETE | `/projects/:id/members/:memberId` | PROJECT_MANAGER / ADMIN |
 
 #### Milestone
@@ -660,7 +661,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | PUT | `/projects/:id/tasks/:taskId` | PROJECT_MANAGER / ADMIN |
 | PATCH | `/projects/:id/tasks/:taskId/status` | PM / MEMBER (assigned only) |
 | PATCH | `/projects/:id/tasks/:taskId/progress` | PM / MEMBER (assigned only) |
-| POST | `/projects/:id/tasks/:taskId/assignees` | PROJECT_MANAGER / ADMIN |
+| POST | `/projects/:id/tasks/:taskId/assignees` | PROJECT_MANAGER / ADMIN. `user_ids` ditambahkan (harus PROJECT_MANAGER atau MEMBER aktif di project), `remove_user_ids` dilepas |
 | DELETE | `/projects/:id/tasks/:taskId` | PROJECT_MANAGER / ADMIN |
 | GET | `/projects/:id/tasks/:taskId/comments` | Member / ADMIN |
 | POST | `/projects/:id/tasks/:taskId/comments` | PM / MEMBER |
