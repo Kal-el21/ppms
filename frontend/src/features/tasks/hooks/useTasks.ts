@@ -114,6 +114,8 @@ export function useUpdateTask(projectId: number) {
       toast.success("Task berhasil diperbarui");
     },
     onError: (error: any) => {
+      // Muat ulang supaya edit berikutnya memakai versi terbaru.
+      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "tasks"] });
       toast.error("Gagal memperbarui task", error?.friendlyMessage);
     },
   });

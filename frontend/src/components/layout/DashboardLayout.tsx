@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
@@ -8,6 +8,7 @@ const COLLAPSE_KEY = "ppms-sidebar-collapsed";
 export default function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
+  const { pathname } = useLocation();
 
   useEffect(() => {
     const stored = localStorage.getItem(COLLAPSE_KEY);
@@ -30,7 +31,8 @@ export default function DashboardLayout() {
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
         <Navbar onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} sidebarOpen={sidebarOpen} />
         <main className="flex-1 overflow-y-auto p-7">
-          <Outlet />
+          {/* key: pindah ke data lain memulai halaman dari awal, supaya isi form lama tidak tersimpan ke data itu. */}
+          <Outlet key={pathname} />
         </main>
       </div>
     </div>

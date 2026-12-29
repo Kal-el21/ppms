@@ -9,6 +9,7 @@ import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge
 import { EmptyState } from "../../../components/shared/EmptyState";
 import { CardSkeleton } from "../../../components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import type { Task } from "../types";
 
 const notFoundIcon = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -29,7 +30,8 @@ export default function TaskDetailPage() {
   const { mutate: addComment } = useAddTaskComment(pId, tId);
   const { data: comments } = useTaskComments(pId, tId);
 
-  const [editMode, setEditMode] = useState(false);
+  // Salinan task saat edit dimulai; versinya dipakai untuk mendeteksi perubahan orang lain.
+  const [editing, setEditing] = useState<Task | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assigneeInput, setAssigneeInput] = useState("");
@@ -50,11 +52,11 @@ export default function TaskDetailPage() {
   const startEdit = () => {
     setTitle(task.title);
     setDescription(task.description || "");
-    setEditMode(true);
+    setEditing(task);
   };
 
   const handleSave = () => {
-    if (!title.trim()) return;
+    if (!editing || !title.trim()) return;
     // Backend mengganti semua field task, jadi field yang tidak diedit di sini ikut dikirim.
     updateTask(
       {
@@ -62,14 +64,14 @@ export default function TaskDetailPage() {
         payload: {
           title,
           description,
-          priority: task.priority,
-          milestone_id: task.milestone_id,
-          start_date: task.start_date,
-          due_date: task.due_date,
-          version: task.version,
+          priority: editing.priority,
+          milestone_id: editing.milestone_id,
+          start_date: editing.start_date,
+          due_date: editing.due_date,
+          version: editing.version,
         },
       },
-      { onSuccess: () => setEditMode(false) }
+      { onSuccess: () => setEditing(null) }
     );
   };
 
@@ -104,7 +106,7 @@ export default function TaskDetailPage() {
       <Card>
         <CardHeader><CardTitle>Details</CardTitle></CardHeader>
         <CardContent>
-          {!editMode ? (
+          {!editing ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge color={getStatusColor(task.status)}>{task.status}</StatusBadge>
@@ -133,13 +135,13 @@ export default function TaskDetailPage() {
               </div>
               <div className="flex gap-2">
                 <Button onClick={handleSave} disabled={updating}>Save</Button>
-                <Button variant="outline" onClick={() => setEditMode(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
               </div>
             </div>
           )}
 
           <div className="mt-4 flex gap-2">
-            <Button onClick={() => (editMode ? setEditMode(false) : startEdit())}>{editMode ? "Close" : "Edit Task"}</Button>
+            <Button onClick={() => (editing ? setEditing(null) : startEdit())}>{editing ? "Close" : "Edit Task"}</Button>
             <Button variant="danger" onClick={handleDelete} disabled={deleting}>Delete</Button>
           </div>
         </CardContent>
