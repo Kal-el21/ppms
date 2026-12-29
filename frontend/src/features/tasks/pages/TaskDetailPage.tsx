@@ -30,8 +30,8 @@ export default function TaskDetailPage() {
   const { data: comments } = useTaskComments(pId, tId);
 
   const [editMode, setEditMode] = useState(false);
-  const [title, setTitle] = useState(task?.title || "");
-  const [description, setDescription] = useState(task?.description || "");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [assigneeInput, setAssigneeInput] = useState("");
   const [newComment, setNewComment] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -47,9 +47,30 @@ export default function TaskDetailPage() {
     );
   }
 
+  const startEdit = () => {
+    setTitle(task.title);
+    setDescription(task.description || "");
+    setEditMode(true);
+  };
+
   const handleSave = () => {
-    updateTask({ taskId: tId, payload: { title, description, version: task.version } });
-    setEditMode(false);
+    if (!title.trim()) return;
+    // Backend mengganti semua field task, jadi field yang tidak diedit di sini ikut dikirim.
+    updateTask(
+      {
+        taskId: tId,
+        payload: {
+          title,
+          description,
+          priority: task.priority,
+          milestone_id: task.milestone_id,
+          start_date: task.start_date,
+          due_date: task.due_date,
+          version: task.version,
+        },
+      },
+      { onSuccess: () => setEditMode(false) }
+    );
   };
 
   const handleDelete = () => {
@@ -118,7 +139,7 @@ export default function TaskDetailPage() {
           )}
 
           <div className="mt-4 flex gap-2">
-            <Button onClick={() => setEditMode((s) => !s)}>{editMode ? "Close" : "Edit Task"}</Button>
+            <Button onClick={() => (editMode ? setEditMode(false) : startEdit())}>{editMode ? "Close" : "Edit Task"}</Button>
             <Button variant="danger" onClick={handleDelete} disabled={deleting}>Delete</Button>
           </div>
         </CardContent>
