@@ -15,6 +15,7 @@ type MemberService interface {
 	ChangeMemberRole(memberID uint64, actorIsAdmin bool, actorProjectRole string, req dto.ChangeMemberRoleRequest) error
 	RemoveMember(memberID uint64, actorIsAdmin bool, actorProjectRole string, actorUserID uint64, removedBy uint64) error
 	GetActiveMembers(projectID uint64) ([]entity.ProjectMember, error)
+	GetCandidates(projectID uint64) ([]dto.MemberCandidate, error)
 	GetMemberRole(projectID, userID uint64) (entity.ProjectRole, error)
 }
 
@@ -128,6 +129,10 @@ func (s *memberService) RemoveMember(memberID uint64, actorIsAdmin bool, actorPr
 	}
 
 	return s.repo.ChangeStatus(memberID, entity.MemberRemoved, removedBy)
+}
+
+func (s *memberService) GetCandidates(projectID uint64) ([]dto.MemberCandidate, error) {
+	return s.repo.CalonAnggota(projectID)
 }
 
 func (s *memberService) GetActiveMembers(projectID uint64) ([]entity.ProjectMember, error) {

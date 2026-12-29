@@ -37,6 +37,22 @@ func (h *MemberHandler) GetList(c *gin.Context) {
 	response.Success(c, http.StatusOK, members, "")
 }
 
+func (h *MemberHandler) GetCandidates(c *gin.Context) {
+	projectID, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		response.Error(c, apperrors.New(apperrors.ErrValidation, "invalid project id"))
+		return
+	}
+
+	candidates, err := h.service.GetCandidates(projectID)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+
+	response.Success(c, http.StatusOK, candidates, "")
+}
+
 func (h *MemberHandler) Add(c *gin.Context) {
 	projectID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {

@@ -515,6 +515,10 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 
 			// Members
 			projectDetail.GET("/members", memberHdl.GetList)
+			projectDetail.GET("/member-candidates",
+				middleware.RequireProjectRole("PROJECT_MANAGER"),
+				memberHdl.GetCandidates,
+			)
 			projectDetail.POST("/members",
 				middleware.RequireProjectRole("PROJECT_MANAGER"),
 				memberHdl.Add,

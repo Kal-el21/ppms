@@ -9,6 +9,7 @@ import {
   useChangeProjectStatus,
   useUpdateProject,
   useAddMember,
+  useMemberCandidates,
 } from "../hooks/useProjects";
 import {
   useMilestones,
@@ -31,7 +32,6 @@ import {
   useAddTaskComment,
   type CreateTaskPayload,
 } from "../../tasks/hooks/useTasks";
-import { useUsers } from "../../users/hooks/useUsers";
 
 import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge";
 import { HealthBar } from "../../../components/ui/health-bar";
@@ -87,6 +87,10 @@ export default function ProjectDetailPage() {
 
   const { data: project, isLoading } = useProjectDetail(projectId);
   const { data: members } = useProjectMembers(projectId);
+  const isAdmin = user?.system_role === "ADMIN";
+  const currentProjectMember = members?.find((m) => m.user_id === user?.id);
+  const canManageMembers = isAdmin || currentProjectMember?.project_role === "PROJECT_MANAGER";
+  const { data: memberCandidates } = useMemberCandidates(projectId, canManageMembers);
   const { data: milestones } = useMilestones(projectId);
   const { data: tasks } = useTasks(projectId);
 
@@ -105,9 +109,6 @@ export default function ProjectDetailPage() {
   const deleteTaskMutation = useDeleteTask(projectId);
   const { mutate: assignTaskUsers } = useAssignTaskUsers(projectId);
   const { mutate: addMember, isPending: addingMember } = useAddMember(projectId);
-  const { data: usersData } = useUsers(1, 100, true);
-
-  const users = usersData?.data ?? [];
 
   // Update state form milestone — semua string agar konsisten dengan API & DateInput
   const [milestoneForm, setMilestoneForm] = useState<CreateMilestonePayload>({
@@ -360,8 +361,6 @@ export default function ProjectDetailPage() {
 
   const atRisk = project.status === "ON_HOLD" || project.progress < 30;
   const pmMembers = members?.filter((m) => m.project_role === "PROJECT_MANAGER") ?? [];
-  const currentProjectMember = members?.find((m) => m.user_id === user?.id);
-  const canManageMembers = user?.system_role === "ADMIN" || currentProjectMember?.project_role === "PROJECT_MANAGER";
   const canUploadFile = canManageMembers || currentProjectMember?.project_role === "MEMBER";
 
   return (
@@ -911,9 +910,7 @@ export default function ProjectDetailPage() {
                           placeholder="Pilih user"
                           options={[
                             { value: "", label: "Pilih user" },
-                            ...users
-                              .filter((u) => u.is_active !== false)
-                              .map((u) => ({ value: String(u.id), label: u.full_name })),
+                            ...(memberCandidates ?? []).map((u) => ({ value: String(u.id), label: u.full_name })),
                           ]}
                         />
                       </div>
@@ -925,7 +922,7 @@ export default function ProjectDetailPage() {
                             setMemberForm({ ...memberForm, project_role: e.target.value as ProjectRole })
                           }
                           options={[
-                            { value: "PROJECT_MANAGER", label: "Project Manager" },
+                            ...(isAdmin ? [{ value: "PROJECT_MANAGER", label: "Project Manager" }] : []),
                             { value: "MEMBER", label: "Member" },
                             { value: "OBSERVER", label: "Observer" },
                           ]}

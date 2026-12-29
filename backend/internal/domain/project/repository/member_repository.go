@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"github.com/Kal-el21/backend/internal/domain/project/dto"
 	"github.com/Kal-el21/backend/internal/domain/project/entity"
 	"gorm.io/gorm"
 )
@@ -8,6 +9,7 @@ import (
 type MemberRepository interface {
 	Tambah(projectID, userID uint64, role entity.ProjectRole, actorID uint64) (*entity.ProjectMember, error)
 	UserAktif(userID uint64) (bool, error)
+	CalonAnggota(projectID uint64) ([]dto.MemberCandidate, error)
 	FindByID(id uint64) (*entity.ProjectMember, error)
 	FindByProjectAndUser(projectID, userID uint64) (*entity.ProjectMember, error)
 	FindActiveByProject(projectID uint64) ([]entity.ProjectMember, error)
@@ -44,6 +46,16 @@ func (r *memberRepository) Tambah(projectID, userID uint64, role entity.ProjectR
 func (r *memberRepository) UserAktif(userID uint64) (aktif bool, err error) {
 	err = r.db.Raw("SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND is_active AND deleted_at IS NULL)", userID).Scan(&aktif).Error
 	return aktif, err
+}
+
+// CalonAnggota mengembalikan user aktif yang belum menjadi anggota aktif project.
+func (r *memberRepository) CalonAnggota(projectID uint64) ([]dto.MemberCandidate, error) {
+	calon := []dto.MemberCandidate{}
+	err := r.db.Raw(`SELECT id, full_name FROM users
+		WHERE is_active AND deleted_at IS NULL
+		AND id NOT IN (SELECT user_id FROM project_members WHERE project_id = ? AND status = 'ACTIVE')
+		ORDER BY full_name, id`, projectID).Scan(&calon).Error
+	return calon, err
 }
 
 func (r *memberRepository) FindByID(id uint64) (*entity.ProjectMember, error) {

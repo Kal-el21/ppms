@@ -35,6 +35,11 @@ export interface ProjectMember {
   joined_at: string;
 }
 
+export interface MemberCandidate {
+  id: number;
+  full_name: string;
+}
+
 export interface ProjectDeadline {
   id: number;
   project_code: string;

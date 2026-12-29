@@ -75,3 +75,44 @@ func TestHanyaAdminMengangkatPM(t *testing.T) {
 		t.Errorf("oleh ADMIN: status %d, harap 201; %s", kode, isi)
 	}
 }
+
+// Calon anggota: user aktif di luar project, hanya ID dan nama.
+func TestCalonAnggota(t *testing.T) {
+	_, calon := userBaru(t, "calon-anggota", userentity.RoleUser)
+	_, nonaktif := userBaru(t, "calon-nonaktif", userentity.RoleUser)
+	dbTes.Exec("UPDATE users SET is_active = false WHERE id = ?", nonaktif.ID)
+	_, keluar := userBaru(t, "calon-pernah-keluar", userentity.RoleUser)
+	dbTes.Exec("INSERT INTO project_members (project_id, user_id, project_role, status) VALUES (?, ?, 'MEMBER', 'REMOVED')", uji.A.ID, keluar.ID)
+
+	path := fmt.Sprintf("/api/v1/projects/%d/member-candidates", uji.A.ID)
+	for _, aktor := range []userUji{uji.A.PM, uji.Admin} {
+		w := panggil(t, tokenUntuk(t, aktor), http.MethodGet, path, nil)
+		harapKode(t, w, http.StatusOK, "calon anggota")
+		var isi struct {
+			Data []map[string]any `json:"data"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &isi); err != nil {
+			t.Fatal(err)
+		}
+		ada := map[uint64]bool{}
+		for _, u := range isi.Data {
+			if len(u) != 2 || u["full_name"] == "" {
+				t.Fatalf("isi calon = %v, harap hanya id dan full_name", u)
+			}
+			ada[uint64(u["id"].(float64))] = true
+		}
+		for nama, k := range map[string]struct {
+			id    uint64
+			harap bool
+		}{
+			"user aktif": {calon.ID, true}, "pernah keluar": {keluar.ID, true},
+			"nonaktif": {nonaktif.ID, false}, "sudah anggota": {uji.A.Member.ID, false},
+		} {
+			if ada[k.id] != k.harap {
+				t.Errorf("%s: ada=%v, harap %v", nama, ada[k.id], k.harap)
+			}
+		}
+	}
+	harapKode(t, panggil(t, tokenUntuk(t, uji.A.Member), http.MethodGet, path, nil), http.StatusForbidden, "MEMBER")
+	harapKode(t, panggil(t, tokenUntuk(t, uji.B.PM), http.MethodGet, path, nil), http.StatusForbidden, "PM project lain")
+}

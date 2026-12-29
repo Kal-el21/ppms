@@ -1,6 +1,6 @@
 import axiosInstance from "../../../api/axiosInstance";
 import type { ApiResponse, PaginatedResponse } from "../../../types";
-import type { Project, ProjectMember, ProjectDeadline, CreateProjectDirectRequest } from "../types";
+import type { Project, ProjectMember, MemberCandidate, ProjectDeadline, CreateProjectDirectRequest } from "../types";
 
 export const projectApi = {
   getList: async (params: {
@@ -56,6 +56,11 @@ export const projectApi = {
       user_id: userId,
       project_role: projectRole,
     });
+    return res.data.data;
+  },
+
+  getMemberCandidates: async (projectId: number) => {
+    const res = await axiosInstance.get<ApiResponse<MemberCandidate[]>>(`/projects/${projectId}/member-candidates`);
     return res.data.data;
   },
 
