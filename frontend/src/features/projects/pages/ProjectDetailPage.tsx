@@ -2,7 +2,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import type { Task, TaskPriority } from "../../tasks/types";
 import type { Milestone } from "../../milestones/types";
-import type { Project, ProjectRole, ProjectPriority, InitiationType } from "../types";
+import type { Project, ProjectMember, ProjectRole, ProjectPriority, InitiationType } from "../types";
 import {
   useProjectDetail,
   useProjectMembers,
@@ -10,6 +10,8 @@ import {
   useUpdateProject,
   useAddMember,
   useMemberCandidates,
+  useRemoveMember,
+  useChangeMemberRole,
 } from "../hooks/useProjects";
 import {
   useMilestones,
@@ -109,6 +111,14 @@ export default function ProjectDetailPage() {
   const deleteTaskMutation = useDeleteTask(projectId);
   const { mutate: assignTaskUsers } = useAssignTaskUsers(projectId);
   const { mutate: addMember, isPending: addingMember } = useAddMember(projectId);
+  const { mutate: changeMemberRole, isPending: changingRole } = useChangeMemberRole(projectId);
+  const { mutate: removeMember, isPending: removingMember } = useRemoveMember(projectId);
+  const [memberToRemove, setMemberToRemove] = useState<ProjectMember | null>(null);
+  const projectRoleOptions = [
+    ...(isAdmin ? [{ value: "PROJECT_MANAGER", label: "Project Manager" }] : []),
+    { value: "MEMBER", label: "Member" },
+    { value: "OBSERVER", label: "Observer" },
+  ];
 
   // Update state form milestone — semua string agar konsisten dengan API & DateInput
   const [milestoneForm, setMilestoneForm] = useState<CreateMilestonePayload>({
@@ -378,7 +388,7 @@ export default function ProjectDetailPage() {
             {pmMembers.length > 0 && (
               <div className="flex items-center gap-2 mt-2.5">
                 <span className="text-[11.5px] text-ink-tertiary">PM:</span>
-                <AvatarStack names={pmMembers.map((m) => `User ${m.user_id}`)} />
+                <AvatarStack names={pmMembers.map((m) => m.user_name)} />
               </div>
             )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -908,10 +918,7 @@ export default function ProjectDetailPage() {
                             })
                           }
                           placeholder="Pilih user"
-                          options={[
-                            { value: "", label: "Pilih user" },
-                            ...(memberCandidates ?? []).map((u) => ({ value: String(u.id), label: u.full_name })),
-                          ]}
+                          options={(memberCandidates ?? []).map((u) => ({ value: String(u.id), label: u.full_name }))}
                         />
                       </div>
                       <div>
@@ -921,11 +928,7 @@ export default function ProjectDetailPage() {
                           onChange={(e) =>
                             setMemberForm({ ...memberForm, project_role: e.target.value as ProjectRole })
                           }
-                          options={[
-                            ...(isAdmin ? [{ value: "PROJECT_MANAGER", label: "Project Manager" }] : []),
-                            { value: "MEMBER", label: "Member" },
-                            { value: "OBSERVER", label: "Observer" },
-                          ]}
+                          options={projectRoleOptions}
                         />
                       </div>
                       <div className="flex items-end">
@@ -949,16 +952,32 @@ export default function ProjectDetailPage() {
                     <div className="flex flex-col">
                       {members.map((m) => (
                         <div key={m.id} className="flex items-center gap-3 py-3 border-b border-border last:border-b-0">
-                          <Avatar name={`User ${m.user_id}`} />
+                          <Avatar name={m.user_name} />
                           <div className="flex-1 min-w-0">
-                            <p className="text-[13px] font-medium m-0">User #{m.user_id}</p>
+                            <p className="text-[13px] font-medium m-0 truncate">{m.user_name}</p>
                             <p className="text-[11.5px] text-ink-tertiary m-0">
                               Bergabung {new Date(m.joined_at).toLocaleDateString("id-ID")}
                             </p>
                           </div>
-                          <StatusBadge color={m.project_role === "PROJECT_MANAGER" ? "blue" : "gray"}>
-                            {m.project_role}
-                          </StatusBadge>
+                          {isAdmin || (canManageMembers && m.project_role !== "PROJECT_MANAGER") ? (
+                            <>
+                              <Select
+                                aria-label={`Role ${m.user_name}`}
+                                className="w-40"
+                                value={m.project_role}
+                                disabled={changingRole}
+                                onChange={(e) => changeMemberRole({ memberId: m.id, projectRole: e.target.value })}
+                                options={projectRoleOptions}
+                              />
+                              <Button variant="ghost" size="sm" onClick={() => setMemberToRemove(m)}>
+                                Keluarkan
+                              </Button>
+                            </>
+                          ) : (
+                            <StatusBadge color={m.project_role === "PROJECT_MANAGER" ? "blue" : "gray"}>
+                              {m.project_role}
+                            </StatusBadge>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -980,6 +999,14 @@ export default function ProjectDetailPage() {
           setMilestoneDeleteId(null);
         }}
         isDeleting={deleteMilestoneMutation.isPending}
+      />
+      <ConfirmDeleteDialog
+        open={memberToRemove !== null}
+        title="Keluarkan member"
+        description={`Keluarkan ${memberToRemove?.user_name ?? ""} dari project ini? Anda bisa menambahkannya lagi nanti.`}
+        onConfirm={() => memberToRemove && removeMember(memberToRemove.id, { onSettled: () => setMemberToRemove(null) })}
+        onCancel={() => setMemberToRemove(null)}
+        isDeleting={removingMember}
       />
       <ConfirmDeleteDialog
         open={taskDeleteOpen}

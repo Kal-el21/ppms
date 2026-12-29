@@ -79,8 +79,10 @@ func (r *memberRepository) FindByProjectAndUser(projectID, userID uint64) (*enti
 
 func (r *memberRepository) FindActiveByProject(projectID uint64) ([]entity.ProjectMember, error) {
 	var members []entity.ProjectMember
-	err := r.db.Where("project_id = ? AND status = 'ACTIVE'", projectID).
-		Order("joined_at ASC").
+	err := r.db.Select("project_members.*, users.full_name AS user_name").
+		Joins("JOIN users ON users.id = project_members.user_id").
+		Where("project_members.project_id = ? AND project_members.status = 'ACTIVE'", projectID).
+		Order("project_members.joined_at ASC, project_members.id ASC").
 		Find(&members).Error
 	return members, err
 }

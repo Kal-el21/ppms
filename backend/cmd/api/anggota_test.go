@@ -116,3 +116,27 @@ func TestCalonAnggota(t *testing.T) {
 	harapKode(t, panggil(t, tokenUntuk(t, uji.A.Member), http.MethodGet, path, nil), http.StatusForbidden, "MEMBER")
 	harapKode(t, panggil(t, tokenUntuk(t, uji.B.PM), http.MethodGet, path, nil), http.StatusForbidden, "PM project lain")
 }
+
+func TestDaftarAnggotaMembawaNama(t *testing.T) {
+	w := panggil(t, tokenUntuk(t, uji.A.Member), http.MethodGet, fmt.Sprintf("/api/v1/projects/%d/members", uji.A.ID), nil)
+	harapKode(t, w, http.StatusOK, "daftar anggota")
+	var isi struct {
+		Data []struct {
+			UserID   uint64 `json:"user_id"`
+			UserName string `json:"user_name"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &isi); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range isi.Data {
+		var nama string
+		dbTes.Raw("SELECT full_name FROM users WHERE id = ?", m.UserID).Scan(&nama)
+		if m.UserName == "" || m.UserName != nama {
+			t.Errorf("anggota %d: nama %q, harap %q", m.UserID, m.UserName, nama)
+		}
+	}
+	if len(isi.Data) < 2 {
+		t.Errorf("anggota = %d, harap minimal 2", len(isi.Data))
+	}
+}

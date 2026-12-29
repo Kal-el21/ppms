@@ -23,6 +23,8 @@ type ProjectMember struct {
 	ID        uint64 `gorm:"primaryKey" json:"id"`
 	ProjectID uint64 `gorm:"not null" json:"project_id"`
 	UserID    uint64 `gorm:"not null" json:"user_id"`
+	// UserName bukan kolom tabel: hanya dibaca dari join ke users saat menampilkan daftar.
+	UserName string `gorm:"->;-:migration" json:"user_name,omitempty"`
 
 	ProjectRole ProjectRole  `gorm:"not null" json:"project_role"`
 	Status      MemberStatus `gorm:"not null;default:ACTIVE" json:"status"`
