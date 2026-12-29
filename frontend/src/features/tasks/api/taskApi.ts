@@ -46,10 +46,10 @@ export const taskApi = {
     );
   },
 
-  assignUsers: async (projectId: number, taskId: number, userIds: number[]) => {
+  assignUsers: async (projectId: number, taskId: number, added: number[], removed: number[]) => {
     await axiosInstance.post(
       `/projects/${projectId}/tasks/${taskId}/assignees`,
-      { user_ids: userIds }
+      { user_ids: added, remove_user_ids: removed }
     );
   },
 

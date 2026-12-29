@@ -7,7 +7,7 @@ export const errorMessageMap: Record<string, string> = {
   NOT_PROJECT_MEMBER: "Anda bukan anggota aktif dari project ini.",
   RESOURCE_NOT_OWNED: "Anda bukan pemilik dari resource ini.",
   PROJECT_LOCKED: "Project ini sedang terkunci untuk perubahan.",
-  LAST_PM_PROTECTION: "Tidak dapat menghapus Project Manager terakhir yang aktif.",
+  LAST_PM_PROTECTION: "Ini Project Manager terakhir. Tambahkan Project Manager lain dulu.",
   LAST_ADMIN_PROTECTION: "Ini admin aktif terakhir. Jadikan user lain Admin dulu.",
   INVALID_STATE_TRANSITION: "Perubahan status tidak valid dari kondisi saat ini.",
   NOT_FOUND: "Data yang dicari tidak ditemukan.",

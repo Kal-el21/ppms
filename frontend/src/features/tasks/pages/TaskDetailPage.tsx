@@ -9,6 +9,9 @@ import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge
 import { EmptyState } from "../../../components/shared/EmptyState";
 import { CardSkeleton } from "../../../components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { useProjectMembers } from "@/features/projects/hooks/useProjects";
+import { AssigneePicker } from "../components/AssigneePicker";
+import { assigneeName } from "../assigneeName";
 import type { Task } from "../types";
 
 const notFoundIcon = (
@@ -26,7 +29,8 @@ export default function TaskDetailPage() {
   const { data: task, isLoading } = useTaskDetail(pId, tId);
   const { mutate: updateTask, isPending: updating } = useUpdateTask(pId);
   const { mutate: deleteTask, isPending: deleting } = useDeleteTask(pId);
-  const { mutate: assignUsers } = useAssignTaskUsers(pId);
+  const { mutate: assignUsers, isPending: assigning } = useAssignTaskUsers(pId);
+  const { data: members } = useProjectMembers(pId);
   const { mutate: addComment, isPending: addingComment } = useAddTaskComment(pId, tId);
   const { data: comments } = useTaskComments(pId, tId);
 
@@ -34,7 +38,7 @@ export default function TaskDetailPage() {
   const [editing, setEditing] = useState<Task | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [assigneeInput, setAssigneeInput] = useState("");
+  const [editingAssignees, setEditingAssignees] = useState(false);
   const [newComment, setNewComment] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -84,11 +88,8 @@ export default function TaskDetailPage() {
     setDeleteOpen(false);
   };
 
-  const handleAssign = () => {
-    const ids = assigneeInput.split(",").map((s) => Number(s.trim())).filter(Boolean);
-    if (ids.length === 0) return;
-    assignUsers({ taskId: tId, userIds: ids });
-    setAssigneeInput("");
+  const handleAssign = (added: number[], removed: number[]) => {
+    assignUsers({ taskId: tId, added, removed }, { onSuccess: () => setEditingAssignees(false) });
   };
 
   const handleAddComment = () => {
@@ -114,12 +115,6 @@ export default function TaskDetailPage() {
               <div>
                 <p className="text-[12.5px] text-ink-tertiary mb-1">Description</p>
                 <p className="text-[13.5px] text-ink-primary m-0">{task.description}</p>
-              </div>
-              <div>
-                <p className="text-[12.5px] text-ink-tertiary mb-1">Assignees</p>
-                <p className="text-[13.5px] text-ink-primary m-0">
-                  {task.assignee_ids.length ? task.assignee_ids.join(", ") : "-"}
-                </p>
               </div>
             </div>
           ) : (
@@ -149,10 +144,22 @@ export default function TaskDetailPage() {
       <Card>
         <CardHeader><CardTitle>Assignees</CardTitle></CardHeader>
         <CardContent>
-          <div className="flex gap-2">
-            <Input placeholder="Comma-separated user IDs (e.g. 2,3)" value={assigneeInput} onChange={(e) => setAssigneeInput(e.target.value)} />
-            <Button onClick={handleAssign}>Assign</Button>
-          </div>
+          {editingAssignees ? (
+            <AssigneePicker
+              members={members}
+              value={task.assignee_ids}
+              saving={assigning}
+              onSave={handleAssign}
+              onCancel={() => setEditingAssignees(false)}
+            />
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[13.5px] text-ink-primary m-0">
+                {task.assignee_ids.length ? task.assignee_ids.map((id) => assigneeName(members, id)).join(", ") : "Belum ada assignee"}
+              </p>
+              <Button variant="outline" onClick={() => setEditingAssignees(true)}>Ubah assignee</Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 

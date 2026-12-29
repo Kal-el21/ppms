@@ -1,6 +1,6 @@
 import axiosInstance from "../../../api/axiosInstance";
 import type { ApiResponse, PaginatedResponse } from "../../../types";
-import type { Project, ProjectMember, ProjectDeadline, CreateProjectDirectRequest } from "../types";
+import type { Project, ProjectMember, MemberCandidate, ProjectDeadline, CreateProjectDirectRequest } from "../types";
 
 export const projectApi = {
   getList: async (params: {
@@ -59,6 +59,11 @@ export const projectApi = {
     return res.data.data;
   },
 
+  getMemberCandidates: async (projectId: number) => {
+    const res = await axiosInstance.get<ApiResponse<MemberCandidate[]>>(`/projects/${projectId}/member-candidates`);
+    return res.data.data;
+  },
+
   changeMemberRole: async (projectId: number, memberId: number, projectRole: string) => {
     await axiosInstance.patch(`/projects/${projectId}/members/${memberId}/role`, { project_role: projectRole });
   },
@@ -68,7 +73,10 @@ export const projectApi = {
   },
 
   createDirect: async (payload: CreateProjectDirectRequest) => {
-    const res = await axiosInstance.post<ApiResponse<Project>>("/admin/projects", payload);
+    const body = { ...payload };
+    if (body.start_date) body.start_date = new Date(body.start_date).toISOString();
+    if (body.end_date) body.end_date = new Date(body.end_date).toISOString();
+    const res = await axiosInstance.post<ApiResponse<Project>>("/admin/projects", body);
     return res.data.data;
   },
 

@@ -1,12 +1,15 @@
 package repository
 
 import (
+	"github.com/Kal-el21/backend/internal/domain/project/dto"
 	"github.com/Kal-el21/backend/internal/domain/project/entity"
 	"gorm.io/gorm"
 )
 
 type MemberRepository interface {
-	Create(member *entity.ProjectMember) error
+	Tambah(projectID, userID uint64, role entity.ProjectRole, actorID uint64) (*entity.ProjectMember, error)
+	UserCocok(userID uint64, role entity.ProjectRole) (bool, error)
+	CalonAnggota(projectID uint64) ([]dto.MemberCandidate, error)
 	FindByID(id uint64) (*entity.ProjectMember, error)
 	FindByProjectAndUser(projectID, userID uint64) (*entity.ProjectMember, error)
 	FindActiveByProject(projectID uint64) ([]entity.ProjectMember, error)
@@ -23,8 +26,38 @@ func NewMemberRepository(db *gorm.DB) MemberRepository {
 	return &memberRepository{db: db}
 }
 
-func (r *memberRepository) Create(member *entity.ProjectMember) error {
-	return r.db.Create(member).Error
+// Tambah membuat anggota baru, atau mengaktifkan lagi yang pernah keluar karena
+// tabelnya hanya menyimpan satu baris per user per project. nil berarti user
+// itu sudah anggota aktif.
+func (r *memberRepository) Tambah(projectID, userID uint64, role entity.ProjectRole, actorID uint64) (*entity.ProjectMember, error) {
+	var member entity.ProjectMember
+	res := r.db.Raw(`INSERT INTO project_members (project_id, user_id, project_role) VALUES (?, ?, ?)
+		ON CONFLICT (project_id, user_id) DO UPDATE SET
+			project_role = EXCLUDED.project_role, status = 'ACTIVE', joined_at = now(), left_at = NULL,
+			status_changed_by = ?, status_changed_at = now()
+		WHERE project_members.status <> 'ACTIVE'
+		RETURNING *`, projectID, userID, role, actorID).Scan(&member)
+	if res.Error != nil || res.RowsAffected == 0 {
+		return nil, res.Error
+	}
+	return &member, nil
+}
+
+// UserCocok memastikan user aktif, dan bukan VIEWER kalau akan menjadi PM.
+func (r *memberRepository) UserCocok(userID uint64, role entity.ProjectRole) (cocok bool, err error) {
+	err = r.db.Raw(`SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND is_active AND deleted_at IS NULL
+		AND NOT (system_role = 'VIEWER' AND ? = 'PROJECT_MANAGER'))`, userID, string(role)).Scan(&cocok).Error
+	return cocok, err
+}
+
+// CalonAnggota mengembalikan user aktif yang belum menjadi anggota aktif project.
+func (r *memberRepository) CalonAnggota(projectID uint64) ([]dto.MemberCandidate, error) {
+	calon := []dto.MemberCandidate{}
+	err := r.db.Raw(`SELECT id, full_name FROM users
+		WHERE is_active AND deleted_at IS NULL
+		AND id NOT IN (SELECT user_id FROM project_members WHERE project_id = ? AND status = 'ACTIVE')
+		ORDER BY full_name, id`, projectID).Scan(&calon).Error
+	return calon, err
 }
 
 func (r *memberRepository) FindByID(id uint64) (*entity.ProjectMember, error) {
@@ -48,8 +81,10 @@ func (r *memberRepository) FindByProjectAndUser(projectID, userID uint64) (*enti
 
 func (r *memberRepository) FindActiveByProject(projectID uint64) ([]entity.ProjectMember, error) {
 	var members []entity.ProjectMember
-	err := r.db.Where("project_id = ? AND status = 'ACTIVE'", projectID).
-		Order("joined_at ASC").
+	err := r.db.Select("project_members.*, users.full_name AS user_name").
+		Joins("JOIN users ON users.id = project_members.user_id").
+		Where("project_members.project_id = ? AND project_members.status = 'ACTIVE'", projectID).
+		Order("project_members.joined_at ASC, project_members.id ASC").
 		Find(&members).Error
 	return members, err
 }

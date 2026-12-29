@@ -11,10 +11,11 @@ import (
 )
 
 type MemberService interface {
-	AddMember(projectID uint64, req dto.AddMemberRequest) (*entity.ProjectMember, error)
+	AddMember(projectID uint64, actorIsAdmin bool, actorID uint64, req dto.AddMemberRequest) (*entity.ProjectMember, error)
 	ChangeMemberRole(memberID uint64, actorIsAdmin bool, actorProjectRole string, req dto.ChangeMemberRoleRequest) error
 	RemoveMember(memberID uint64, actorIsAdmin bool, actorProjectRole string, actorUserID uint64, removedBy uint64) error
 	GetActiveMembers(projectID uint64) ([]entity.ProjectMember, error)
+	GetCandidates(projectID uint64) ([]dto.MemberCandidate, error)
 	GetMemberRole(projectID, userID uint64) (entity.ProjectRole, error)
 }
 
@@ -26,23 +27,27 @@ func NewMemberService(repo repository.MemberRepository) MemberService {
 	return &memberService{repo: repo}
 }
 
-func (s *memberService) AddMember(projectID uint64, req dto.AddMemberRequest) (*entity.ProjectMember, error) {
-	existing, err := s.repo.FindByProjectAndUser(projectID, req.UserID)
-	if err == nil && existing != nil {
-		return nil, domainerrors.ErrMemberAlreadyExists
+func (s *memberService) AddMember(projectID uint64, actorIsAdmin bool, actorID uint64, req dto.AddMemberRequest) (*entity.ProjectMember, error) {
+	role := entity.ProjectRole(req.ProjectRole)
+	if !actorIsAdmin && role == entity.RoleProjectManager {
+		return nil, domainerrors.ErrCannotAppointPM
 	}
 
-	member := &entity.ProjectMember{
-		ProjectID:   projectID,
-		UserID:      req.UserID,
-		ProjectRole: entity.ProjectRole(req.ProjectRole),
-		Status:      entity.MemberActive,
-	}
-
-	if err := s.repo.Create(member); err != nil {
+	cocok, err := s.repo.UserCocok(req.UserID, role)
+	if err != nil {
 		return nil, err
 	}
+	if !cocok {
+		return nil, domainerrors.ErrUserNotAvailable
+	}
 
+	member, err := s.repo.Tambah(projectID, req.UserID, role, actorID)
+	if err != nil {
+		return nil, err
+	}
+	if member == nil {
+		return nil, domainerrors.ErrMemberAlreadyExists
+	}
 	return member, nil
 }
 
@@ -82,7 +87,18 @@ func (s *memberService) ChangeMemberRole(memberID uint64, actorIsAdmin bool, act
 		}
 	}
 
-	return s.repo.UpdateRole(memberID, entity.ProjectRole(req.ProjectRole))
+	role := entity.ProjectRole(req.ProjectRole)
+	if role == entity.RoleProjectManager {
+		cocok, err := s.repo.UserCocok(member.UserID, role)
+		if err != nil {
+			return err
+		}
+		if !cocok {
+			return domainerrors.ErrUserNotAvailable
+		}
+	}
+
+	return s.repo.UpdateRole(memberID, role)
 }
 
 // RemoveMember menerapkan last-PM protection (FR-05.04) + special rules PM.
@@ -124,6 +140,10 @@ func (s *memberService) RemoveMember(memberID uint64, actorIsAdmin bool, actorPr
 	}
 
 	return s.repo.ChangeStatus(memberID, entity.MemberRemoved, removedBy)
+}
+
+func (s *memberService) GetCandidates(projectID uint64) ([]dto.MemberCandidate, error) {
+	return s.repo.CalonAnggota(projectID)
 }
 
 func (s *memberService) GetActiveMembers(projectID uint64) ([]entity.ProjectMember, error) {

@@ -81,6 +81,14 @@ export function useUpdateProject(id: number) {
   });
 }
 
+export function useMemberCandidates(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["projects", id, "members", "candidates"],
+    queryFn: () => projectApi.getMemberCandidates(id),
+    enabled,
+  });
+}
+
 export function useAddMember(id: number) {
   const queryClient = useQueryClient();
   const toast = useToast();

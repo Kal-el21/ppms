@@ -41,6 +41,8 @@ const (
 type ProjectRequest struct {
 	ID          uint64 `gorm:"primaryKey" json:"id"`
 	RequesterID uint64 `gorm:"not null" json:"requester_id"`
+	// RequesterName hanya diisi di detail request.
+	RequesterName string `gorm:"-" json:"requester_name,omitempty"`
 
 	RequestNumber *string `gorm:"unique;default:null" json:"request_number,omitempty"`
 

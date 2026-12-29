@@ -1,14 +1,19 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { AssigneePicker } from "@/features/tasks/components/AssigneePicker";
+import { assigneeName } from "@/features/tasks/assigneeName";
 import type { Task, TaskPriority } from "../../tasks/types";
 import type { Milestone } from "../../milestones/types";
-import type { Project, ProjectRole, ProjectPriority, InitiationType } from "../types";
+import type { Project, ProjectMember, ProjectRole, ProjectPriority, InitiationType } from "../types";
 import {
   useProjectDetail,
   useProjectMembers,
   useChangeProjectStatus,
   useUpdateProject,
   useAddMember,
+  useMemberCandidates,
+  useRemoveMember,
+  useChangeMemberRole,
 } from "../hooks/useProjects";
 import {
   useMilestones,
@@ -31,7 +36,6 @@ import {
   useAddTaskComment,
   type CreateTaskPayload,
 } from "../../tasks/hooks/useTasks";
-import { useUsers } from "../../users/hooks/useUsers";
 
 import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge";
 import { HealthBar } from "../../../components/ui/health-bar";
@@ -87,6 +91,10 @@ export default function ProjectDetailPage() {
 
   const { data: project, isLoading } = useProjectDetail(projectId);
   const { data: members } = useProjectMembers(projectId);
+  const isAdmin = user?.system_role === "ADMIN";
+  const currentProjectMember = members?.find((m) => m.user_id === user?.id);
+  const canManageMembers = isAdmin || currentProjectMember?.project_role === "PROJECT_MANAGER";
+  const { data: memberCandidates } = useMemberCandidates(projectId, canManageMembers);
   const { data: milestones } = useMilestones(projectId);
   const { data: tasks } = useTasks(projectId);
 
@@ -103,11 +111,17 @@ export default function ProjectDetailPage() {
   const { mutate: updateProgress } = useUpdateTaskProgress(projectId);
   const { mutate: updateTask, isPending: savingTask } = useUpdateTask(projectId);
   const deleteTaskMutation = useDeleteTask(projectId);
-  const { mutate: assignTaskUsers } = useAssignTaskUsers(projectId);
+  const { mutate: assignTaskUsers, isPending: assigningTask } = useAssignTaskUsers(projectId);
   const { mutate: addMember, isPending: addingMember } = useAddMember(projectId);
-  const { data: usersData } = useUsers(1, 100, true);
-
-  const users = usersData?.data ?? [];
+  const { mutate: changeMemberRole, isPending: changingRole } = useChangeMemberRole(projectId);
+  const { mutate: removeMember, isPending: removingMember } = useRemoveMember(projectId);
+  const [memberToRemove, setMemberToRemove] = useState<ProjectMember | null>(null);
+  const [roleChange, setRoleChange] = useState<{ member: ProjectMember; role: string } | null>(null);
+  const projectRoleOptions = [
+    ...(isAdmin ? [{ value: "PROJECT_MANAGER", label: "Project Manager" }] : []),
+    { value: "MEMBER", label: "Member" },
+    { value: "OBSERVER", label: "Observer" },
+  ];
 
   // Update state form milestone — semua string agar konsisten dengan API & DateInput
   const [milestoneForm, setMilestoneForm] = useState<CreateMilestonePayload>({
@@ -141,7 +155,6 @@ export default function ProjectDetailPage() {
     due_date: "",
   });
   const [assigningTaskId, setAssigningTaskId] = useState<number | null>(null);
-  const [assigneeInput, setAssigneeInput] = useState("");
   const [commentingTaskId, setCommentingTaskId] = useState<number | null>(null);
   const [commentInput, setCommentInput] = useState("");
   const { data: taskComments } = useTaskComments(projectId, commentingTaskId ?? 0);
@@ -286,18 +299,8 @@ export default function ProjectDetailPage() {
     setTaskDeleteOpen(false);
   };
 
-  const startAssignTask = (task: Task) => {
-    setAssigningTaskId(task.id);
-    setAssigneeInput((task.assignee_ids ?? []).join(", "));
-  };
-
-  const saveTaskAssignees = (taskId: number) => {
-    const userIds = assigneeInput
-      .split(",")
-      .map((value) => Number(value.trim()))
-      .filter((value) => Number.isInteger(value) && value > 0);
-    if (userIds.length === 0) return;
-    assignTaskUsers({ taskId, userIds }, { onSuccess: () => setAssigningTaskId(null) });
+  const saveTaskAssignees = (taskId: number, added: number[], removed: number[]) => {
+    assignTaskUsers({ taskId, added, removed }, { onSuccess: () => setAssigningTaskId(null) });
   };
 
   const saveTaskComment = (taskId: number) => {
@@ -360,8 +363,6 @@ export default function ProjectDetailPage() {
 
   const atRisk = project.status === "ON_HOLD" || project.progress < 30;
   const pmMembers = members?.filter((m) => m.project_role === "PROJECT_MANAGER") ?? [];
-  const currentProjectMember = members?.find((m) => m.user_id === user?.id);
-  const canManageMembers = user?.system_role === "ADMIN" || currentProjectMember?.project_role === "PROJECT_MANAGER";
   const canUploadFile = canManageMembers || currentProjectMember?.project_role === "MEMBER";
 
   return (
@@ -379,7 +380,7 @@ export default function ProjectDetailPage() {
             {pmMembers.length > 0 && (
               <div className="flex items-center gap-2 mt-2.5">
                 <span className="text-[11.5px] text-ink-tertiary">PM:</span>
-                <AvatarStack names={pmMembers.map((m) => `User ${m.user_id}`)} />
+                <AvatarStack names={pmMembers.map((m) => m.user_name)} />
               </div>
             )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -776,7 +777,7 @@ export default function ProjectDetailPage() {
                               <div className="flex-1 min-w-0">
                                 <p className="text-[13px] font-medium m-0 truncate">{t.title}</p>
                                 <p className="text-[11.5px] text-ink-tertiary m-0">
-                                  {t.assignee_ids?.length ? `Assignee: ${t.assignee_ids.join(", ")}` : "Belum ada assignee"}
+                                  {t.assignee_ids.length ? `Assignee: ${t.assignee_ids.map((id) => assigneeName(members, id)).join(", ")}` : "Belum ada assignee"}
                                 </p>
                               </div>
 
@@ -812,7 +813,7 @@ export default function ProjectDetailPage() {
                                 <Button size="sm" variant="ghost" onClick={() => setCommentingTaskId(commentingTaskId === t.id ? null : t.id)}>
                                   Komentar
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => startAssignTask(t)}>
+                                <Button size="sm" variant="outline" onClick={() => setAssigningTaskId(assigningTaskId === t.id ? null : t.id)}>
                                   Assign
                                 </Button>
                                 <Button size="sm" variant="outline" onClick={() => startEditTask(t)}>
@@ -826,18 +827,14 @@ export default function ProjectDetailPage() {
                           )}
 
                           {assigningTaskId === t.id && (
-                            <div className="mt-3 flex gap-2">
-                              <Input
-                                value={assigneeInput}
-                                onChange={(e) => setAssigneeInput(e.target.value)}
-                                placeholder="User ID, pisahkan dengan koma"
+                            <div className="mt-3">
+                              <AssigneePicker
+                                members={members}
+                                value={t.assignee_ids}
+                                saving={assigningTask}
+                                onSave={(added, removed) => saveTaskAssignees(t.id, added, removed)}
+                                onCancel={() => setAssigningTaskId(null)}
                               />
-                              <Button size="sm" variant="primary" onClick={() => saveTaskAssignees(t.id)}>
-                                Simpan
-                              </Button>
-                              <Button size="sm" variant="outline" onClick={() => setAssigningTaskId(null)}>
-                                Batal
-                              </Button>
                             </div>
                           )}
 
@@ -909,12 +906,7 @@ export default function ProjectDetailPage() {
                             })
                           }
                           placeholder="Pilih user"
-                          options={[
-                            { value: "", label: "Pilih user" },
-                            ...users
-                              .filter((u) => u.is_active !== false)
-                              .map((u) => ({ value: String(u.id), label: u.full_name })),
-                          ]}
+                          options={(memberCandidates ?? []).map((u) => ({ value: String(u.id), label: u.full_name }))}
                         />
                       </div>
                       <div>
@@ -924,11 +916,7 @@ export default function ProjectDetailPage() {
                           onChange={(e) =>
                             setMemberForm({ ...memberForm, project_role: e.target.value as ProjectRole })
                           }
-                          options={[
-                            { value: "PROJECT_MANAGER", label: "Project Manager" },
-                            { value: "MEMBER", label: "Member" },
-                            { value: "OBSERVER", label: "Observer" },
-                          ]}
+                          options={projectRoleOptions}
                         />
                       </div>
                       <div className="flex items-end">
@@ -952,16 +940,31 @@ export default function ProjectDetailPage() {
                     <div className="flex flex-col">
                       {members.map((m) => (
                         <div key={m.id} className="flex items-center gap-3 py-3 border-b border-border last:border-b-0">
-                          <Avatar name={`User ${m.user_id}`} />
+                          <Avatar name={m.user_name} />
                           <div className="flex-1 min-w-0">
-                            <p className="text-[13px] font-medium m-0">User #{m.user_id}</p>
+                            <p className="text-[13px] font-medium m-0 truncate">{m.user_name}</p>
                             <p className="text-[11.5px] text-ink-tertiary m-0">
                               Bergabung {new Date(m.joined_at).toLocaleDateString("id-ID")}
                             </p>
                           </div>
-                          <StatusBadge color={m.project_role === "PROJECT_MANAGER" ? "blue" : "gray"}>
-                            {m.project_role}
-                          </StatusBadge>
+                          {isAdmin || (canManageMembers && m.project_role !== "PROJECT_MANAGER") ? (
+                            <>
+                              <Select
+                                aria-label={`Role ${m.user_name}`}
+                                className="w-40"
+                                value={m.project_role}
+                                onChange={(e) => setRoleChange({ member: m, role: e.target.value })}
+                                options={projectRoleOptions}
+                              />
+                              <Button variant="ghost" size="sm" onClick={() => setMemberToRemove(m)}>
+                                Keluarkan
+                              </Button>
+                            </>
+                          ) : (
+                            <StatusBadge color={m.project_role === "PROJECT_MANAGER" ? "blue" : "gray"}>
+                              {m.project_role}
+                            </StatusBadge>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -983,6 +986,30 @@ export default function ProjectDetailPage() {
           setMilestoneDeleteId(null);
         }}
         isDeleting={deleteMilestoneMutation.isPending}
+      />
+      <ConfirmDeleteDialog
+        open={memberToRemove !== null}
+        title="Keluarkan member"
+        description={`Keluarkan ${memberToRemove?.user_name ?? ""} dari project ini? Anda bisa menambahkannya lagi nanti.`}
+        onConfirm={() => memberToRemove && removeMember(memberToRemove.id, { onSettled: () => setMemberToRemove(null) })}
+        onCancel={() => setMemberToRemove(null)}
+        isDeleting={removingMember}
+        confirmLabel="Keluarkan"
+      />
+      <ConfirmDeleteDialog
+        open={roleChange !== null}
+        title="Ubah role"
+        description={`Ubah role ${roleChange?.member.user_name ?? ""} menjadi ${projectRoleOptions.find((o) => o.value === roleChange?.role)?.label ?? ""}?`}
+        onConfirm={() =>
+          roleChange &&
+          changeMemberRole(
+            { memberId: roleChange.member.id, projectRole: roleChange.role },
+            { onSettled: () => setRoleChange(null) }
+          )
+        }
+        onCancel={() => setRoleChange(null)}
+        isDeleting={changingRole}
+        confirmLabel="Ubah role"
       />
       <ConfirmDeleteDialog
         open={taskDeleteOpen}

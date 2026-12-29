@@ -142,12 +142,12 @@ export function useAssignTaskUsers(projectId: number) {
   const queryClient = useQueryClient();
   const toast = useToast();
   return useMutation({
-    mutationFn: ({ taskId, userIds }: { taskId: number; userIds: number[] }) =>
-      taskApi.assignUsers(projectId, taskId, userIds),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "tasks", variables.taskId] });
+    mutationFn: ({ taskId, added, removed }: { taskId: number; added: number[]; removed: number[] }) =>
+      taskApi.assignUsers(projectId, taskId, added, removed),
+    onSuccess: () => {
       toast.success("Assignee task berhasil diperbarui");
+      // Ditunggu supaya daftar baru tertutup setelah data terbaru termuat.
+      return queryClient.invalidateQueries({ queryKey: ["projects", projectId, "tasks"] });
     },
     onError: (error: any) => {
       toast.error("Gagal memperbarui assignee task", error?.friendlyMessage);

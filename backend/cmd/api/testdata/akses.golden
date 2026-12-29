@@ -35,6 +35,7 @@ GET /api/v1/projects/:id: ADMIN PM MEMBER
 GET /api/v1/projects/:id/budget: ADMIN PM MEMBER
 GET /api/v1/projects/:id/budget/:budgetId/transactions: ADMIN PM MEMBER
 GET /api/v1/projects/:id/handovers: ADMIN PM MEMBER
+GET /api/v1/projects/:id/member-candidates: ADMIN PM
 GET /api/v1/projects/:id/members: ADMIN PM MEMBER
 GET /api/v1/projects/:id/milestones: ADMIN PM MEMBER
 GET /api/v1/projects/:id/tasks: ADMIN PM MEMBER

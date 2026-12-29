@@ -16,6 +16,7 @@ interface ConfirmDeleteDialogProps {
   onConfirm: () => void;
   onCancel: () => void;
   isDeleting?: boolean;
+  confirmLabel?: string;
 }
 
 export function ConfirmDeleteDialog({
@@ -26,6 +27,7 @@ export function ConfirmDeleteDialog({
   onConfirm,
   onCancel,
   isDeleting = false,
+  confirmLabel,
 }: ConfirmDeleteDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onCancel()}>
@@ -44,7 +46,7 @@ export function ConfirmDeleteDialog({
             Batal
           </Button>
           <Button variant="danger" onClick={onConfirm} disabled={isDeleting}>
-            {isDeleting ? "Menghapus..." : "Hapus"}
+            {isDeleting ? (confirmLabel ? "Menyimpan..." : "Menghapus...") : (confirmLabel ?? "Hapus")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -102,6 +102,9 @@ func (s *provisioningService) CreateDirect(createdBy uint64, req dto.CreateProje
 	if name == "" {
 		return nil, apperrors.New(apperrors.ErrValidation, "name is required")
 	}
+	if req.StartDate != nil && req.EndDate != nil && req.EndDate.Before(*req.StartDate) {
+		return nil, apperrors.New(apperrors.ErrValidation, "end_date cannot be before start_date")
+	}
 
 	var project *entity.Project
 	err := s.db.Transaction(func(tx *gorm.DB) error {

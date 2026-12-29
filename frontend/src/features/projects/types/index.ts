@@ -30,9 +30,15 @@ export interface Project {
 export interface ProjectMember {
   id: number;
   user_id: number;
+  user_name: string;
   project_role: ProjectRole;
   status: string;
   joined_at: string;
+}
+
+export interface MemberCandidate {
+  id: number;
+  full_name: string;
 }
 
 export interface ProjectDeadline {

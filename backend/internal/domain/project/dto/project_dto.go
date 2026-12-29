@@ -24,6 +24,12 @@ type AddMemberRequest struct {
 	ProjectRole string `json:"project_role" validate:"required,oneof=PROJECT_MANAGER MEMBER OBSERVER"`
 }
 
+// MemberCandidate sengaja hanya memuat nama, karena PM bukan ADMIN.
+type MemberCandidate struct {
+	ID       uint64 `json:"id"`
+	FullName string `json:"full_name"`
+}
+
 type ChangeMemberRoleRequest struct {
 	ProjectRole string `json:"project_role" validate:"required,oneof=PROJECT_MANAGER MEMBER OBSERVER"`
 }
