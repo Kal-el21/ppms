@@ -380,7 +380,7 @@ Akses:
 
 **Budget Transaction Immutability:** `budget_transactions` tidak memiliki repository method Update/Delete. Kesalahan dikoreksi via transaksi `ADJUSTMENT` baru.
 
-**Polymorphic Attachment:** Tabel `attachments` menggunakan `(entity_type, entity_id)` untuk menghubungkan ke berbagai entitas. Composite index `idx_attachments_entity` memastikan query tetap performant.
+**Polymorphic Attachment:** Tabel `attachments` menggunakan `(entity_type, entity_id)` untuk menghubungkan ke berbagai entitas. Composite index `idx_attachments_entity` memastikan query tetap performant. Lampiran project request terkunci setelah request disetujui atau ditolak, juga untuk ADMIN (`INVALID_STATE_TRANSITION`).
 
 **Akses per project:** Semua route `/projects/:id/...` melewati `ProjectContextMiddleware`. Project yang tidak ada atau sudah dihapus dibalas 404, termasuk untuk ADMIN. Untuk route dengan ID objek (`/milestones/:milestoneId`, `/tasks/:taskId`, `/budget/:budgetId`, `/handovers/:handoverId`, `/members/:memberId`), `ObjekMilikProject` memastikan objek itu milik project `:id`; objek milik project lain, termasuk yang sudah dihapus, dibalas 404. Route baru dengan pola ini cukup dipasang di grup yang sama.
 
@@ -539,6 +539,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | `RESOURCE_NOT_OWNED` | 403 | Resource bukan milik user ini |
 | `PROJECT_LOCKED` | 409 | Project terkunci untuk perubahan |
 | `LAST_PM_PROTECTION` | 409 | PM terakhir tidak bisa dihapus/di-demote |
+| `LAST_ADMIN_PROTECTION` | 409 | Admin aktif terakhir tidak bisa diturunkan atau dinonaktifkan |
 | `INVALID_STATE_TRANSITION` | 400 | Transisi status tidak valid |
 | `NOT_FOUND` | 404 | Resource tidak ditemukan |
 | `VALIDATION_ERROR` | 400 | Data input tidak valid, lihat `fields` |
@@ -594,8 +595,8 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | GET | `/users/:id` | ADMIN |
 | POST | `/users` | ADMIN |
 | PUT | `/users/:id` | ADMIN |
-| PATCH | `/users/:id/role` | ADMIN |
-| DELETE | `/users/:id` | ADMIN |
+| PATCH | `/users/:id/role` | ADMIN; admin aktif terakhir tidak bisa diturunkan |
+| DELETE | `/users/:id` | ADMIN; admin aktif terakhir tidak bisa dinonaktifkan |
 | POST | `/users/:id/restore` | ADMIN |
 
 #### Project Request
@@ -684,11 +685,11 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 #### Attachment
 | Method | Path | Catatan |
 |---|---|---|
-| POST | `/attachments` | multipart/form-data; ownership divalidasi di service |
+| POST | `/attachments` | multipart/form-data. ADMIN, PM, dan MEMBER project, atau pemilik request. OBSERVER ditolak |
 | GET | `/attachments?entity_type=X&entity_id=Y` | Ownership divalidasi di service; data yang sudah dihapus atau project terhapus dibalas 404 |
 | GET | `/attachments/:id/download` | Mengembalikan presigned URL (15 menit) |
 | GET | `/attachments/:id/versions` | Riwayat versi file dengan nama sama |
-| DELETE | `/attachments/:id` | Soft delete DB + delete dari MinIO |
+| DELETE | `/attachments/:id` | Pengunggah (selama bukan OBSERVER), PM project, atau ADMIN. Soft delete DB, lalu delete dari MinIO |
 
 #### Notification
 | Method | Path | Catatan |
@@ -732,7 +733,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 #### Deadline / Portfolio (Semua authenticated, scope per role)
 | Method | Path | Deskripsi |
 |---|---|---|
-| GET | `/projects/deadline?window=<overdue\|30\|60\|90>` | Project yang mendekati / melewati deadline |
+| GET | `/projects/deadline?window=<overdue\|30\|60\|90>` | Project yang mendekati / melewati deadline; selain ADMIN hanya project yang diikuti |
 
 **Import/Export JSON Backup**
 
@@ -819,11 +820,11 @@ Frontend → POST /attachments (multipart/form-data)
          → AttachmentHandler
          → AttachmentService:
              1. Validasi entity_type
-             2. Validasi ownership (project membership / request ownership)
+             2. Validasi hak ubah (role project / pemilik request yang belum diputuskan)
              3. Validasi ukuran file (max 25MB)
              4. Deteksi MIME via magic bytes (512 byte pertama)
              5. Upload ke MinIO
-             6. Simpan metadata ke tabel attachments
+             6. Simpan metadata ke tabel attachments (status request dicek lagi)
          → Response: attachment record
 ```
 
@@ -1138,7 +1139,6 @@ Isi tes API:
 |---|---|---|
 | Notification polling (30s interval) | MVP — bukan real-time | WebSocket di roadmap v2.0 |
 | Rate limiter in-memory (single instance only) | MVP | Ganti Redis-based jika scale ke multi-instance |
-| PROJECT_REQUEST attachment ownership | Dilonggarkan | Validasi hanya "harus login"; full ownership check via `RequestOwnershipAdapter` sudah ada tapi perlu testing lebih lanjut |
 | Restore endpoint hanya untuk User | MVP | Division, Milestone, Task, Attachment belum punya restore endpoint |
 | Token disimpan di localStorage | MVP | Pertimbangkan httpOnly cookie untuk hardening XSS |
 | No automated test suite | MVP | E2E checklist manual; automated test menjadi inisiatif terpisah pasca-MVP |
