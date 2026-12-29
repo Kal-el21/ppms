@@ -74,6 +74,8 @@ export function useUpdateProject(id: number) {
       toast.success("Project berhasil diperbarui");
     },
     onError: (error: any) => {
+      // Muat ulang supaya edit berikutnya memakai versi terbaru.
+      queryClient.invalidateQueries({ queryKey: ["projects", id] });
       toast.error("Gagal memperbarui project", error?.friendlyMessage);
     },
   });

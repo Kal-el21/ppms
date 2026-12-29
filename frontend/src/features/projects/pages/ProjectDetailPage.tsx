@@ -2,7 +2,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import type { Task, TaskPriority } from "../../tasks/types";
 import type { Milestone } from "../../milestones/types";
-import type { ProjectRole, ProjectPriority, InitiationType } from "../types";
+import type { Project, ProjectRole, ProjectPriority, InitiationType } from "../types";
 import {
   useProjectDetail,
   useProjectMembers,
@@ -123,14 +123,15 @@ export default function ProjectDetailPage() {
     priority: "MEDIUM",
     due_date: null,
   });
-  const [editingMilestoneId, setEditingMilestoneId] = useState<number | null>(null);
+  // Form edit menyimpan salinan data saat edit dimulai; versinya dipakai untuk mendeteksi perubahan orang lain.
+  const [editingMilestone, setEditingMilestone] = useState<Milestone | null>(null);
   const [milestoneEditForm, setMilestoneEditForm] = useState<CreateMilestonePayload>({
     name: "",
     description: "",
     start_date: null,
     end_date: null,
   });
-  const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskEditForm, setTaskEditForm] = useState({
     title: "",
     description: "",
@@ -145,7 +146,7 @@ export default function ProjectDetailPage() {
   const [commentInput, setCommentInput] = useState("");
   const { data: taskComments } = useTaskComments(projectId, commentingTaskId ?? 0);
   const { mutate: addTaskComment } = useAddTaskComment(projectId, commentingTaskId ?? 0);
-  const [editingProject, setEditingProject] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [projectEditForm, setProjectEditForm] = useState({
     name: "",
     description: "",
@@ -189,7 +190,7 @@ export default function ProjectDetailPage() {
   };
 
   const startEditMilestone = (milestone: Milestone) => {
-    setEditingMilestoneId(milestone.id);
+    setEditingMilestone(milestone);
     setMilestoneEditForm({
       name: milestone.name,
       description: milestone.description || "",
@@ -198,20 +199,20 @@ export default function ProjectDetailPage() {
     });
   };
 
-  const saveMilestoneEdit = (milestone: Milestone) => {
-    if (!milestoneEditForm.name.trim()) return;
+  const saveMilestoneEdit = () => {
+    if (!editingMilestone || !milestoneEditForm.name.trim()) return;
     updateMilestone(
       {
-        milestoneId: milestone.id,
+        milestoneId: editingMilestone.id,
         payload: {
           name: milestoneEditForm.name,
           description: milestoneEditForm.description || "",
           start_date: milestoneEditForm.start_date || null,
           end_date: milestoneEditForm.end_date || null,
-          version: milestone.version,
+          version: editingMilestone.version,
         },
       },
-      { onSuccess: () => setEditingMilestoneId(null) }
+      { onSuccess: () => setEditingMilestone(null) }
     );
   };
 
@@ -239,7 +240,7 @@ export default function ProjectDetailPage() {
   };
 
   const startEditTask = (task: Task) => {
-    setEditingTaskId(task.id);
+    setEditingTask(task);
     setTaskEditForm({
       title: task.title,
       description: task.description || "",
@@ -250,11 +251,11 @@ export default function ProjectDetailPage() {
     });
   };
 
-  const saveTaskEdit = (task: Task) => {
-    if (!taskEditForm.title.trim()) return;
+  const saveTaskEdit = () => {
+    if (!editingTask || !taskEditForm.title.trim()) return;
     updateTask(
       {
-        taskId: task.id,
+        taskId: editingTask.id,
         payload: {
           title: taskEditForm.title,
           description: taskEditForm.description || "",
@@ -262,10 +263,10 @@ export default function ProjectDetailPage() {
           milestone_id: taskEditForm.milestone_id ? Number(taskEditForm.milestone_id) : null,
           start_date: taskEditForm.start_date || null,
           due_date: taskEditForm.due_date || null,
-          version: task.version,
+          version: editingTask.version,
         },
       },
-      { onSuccess: () => setEditingTaskId(null) }
+      { onSuccess: () => setEditingTask(null) }
     );
   };
 
@@ -313,12 +314,11 @@ export default function ProjectDetailPage() {
       start_date: project.start_date?.slice(0, 10) ?? "",
       end_date: project.end_date?.slice(0, 10) ?? "",
     });
-    setEditingProject(true);
+    setEditingProject(project);
   };
 
   const saveProjectEdit = () => {
-    if (!project) return;
-    if (!projectEditForm.name.trim()) return;
+    if (!editingProject || !projectEditForm.name.trim()) return;
     updateProject(
       {
         name: projectEditForm.name,
@@ -329,9 +329,9 @@ export default function ProjectDetailPage() {
         notes: projectEditForm.notes,
         start_date: projectEditForm.start_date || null,
         end_date: projectEditForm.end_date || null,
-        version: project.version,
+        version: editingProject.version,
       },
-      { onSuccess: () => setEditingProject(false) }
+      { onSuccess: () => setEditingProject(null) }
     );
   };
 
@@ -472,7 +472,7 @@ export default function ProjectDetailPage() {
               <Button variant="primary" onClick={saveProjectEdit} disabled={!projectEditForm.name.trim()}>
                 Simpan
               </Button>
-              <Button variant="outline" onClick={() => setEditingProject(false)}>
+              <Button variant="outline" onClick={() => setEditingProject(null)}>
                 Batal
               </Button>
             </div>
@@ -586,7 +586,7 @@ export default function ProjectDetailPage() {
                     <div className="flex flex-col gap-4">
                       {milestones.map((m, index) => (
                         <div key={m.id} className="pb-4 border-b border-border last:border-b-0 last:pb-0">
-                          {editingMilestoneId === m.id ? (
+                          {editingMilestone?.id === m.id ? (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <Input
                                 value={milestoneEditForm.name}
@@ -609,10 +609,10 @@ export default function ProjectDetailPage() {
                                 onChange={(e) => setMilestoneEditForm({ ...milestoneEditForm, end_date: e.target.value })}
                               />
                               <div className="flex gap-2 sm:col-span-2">
-                                <Button size="sm" variant="primary" onClick={() => saveMilestoneEdit(m)}>
+                                <Button size="sm" variant="primary" onClick={saveMilestoneEdit}>
                                   Simpan
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => setEditingMilestoneId(null)}>
+                                <Button size="sm" variant="outline" onClick={() => setEditingMilestone(null)}>
                                   Batal
                                 </Button>
                               </div>
@@ -709,7 +709,7 @@ export default function ProjectDetailPage() {
                     <div className="flex flex-col">
                       {tasks.map((t) => (
                         <div key={t.id} className="py-3 border-b border-border last:border-b-0">
-                          {editingTaskId === t.id ? (
+                          {editingTask?.id === t.id ? (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <Input
                                 value={taskEditForm.title}
@@ -750,10 +750,10 @@ export default function ProjectDetailPage() {
                                 onChange={(e) => setTaskEditForm({ ...taskEditForm, due_date: e.target.value })}
                               />
                               <div className="flex gap-2 sm:col-span-2">
-                                <Button size="sm" variant="primary" onClick={() => saveTaskEdit(t)}>
+                                <Button size="sm" variant="primary" onClick={saveTaskEdit}>
                                   Simpan
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => setEditingTaskId(null)}>
+                                <Button size="sm" variant="outline" onClick={() => setEditingTask(null)}>
                                   Batal
                                 </Button>
                               </div>
