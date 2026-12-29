@@ -68,7 +68,10 @@ export const projectApi = {
   },
 
   createDirect: async (payload: CreateProjectDirectRequest) => {
-    const res = await axiosInstance.post<ApiResponse<Project>>("/admin/projects", payload);
+    const body = { ...payload };
+    if (body.start_date) body.start_date = new Date(body.start_date).toISOString();
+    if (body.end_date) body.end_date = new Date(body.end_date).toISOString();
+    const res = await axiosInstance.post<ApiResponse<Project>>("/admin/projects", body);
     return res.data.data;
   },
 
