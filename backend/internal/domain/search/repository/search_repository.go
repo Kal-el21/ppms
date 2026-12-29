@@ -50,7 +50,7 @@ func (r *searchRepository) SearchTasks(query string, userID uint64, isAdmin bool
 	results := []dto.SearchResult{} // bukan nil, supaya tanpa hasil tetap [] di JSON
 
 	q := r.db.Table("tasks").
-		Select("'TASK' as entity_type, tasks.id as entity_id, tasks.title as title, tasks.description as snippet").
+		Select("'TASK' as entity_type, tasks.id as entity_id, tasks.project_id as project_id, tasks.title as title, tasks.description as snippet").
 		Joins("JOIN projects ON projects.id = tasks.project_id AND projects.deleted_at IS NULL").
 		Where("tasks.title % ? AND tasks.deleted_at IS NULL", query).
 		Order(clause.OrderBy{

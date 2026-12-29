@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSearch } from "../../features/search/hooks/useSearch";
+import type { SearchResult } from "../../features/search/types";
 
-const entityRouteMap: Record<string, string> = {
-  PROJECT: "/projects",
-  TASK: "/tasks",
-  PROJECT_REQUEST: "/project-requests",
+const resultPath = (type: string, r: SearchResult) => {
+  if (type === "TASK") return `/projects/${r.project_id}/tasks/${r.entity_id}`;
+  if (type === "PROJECT_REQUEST") return `/project-requests/${r.entity_id}`;
+  return `/projects/${r.entity_id}`;
 };
 
 const entityLabel: Record<string, string> = {
@@ -46,9 +47,8 @@ export default function GlobalSearchBar() {
     return () => document.removeEventListener("keydown", handleKeydown);
   }, []);
 
-  const handleResultClick = (entityType: string, entityId: number) => {
-    const base = entityRouteMap[entityType] || "/";
-    navigate(`${base}/${entityId}`);
+  const handleResultClick = (path: string) => {
+    navigate(path);
     setQuery("");
     setShowDropdown(false);
   };
@@ -99,7 +99,7 @@ export default function GlobalSearchBar() {
                   {group.items.map((r) => (
                     <button
                       key={`${group.type}-${r.entity_id}`}
-                      onClick={() => handleResultClick(group.type, r.entity_id)}
+                      onClick={() => handleResultClick(resultPath(group.type, r))}
                       className="block w-full px-3 py-2 text-left text-[13px] text-ink-primary hover:bg-surface-secondary transition-colors truncate"
                     >
                       {r.title}
