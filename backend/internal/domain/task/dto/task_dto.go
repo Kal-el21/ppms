@@ -32,7 +32,7 @@ type UpdateProgressRequest struct {
 }
 
 type AssignUserRequest struct {
-	UserIDs []uint64 `json:"user_ids" validate:"required,min=1"`
+	UserIDs []uint64 `json:"user_ids" validate:"required"` // daftar lengkap; kosong berarti tanpa assignee
 }
 
 type CreateCommentRequest struct {

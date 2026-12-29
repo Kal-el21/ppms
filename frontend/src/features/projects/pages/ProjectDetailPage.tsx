@@ -1,5 +1,7 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { AssigneePicker } from "@/features/tasks/components/AssigneePicker";
+import { assigneeName } from "@/features/tasks/assigneeName";
 import type { Task, TaskPriority } from "../../tasks/types";
 import type { Milestone } from "../../milestones/types";
 import type { Project, ProjectMember, ProjectRole, ProjectPriority, InitiationType } from "../types";
@@ -109,7 +111,7 @@ export default function ProjectDetailPage() {
   const { mutate: updateProgress } = useUpdateTaskProgress(projectId);
   const { mutate: updateTask, isPending: savingTask } = useUpdateTask(projectId);
   const deleteTaskMutation = useDeleteTask(projectId);
-  const { mutate: assignTaskUsers } = useAssignTaskUsers(projectId);
+  const { mutate: assignTaskUsers, isPending: assigningTask } = useAssignTaskUsers(projectId);
   const { mutate: addMember, isPending: addingMember } = useAddMember(projectId);
   const { mutate: changeMemberRole, isPending: changingRole } = useChangeMemberRole(projectId);
   const { mutate: removeMember, isPending: removingMember } = useRemoveMember(projectId);
@@ -152,7 +154,6 @@ export default function ProjectDetailPage() {
     due_date: "",
   });
   const [assigningTaskId, setAssigningTaskId] = useState<number | null>(null);
-  const [assigneeInput, setAssigneeInput] = useState("");
   const [commentingTaskId, setCommentingTaskId] = useState<number | null>(null);
   const [commentInput, setCommentInput] = useState("");
   const { data: taskComments } = useTaskComments(projectId, commentingTaskId ?? 0);
@@ -297,17 +298,7 @@ export default function ProjectDetailPage() {
     setTaskDeleteOpen(false);
   };
 
-  const startAssignTask = (task: Task) => {
-    setAssigningTaskId(task.id);
-    setAssigneeInput((task.assignee_ids ?? []).join(", "));
-  };
-
-  const saveTaskAssignees = (taskId: number) => {
-    const userIds = assigneeInput
-      .split(",")
-      .map((value) => Number(value.trim()))
-      .filter((value) => Number.isInteger(value) && value > 0);
-    if (userIds.length === 0) return;
+  const saveTaskAssignees = (taskId: number, userIds: number[]) => {
     assignTaskUsers({ taskId, userIds }, { onSuccess: () => setAssigningTaskId(null) });
   };
 
@@ -785,7 +776,7 @@ export default function ProjectDetailPage() {
                               <div className="flex-1 min-w-0">
                                 <p className="text-[13px] font-medium m-0 truncate">{t.title}</p>
                                 <p className="text-[11.5px] text-ink-tertiary m-0">
-                                  {t.assignee_ids?.length ? `Assignee: ${t.assignee_ids.join(", ")}` : "Belum ada assignee"}
+                                  {t.assignee_ids.length ? `Assignee: ${t.assignee_ids.map((id) => assigneeName(members, id)).join(", ")}` : "Belum ada assignee"}
                                 </p>
                               </div>
 
@@ -821,7 +812,7 @@ export default function ProjectDetailPage() {
                                 <Button size="sm" variant="ghost" onClick={() => setCommentingTaskId(commentingTaskId === t.id ? null : t.id)}>
                                   Komentar
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => startAssignTask(t)}>
+                                <Button size="sm" variant="outline" onClick={() => setAssigningTaskId(assigningTaskId === t.id ? null : t.id)}>
                                   Assign
                                 </Button>
                                 <Button size="sm" variant="outline" onClick={() => startEditTask(t)}>
@@ -835,18 +826,14 @@ export default function ProjectDetailPage() {
                           )}
 
                           {assigningTaskId === t.id && (
-                            <div className="mt-3 flex gap-2">
-                              <Input
-                                value={assigneeInput}
-                                onChange={(e) => setAssigneeInput(e.target.value)}
-                                placeholder="User ID, pisahkan dengan koma"
+                            <div className="mt-3">
+                              <AssigneePicker
+                                members={members}
+                                value={t.assignee_ids}
+                                saving={assigningTask}
+                                onSave={(userIds) => saveTaskAssignees(t.id, userIds)}
+                                onCancel={() => setAssigningTaskId(null)}
                               />
-                              <Button size="sm" variant="primary" onClick={() => saveTaskAssignees(t.id)}>
-                                Simpan
-                              </Button>
-                              <Button size="sm" variant="outline" onClick={() => setAssigningTaskId(null)}>
-                                Batal
-                              </Button>
                             </div>
                           )}
 

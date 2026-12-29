@@ -539,6 +539,9 @@ func (s *requestService) GetByID(id uint64, requesterID uint64, isAdmin bool) (*
 		return nil, domainerrors.ErrNotOwner
 	}
 
+	if user, err := s.userRepo.FindByID(request.RequesterID); err == nil {
+		request.RequesterName = user.FullName
+	}
 	return request, nil
 }
 

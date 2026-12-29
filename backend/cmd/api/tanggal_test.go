@@ -43,7 +43,7 @@ func TestTanggalTerisiSaatDibuat(t *testing.T) {
 			induk: a.TaskID,
 			aktor: a.PM,
 			path:  fmt.Sprintf("%s/tasks/%d/assignees", dasar, a.TaskID),
-			body:  map[string]any{"user_ids": []uint64{a.PM.ID}},
+			body:  map[string]any{"user_ids": []uint64{a.Member.ID, a.PM.ID}},
 			kueri: fmt.Sprintf("SELECT assigned_at FROM task_assignees WHERE task_id = ? AND user_id = %d", a.PM.ID),
 			hapus: fmt.Sprintf("DELETE FROM task_assignees WHERE task_id = ? AND user_id = %d", a.PM.ID),
 		},

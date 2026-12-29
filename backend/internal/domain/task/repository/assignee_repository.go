@@ -3,11 +3,12 @@ package repository
 import (
 	"github.com/Kal-el21/backend/internal/domain/task/entity"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type AssigneeRepository interface {
-	Assign(assignee *entity.TaskAssignee) error
-	Unassign(taskID, userID, unassignedBy uint64) error
+	Ubah(taskID, actorID uint64, tambah, lepas []uint64) error
+	BisaDitugaskan(projectID uint64, userIDs []uint64) (bool, error)
 	FindActiveByTaskID(taskID uint64) ([]entity.TaskAssignee, error)
 	IsAssigned(taskID, userID uint64) (bool, error)
 }
@@ -20,17 +21,36 @@ func NewAssigneeRepository(db *gorm.DB) AssigneeRepository {
 	return &assigneeRepository{db: db}
 }
 
-func (r *assigneeRepository) Assign(assignee *entity.TaskAssignee) error {
-	return r.db.Create(assignee).Error
+// Ubah menambah dan melepas assignee sekaligus; penugasan yang dilepas tetap tersimpan sebagai riwayat.
+func (r *assigneeRepository) Ubah(taskID, actorID uint64, tambah, lepas []uint64) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if len(lepas) > 0 {
+			err := tx.Model(&entity.TaskAssignee{}).
+				Where("task_id = ? AND user_id IN ? AND unassigned_at IS NULL", taskID, lepas).
+				Updates(map[string]interface{}{"unassigned_at": gorm.Expr("now()"), "unassigned_by": actorID}).Error
+			if err != nil {
+				return err
+			}
+		}
+		for _, userID := range tambah {
+			// Bisa sudah ditugaskan oleh permintaan lain yang bersamaan.
+			err := tx.Clauses(clause.OnConflict{DoNothing: true}).
+				Create(&entity.TaskAssignee{TaskID: taskID, UserID: userID, AssignedBy: actorID}).Error
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
-func (r *assigneeRepository) Unassign(taskID, userID, unassignedBy uint64) error {
-	return r.db.Model(&entity.TaskAssignee{}).
-		Where("task_id = ? AND user_id = ? AND unassigned_at IS NULL", taskID, userID).
-		Updates(map[string]interface{}{
-			"unassigned_at": gorm.Expr("now()"),
-			"unassigned_by": unassignedBy,
-		}).Error
+// BisaDitugaskan memastikan semua user itu PM atau MEMBER aktif di project.
+func (r *assigneeRepository) BisaDitugaskan(projectID uint64, userIDs []uint64) (bool, error) {
+	var n int64
+	err := r.db.Table("project_members").
+		Where("project_id = ? AND user_id IN ? AND status = 'ACTIVE' AND project_role <> 'OBSERVER'", projectID, userIDs).
+		Count(&n).Error
+	return n == int64(len(userIDs)), err
 }
 
 func (r *assigneeRepository) FindActiveByTaskID(taskID uint64) ([]entity.TaskAssignee, error) {

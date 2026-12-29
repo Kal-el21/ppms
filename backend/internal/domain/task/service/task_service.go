@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/Kal-el21/backend/internal/domain/task/dto"
@@ -278,22 +279,46 @@ func (s *taskService) UpdateProgress(id uint64, userID uint64, isAssignedOnly bo
 	return updated, nil
 }
 
+// AssignUsers mengganti daftar assignee task dengan daftar yang dikirim.
 func (s *taskService) AssignUsers(taskID uint64, assignedBy uint64, req dto.AssignUserRequest) error {
 	task, err := s.GetByID(taskID)
 	if err != nil {
 		return err
 	}
 
-	for _, userID := range req.UserIDs {
-		assignee := &entity.TaskAssignee{
-			TaskID:     taskID,
-			UserID:     userID,
-			AssignedBy: assignedBy,
+	assignees, err := s.assigneeRepo.FindActiveByTaskID(taskID)
+	if err != nil {
+		return err
+	}
+	var tambah, lepas []uint64
+	lama := make(map[uint64]bool, len(assignees))
+	for _, a := range assignees {
+		lama[a.UserID] = true
+		if !slices.Contains(req.UserIDs, a.UserID) {
+			lepas = append(lepas, a.UserID)
 		}
-		if err := s.assigneeRepo.Assign(assignee); err != nil {
+	}
+	for _, userID := range req.UserIDs {
+		if !lama[userID] && !slices.Contains(tambah, userID) {
+			tambah = append(tambah, userID)
+		}
+	}
+
+	// Hanya yang baru ditambahkan yang dicek, supaya assignee lama yang sudah keluar tidak menghalangi simpan.
+	if len(tambah) > 0 {
+		ok, err := s.assigneeRepo.BisaDitugaskan(task.ProjectID, tambah)
+		if err != nil {
 			return err
 		}
+		if !ok {
+			return domainerrors.ErrInvalidAssignee
+		}
+	}
+	if err := s.assigneeRepo.Ubah(taskID, assignedBy, tambah, lepas); err != nil {
+		return err
+	}
 
+	for _, userID := range tambah {
 		s.eventBus.Publish(events.Event{
 			Name: "task.assigned",
 			Data: map[string]interface{}{"task_id": taskID, "user_id": userID, "project_id": task.ProjectID},

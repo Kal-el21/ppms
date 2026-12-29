@@ -14,6 +14,7 @@ export type BudgetType = "CAPEX" | "OPEX";
 export interface ProjectRequest {
   id: number;
   requester_id: number;
+  requester_name?: string;
   request_number?: string;
   title: string;
   description: string;

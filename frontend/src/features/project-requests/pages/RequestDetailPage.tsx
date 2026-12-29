@@ -271,7 +271,7 @@ export default function RequestDetailPage() {
           </div>
           <DetailItem label="Business Goal" value={request.business_goal} />
           <DetailItem label="Expected Outcome" value={request.expected_outcome} />
-          <DetailItem label="Requester" value={`User #${request.requester_id}`} />
+          <DetailItem label="Requester" value={request.requester_name ?? `User #${request.requester_id}`} />
         </CardContent>
       </Card>
 
