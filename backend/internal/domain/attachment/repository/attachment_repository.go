@@ -26,14 +26,17 @@ func (r *attachmentRepository) Create(attachment *entity.Attachment) error {
 	return r.tulis(attachment, func(tx *gorm.DB) error { return tx.Create(attachment).Error })
 }
 
-// tulis menahan baris request selama lampirannya diubah, supaya keputusan yang
-// disimpan bersamaan tidak lolos di antara pengecekan dan penyimpanan.
+// tulis menahan baris request selama lampirannya diubah, supaya keputusan atau
+// penghapusan request yang disimpan bersamaan tidak lolos di antara pengecekan dan penyimpanan.
 func (r *attachmentRepository) tulis(a *entity.Attachment, simpan func(tx *gorm.DB) error) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if a.EntityType == entity.EntityProjectRequest {
 			var status string
-			if err := tx.Raw("SELECT status FROM project_requests WHERE id = ? FOR SHARE", a.EntityID).Scan(&status).Error; err != nil {
+			if err := tx.Raw("SELECT status FROM project_requests WHERE id = ? AND deleted_at IS NULL FOR SHARE", a.EntityID).Scan(&status).Error; err != nil {
 				return err
+			}
+			if status == "" {
+				return domainerrors.ErrRequestNotFound
 			}
 			if status == "APPROVED" || status == "REJECTED" {
 				return domainerrors.ErrRequestDecided

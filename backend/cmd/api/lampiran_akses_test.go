@@ -161,3 +161,23 @@ func TestLampiranRequestTerkunciSaatDiputuskanBersamaan(t *testing.T) {
 	id := requestUji(t, requestentity.StatusUnderReview)
 	harapKode(t, unggahIsi(t, uji.User, "PROJECT_REQUEST", id, "berkas teks"), http.StatusCreated, "unggah biasa")
 }
+
+// Request yang dihapus di tengah unggah tidak menerima lampiran lagi.
+func TestLampiranDitolakSaatRequestDihapusBersamaan(t *testing.T) {
+	id := requestUji(t, requestentity.StatusDraft)
+	hapus := dbTes.Begin()
+	defer hapus.Rollback()
+	if err := hapus.Exec("UPDATE project_requests SET deleted_at = now() WHERE id = ?", id).Error; err != nil {
+		t.Fatal(err)
+	}
+	var w *httptest.ResponseRecorder
+	var wg sync.WaitGroup
+	wg.Go(func() { w = unggahIsi(t, uji.User, "PROJECT_REQUEST", id, "berkas teks") })
+	menunggu := tungguTertahan(1)
+	hapus.Commit()
+	wg.Wait()
+	if menunggu < 1 {
+		t.Fatal("unggah tidak menunggu penghapusan request")
+	}
+	harapKode(t, w, http.StatusNotFound, "unggah ke request yang baru dihapus")
+}

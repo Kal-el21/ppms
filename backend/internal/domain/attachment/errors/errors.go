@@ -9,5 +9,6 @@ var (
 	ErrInvalidEntityType  = apperrors.New(apperrors.ErrValidation, "invalid entity type")
 	ErrReadOnlyMember     = apperrors.New(apperrors.ErrInsufficientProjectRole, "observers cannot change attachments")
 	ErrNotUploader        = apperrors.New(apperrors.ErrResourceNotOwned, "only the uploader, a project manager, or an admin can delete this attachment")
+	ErrRequestNotFound    = apperrors.New(apperrors.ErrNotFound, "project request not found")
 	ErrRequestDecided     = apperrors.New(apperrors.ErrInvalidStateTransition, "attachments are locked once the request has been approved or rejected")
 )
