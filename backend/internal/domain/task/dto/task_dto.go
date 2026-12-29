@@ -32,7 +32,8 @@ type UpdateProgressRequest struct {
 }
 
 type AssignUserRequest struct {
-	UserIDs []uint64 `json:"user_ids" validate:"required"` // daftar lengkap; kosong berarti tanpa assignee
+	UserIDs       []uint64 `json:"user_ids" validate:"required_without=RemoveUserIDs"`
+	RemoveUserIDs []uint64 `json:"remove_user_ids"`
 }
 
 type CreateCommentRequest struct {

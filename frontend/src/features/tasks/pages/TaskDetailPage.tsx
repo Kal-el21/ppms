@@ -88,8 +88,8 @@ export default function TaskDetailPage() {
     setDeleteOpen(false);
   };
 
-  const handleAssign = (userIds: number[]) => {
-    assignUsers({ taskId: tId, userIds }, { onSuccess: () => setEditingAssignees(false) });
+  const handleAssign = (added: number[], removed: number[]) => {
+    assignUsers({ taskId: tId, added, removed }, { onSuccess: () => setEditingAssignees(false) });
   };
 
   const handleAddComment = () => {

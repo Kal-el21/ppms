@@ -11,8 +11,8 @@ import (
 	userentity "github.com/Kal-el21/backend/internal/domain/user/entity"
 )
 
-// Daftar assignee yang dikirim menggantikan yang lama, dan hanya PM/MEMBER aktif yang bisa ditambahkan.
-func TestAssigneeTaskDiganti(t *testing.T) {
+// Assignee ditambah dan dilepas tanpa mengganggu yang tidak disebut, dan hanya PM/MEMBER aktif yang bisa ditambahkan.
+func TestAssigneeTaskDiubah(t *testing.T) {
 	a := uji.A
 	pm := tokenUntuk(t, a.PM)
 	_, baru := userBaru(t, "assignee-baru", userentity.RoleUser)
@@ -46,23 +46,24 @@ func TestAssigneeTaskDiganti(t *testing.T) {
 	for _, k := range []struct {
 		nama    string
 		sebelum func()
-		kirim   []uint64
+		tambah  []uint64
+		lepas   []uint64
 		kode    int
 		hasil   []uint64
 	}{
-		{"dua anggota", nil, []uint64{a.Member.ID, baru.ID}, http.StatusOK, []uint64{a.Member.ID, baru.ID}},
-		{"daftar yang sama", nil, []uint64{a.Member.ID, baru.ID, baru.ID}, http.StatusOK, []uint64{a.Member.ID, baru.ID}},
-		{"satu dilepas", nil, []uint64{baru.ID}, http.StatusOK, []uint64{baru.ID}},
-		{"bukan anggota", nil, []uint64{baru.ID, luar.ID}, http.StatusBadRequest, []uint64{baru.ID}},
-		{"observer", nil, []uint64{pengamat.ID}, http.StatusBadRequest, []uint64{baru.ID}},
-		{"assignee lama yang sudah keluar tidak menghalangi", keluarkanBaru, []uint64{baru.ID, a.Member.ID}, http.StatusOK, []uint64{a.Member.ID, baru.ID}},
-		{"dikosongkan", nil, []uint64{}, http.StatusOK, []uint64{}},
+		{"dua anggota", nil, []uint64{a.Member.ID, baru.ID}, nil, http.StatusOK, []uint64{a.Member.ID, baru.ID}},
+		{"sudah ditugaskan", nil, []uint64{a.Member.ID, baru.ID, baru.ID}, nil, http.StatusOK, []uint64{a.Member.ID, baru.ID}},
+		{"satu dilepas", nil, nil, []uint64{a.Member.ID}, http.StatusOK, []uint64{baru.ID}},
+		{"bukan anggota", nil, []uint64{luar.ID}, []uint64{baru.ID}, http.StatusBadRequest, []uint64{baru.ID}},
+		{"observer", nil, []uint64{pengamat.ID}, nil, http.StatusBadRequest, []uint64{baru.ID}},
+		{"assignee lama yang sudah keluar tidak menghalangi", keluarkanBaru, []uint64{a.Member.ID}, nil, http.StatusOK, []uint64{a.Member.ID, baru.ID}},
+		{"dikosongkan", nil, nil, []uint64{a.Member.ID, baru.ID}, http.StatusOK, []uint64{}},
 	} {
 		t.Run(k.nama, func(t *testing.T) {
 			if k.sebelum != nil {
 				k.sebelum()
 			}
-			harapKode(t, panggil(t, pm, http.MethodPost, url+"/assignees", map[string]any{"user_ids": k.kirim}), k.kode, "simpan assignee")
+			harapKode(t, panggil(t, pm, http.MethodPost, url+"/assignees", map[string]any{"user_ids": k.tambah, "remove_user_ids": k.lepas}), k.kode, "simpan assignee")
 			w := panggil(t, pm, http.MethodGet, url, nil)
 			harapKode(t, w, http.StatusOK, "detail task")
 			if err := json.Unmarshal(w.Body.Bytes(), &task); err != nil {

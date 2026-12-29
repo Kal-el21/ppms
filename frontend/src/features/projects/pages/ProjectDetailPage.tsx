@@ -116,6 +116,7 @@ export default function ProjectDetailPage() {
   const { mutate: changeMemberRole, isPending: changingRole } = useChangeMemberRole(projectId);
   const { mutate: removeMember, isPending: removingMember } = useRemoveMember(projectId);
   const [memberToRemove, setMemberToRemove] = useState<ProjectMember | null>(null);
+  const [roleChange, setRoleChange] = useState<{ member: ProjectMember; role: string } | null>(null);
   const projectRoleOptions = [
     ...(isAdmin ? [{ value: "PROJECT_MANAGER", label: "Project Manager" }] : []),
     { value: "MEMBER", label: "Member" },
@@ -298,8 +299,8 @@ export default function ProjectDetailPage() {
     setTaskDeleteOpen(false);
   };
 
-  const saveTaskAssignees = (taskId: number, userIds: number[]) => {
-    assignTaskUsers({ taskId, userIds }, { onSuccess: () => setAssigningTaskId(null) });
+  const saveTaskAssignees = (taskId: number, added: number[], removed: number[]) => {
+    assignTaskUsers({ taskId, added, removed }, { onSuccess: () => setAssigningTaskId(null) });
   };
 
   const saveTaskComment = (taskId: number) => {
@@ -831,7 +832,7 @@ export default function ProjectDetailPage() {
                                 members={members}
                                 value={t.assignee_ids}
                                 saving={assigningTask}
-                                onSave={(userIds) => saveTaskAssignees(t.id, userIds)}
+                                onSave={(added, removed) => saveTaskAssignees(t.id, added, removed)}
                                 onCancel={() => setAssigningTaskId(null)}
                               />
                             </div>
@@ -952,8 +953,7 @@ export default function ProjectDetailPage() {
                                 aria-label={`Role ${m.user_name}`}
                                 className="w-40"
                                 value={m.project_role}
-                                disabled={changingRole}
-                                onChange={(e) => changeMemberRole({ memberId: m.id, projectRole: e.target.value })}
+                                onChange={(e) => setRoleChange({ member: m, role: e.target.value })}
                                 options={projectRoleOptions}
                               />
                               <Button variant="ghost" size="sm" onClick={() => setMemberToRemove(m)}>
@@ -994,6 +994,22 @@ export default function ProjectDetailPage() {
         onConfirm={() => memberToRemove && removeMember(memberToRemove.id, { onSettled: () => setMemberToRemove(null) })}
         onCancel={() => setMemberToRemove(null)}
         isDeleting={removingMember}
+        confirmLabel="Keluarkan"
+      />
+      <ConfirmDeleteDialog
+        open={roleChange !== null}
+        title="Ubah role"
+        description={`Ubah role ${roleChange?.member.user_name ?? ""} menjadi ${projectRoleOptions.find((o) => o.value === roleChange?.role)?.label ?? ""}?`}
+        onConfirm={() =>
+          roleChange &&
+          changeMemberRole(
+            { memberId: roleChange.member.id, projectRole: roleChange.role },
+            { onSettled: () => setRoleChange(null) }
+          )
+        }
+        onCancel={() => setRoleChange(null)}
+        isDeleting={changingRole}
+        confirmLabel="Ubah role"
       />
       <ConfirmDeleteDialog
         open={taskDeleteOpen}

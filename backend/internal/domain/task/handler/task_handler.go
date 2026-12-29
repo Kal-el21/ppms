@@ -234,7 +234,7 @@ func (h *TaskHandler) AssignUsers(c *gin.Context) {
 		Action:     "ASSIGN_TASK_USERS",
 		EntityType: "TASK",
 		EntityID:   &taskID,
-		NewData:    map[string]interface{}{"user_ids": req.UserIDs},
+		NewData:    map[string]interface{}{"user_ids": req.UserIDs, "remove_user_ids": req.RemoveUserIDs},
 	})
 
 	response.Success(c, http.StatusOK, nil, "users assigned successfully")

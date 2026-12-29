@@ -7,7 +7,7 @@ import (
 )
 
 type AssigneeRepository interface {
-	Ubah(taskID, actorID uint64, tambah, lepas []uint64) error
+	Ubah(taskID, actorID uint64, tambah, lepas []uint64) (baru []uint64, err error)
 	BisaDitugaskan(projectID uint64, userIDs []uint64) (bool, error)
 	FindActiveByTaskID(taskID uint64) ([]entity.TaskAssignee, error)
 	IsAssigned(taskID, userID uint64) (bool, error)
@@ -21,9 +21,10 @@ func NewAssigneeRepository(db *gorm.DB) AssigneeRepository {
 	return &assigneeRepository{db: db}
 }
 
-// Ubah menambah dan melepas assignee sekaligus; penugasan yang dilepas tetap tersimpan sebagai riwayat.
-func (r *assigneeRepository) Ubah(taskID, actorID uint64, tambah, lepas []uint64) error {
-	return r.db.Transaction(func(tx *gorm.DB) error {
+// Ubah menambah dan melepas assignee sekaligus, lalu mengembalikan yang benar-benar baru ditugaskan.
+// Penugasan yang dilepas tetap tersimpan sebagai riwayat.
+func (r *assigneeRepository) Ubah(taskID, actorID uint64, tambah, lepas []uint64) (baru []uint64, err error) {
+	err = r.db.Transaction(func(tx *gorm.DB) error {
 		if len(lepas) > 0 {
 			err := tx.Model(&entity.TaskAssignee{}).
 				Where("task_id = ? AND user_id IN ? AND unassigned_at IS NULL", taskID, lepas).
@@ -33,15 +34,19 @@ func (r *assigneeRepository) Ubah(taskID, actorID uint64, tambah, lepas []uint64
 			}
 		}
 		for _, userID := range tambah {
-			// Bisa sudah ditugaskan oleh permintaan lain yang bersamaan.
-			err := tx.Clauses(clause.OnConflict{DoNothing: true}).
-				Create(&entity.TaskAssignee{TaskID: taskID, UserID: userID, AssignedBy: actorID}).Error
-			if err != nil {
-				return err
+			// Yang sudah ditugaskan dilewati.
+			res := tx.Clauses(clause.OnConflict{DoNothing: true}).
+				Create(&entity.TaskAssignee{TaskID: taskID, UserID: userID, AssignedBy: actorID})
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected > 0 {
+				baru = append(baru, userID)
 			}
 		}
 		return nil
 	})
+	return baru, err
 }
 
 // BisaDitugaskan memastikan semua user itu PM atau MEMBER aktif di project.

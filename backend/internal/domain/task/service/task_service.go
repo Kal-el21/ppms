@@ -279,32 +279,16 @@ func (s *taskService) UpdateProgress(id uint64, userID uint64, isAssignedOnly bo
 	return updated, nil
 }
 
-// AssignUsers mengganti daftar assignee task dengan daftar yang dikirim.
+// AssignUsers menambah dan melepas assignee; yang tidak disebut tidak berubah, jadi dua orang yang
+// mengubah bersamaan tidak saling menimpa.
 func (s *taskService) AssignUsers(taskID uint64, assignedBy uint64, req dto.AssignUserRequest) error {
 	task, err := s.GetByID(taskID)
 	if err != nil {
 		return err
 	}
 
-	assignees, err := s.assigneeRepo.FindActiveByTaskID(taskID)
-	if err != nil {
-		return err
-	}
-	var tambah, lepas []uint64
-	lama := make(map[uint64]bool, len(assignees))
-	for _, a := range assignees {
-		lama[a.UserID] = true
-		if !slices.Contains(req.UserIDs, a.UserID) {
-			lepas = append(lepas, a.UserID)
-		}
-	}
-	for _, userID := range req.UserIDs {
-		if !lama[userID] && !slices.Contains(tambah, userID) {
-			tambah = append(tambah, userID)
-		}
-	}
-
-	// Hanya yang baru ditambahkan yang dicek, supaya assignee lama yang sudah keluar tidak menghalangi simpan.
+	slices.Sort(req.UserIDs)
+	tambah := slices.Compact(req.UserIDs)
 	if len(tambah) > 0 {
 		ok, err := s.assigneeRepo.BisaDitugaskan(task.ProjectID, tambah)
 		if err != nil {
@@ -314,11 +298,12 @@ func (s *taskService) AssignUsers(taskID uint64, assignedBy uint64, req dto.Assi
 			return domainerrors.ErrInvalidAssignee
 		}
 	}
-	if err := s.assigneeRepo.Ubah(taskID, assignedBy, tambah, lepas); err != nil {
+	baru, err := s.assigneeRepo.Ubah(taskID, assignedBy, tambah, req.RemoveUserIDs)
+	if err != nil {
 		return err
 	}
 
-	for _, userID := range tambah {
+	for _, userID := range baru {
 		s.eventBus.Publish(events.Event{
 			Name: "task.assigned",
 			Data: map[string]interface{}{"task_id": taskID, "user_id": userID, "project_id": task.ProjectID},
