@@ -278,6 +278,7 @@ func RegisterNotificationSubscriber(
 	bus.Subscribe("handover.created", func(e Event) {
 		data := e.Data.(map[string]interface{})
 		handoverID := data["handover_id"].(uint64)
+		projectID := data["project_id"].(uint64)
 		senderID := data["sender_id"].(uint64)
 		receiverIDRaw, hasReceiver := data["receiver_id"].(*uint64)
 
@@ -289,7 +290,7 @@ func RegisterNotificationSubscriber(
 				Message:    "A document handover has been sent to you.",
 				EntityType: "HANDOVER",
 				EntityID:   &handoverID,
-				ActionURL:  "/handovers/" + uint64ToStr(handoverID),
+				ActionURL:  "/projects/" + uint64ToStr(projectID),
 			})
 		}
 
@@ -300,13 +301,14 @@ func RegisterNotificationSubscriber(
 			Message:    "Your handover has been created and sent.",
 			EntityType: "HANDOVER",
 			EntityID:   &handoverID,
-			ActionURL:  "/handovers/" + uint64ToStr(handoverID),
+			ActionURL:  "/projects/" + uint64ToStr(projectID),
 		})
 	})
 
 	bus.Subscribe("handover.sent", func(e Event) {
 		data := e.Data.(map[string]interface{})
 		handoverID := data["handover_id"].(uint64)
+		projectID := data["project_id"].(uint64)
 		receiverID, hasReceiver := data["receiver_id"].(*uint64)
 
 		if hasReceiver && receiverID != nil {
@@ -317,7 +319,7 @@ func RegisterNotificationSubscriber(
 				Message:    "A document handover has been sent to you.",
 				EntityType: "HANDOVER",
 				EntityID:   &handoverID,
-				ActionURL:  "/handovers/" + uint64ToStr(handoverID),
+				ActionURL:  "/projects/" + uint64ToStr(projectID),
 			})
 			if err != nil {
 				logger.Log.Error().Err(err).Msg("failed to create notification for handover sent")
@@ -341,7 +343,7 @@ func RegisterNotificationSubscriber(
 			Message:    "Your sent handover has been marked as received.",
 			EntityType: "HANDOVER",
 			EntityID:   &handoverID,
-			ActionURL:  "/handovers/" + uint64ToStr(handoverID),
+			ActionURL:  "/projects/" + uint64ToStr(handover.ProjectID),
 		})
 	})
 }

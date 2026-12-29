@@ -289,6 +289,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 		preferenceRepository,
 		emailSvc,       // EmailSender
 		userRepository, // UserEmailProvider
+		cfg.FrontendURL,
 	)
 	preferenceSvc := notificationservice.NewPreferenceService(preferenceRepository)
 

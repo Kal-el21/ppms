@@ -37,7 +37,7 @@ func TestPengingatTaskSekaliSehari(t *testing.T) {
 	jalankan := func() {
 		t.Helper()
 		notif := notificationservice.NewNotificationService(notificationrepo.NewNotificationRepository(dbTes),
-			notificationrepo.NewPreferenceRepository(dbTes), tanpaEmail{}, userrepo.NewUserRepository(dbTes))
+			notificationrepo.NewPreferenceRepository(dbTes), tanpaEmail{}, userrepo.NewUserRepository(dbTes), "")
 		if err := sendTaskReminders(taskrepo.NewTaskRepository(dbTes), taskrepo.NewAssigneeRepository(dbTes), notif); err != nil {
 			t.Fatal(err)
 		}

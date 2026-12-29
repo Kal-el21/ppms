@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"html"
+	"strings"
 
 	"github.com/Kal-el21/backend/internal/domain/notification/entity"
 	"github.com/Kal-el21/backend/internal/domain/notification/repository"
@@ -43,6 +44,7 @@ type notificationService struct {
 	prefRepo     repository.PreferenceRepository
 	emailSender  EmailSender
 	userProvider UserEmailProvider
+	siteURL      string
 }
 
 func NewNotificationService(
@@ -50,12 +52,14 @@ func NewNotificationService(
 	prefRepo repository.PreferenceRepository,
 	emailSender EmailSender,
 	userProvider UserEmailProvider,
+	siteURL string, // awal tautan di email, misalnya https://ppms.contoh.id
 ) NotificationService {
 	return &notificationService{
 		repo:         repo,
 		prefRepo:     prefRepo,
 		emailSender:  emailSender,
 		userProvider: userProvider,
+		siteURL:      strings.TrimRight(siteURL, "/"),
 	}
 }
 
@@ -110,7 +114,7 @@ func (s *notificationService) Create(params CreateNotificationParams) error {
 			// Judul dan pesan memuat teks dari pengguna, misalnya nama task.
 			html.EscapeString(params.Title),
 			html.EscapeString(params.Message),
-			html.EscapeString(params.ActionURL),
+			html.EscapeString(s.siteURL+params.ActionURL),
 		)
 
 		_ = s.emailSender.SendNotification(user.Email, params.Title, htmlBody)
