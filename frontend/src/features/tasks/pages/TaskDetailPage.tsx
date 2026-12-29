@@ -124,7 +124,7 @@ export default function TaskDetailPage() {
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
+            <fieldset disabled={updating} className="min-w-0 space-y-3">
               <div>
                 <Label>Title</Label>
                 <Input value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -134,10 +134,10 @@ export default function TaskDetailPage() {
                 <Input value={description} onChange={(e) => setDescription(e.target.value)} />
               </div>
               <div className="flex gap-2">
-                <Button onClick={handleSave} disabled={updating}>Save</Button>
+                <Button onClick={handleSave}>Save</Button>
                 <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
               </div>
-            </div>
+            </fieldset>
           )}
 
           <div className="mt-4 flex gap-2">

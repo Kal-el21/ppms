@@ -108,10 +108,10 @@ export function useUpdateTask(projectId: number) {
       taskId: number;
       payload: Partial<Task> & { version: number };
     }) => taskApi.update(projectId, taskId, payload),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "tasks", variables.taskId] });
+    onSuccess: () => {
       toast.success("Task berhasil diperbarui");
+      // Ditunggu supaya form baru tertutup setelah data terbaru termuat.
+      return queryClient.invalidateQueries({ queryKey: ["projects", projectId, "tasks"] });
     },
     onError: (error: any) => {
       // Muat ulang supaya edit berikutnya memakai versi terbaru.

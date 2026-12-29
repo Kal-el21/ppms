@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { budgetApi } from "../api/budgetApi";
+import { useToast } from "../../../components/ui/toast";
+import type { BudgetType } from "../types";
 
 export function useBudget(projectId: number) {
   return useQuery({
@@ -21,10 +23,20 @@ export function useCreateBudget(projectId: number) {
 
 export function useUpdateBudget(projectId: number, budgetId: number) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   return useMutation({
-    mutationFn: (payload: { allocated_budget: number; budget_type?: any; budget_name?: string; version: number }) =>
+    mutationFn: (payload: { allocated_budget: number; budget_type?: BudgetType; budget_name?: string; version: number }) =>
       budgetApi.update(projectId, budgetId, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["projects", projectId, "budget"] }),
+    onSuccess: () => {
+      toast.success("Budget berhasil diperbarui");
+      // Ditunggu supaya form baru tertutup setelah data terbaru termuat.
+      return queryClient.invalidateQueries({ queryKey: ["projects", projectId, "budget"] });
+    },
+    onError: (error: { friendlyMessage?: string }) => {
+      // Muat ulang supaya edit berikutnya memakai versi terbaru.
+      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "budget"] });
+      toast.error("Gagal memperbarui budget", error.friendlyMessage);
+    },
   });
 }
 

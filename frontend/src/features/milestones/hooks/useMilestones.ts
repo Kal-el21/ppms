@@ -85,10 +85,13 @@ export function useUpdateMilestone(projectId: number) {
       payload: Partial<Milestone> & { version: number };
     }) => milestoneApi.update(projectId, milestoneId, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "milestones"] });
       toast.success("Milestone berhasil diperbarui");
+      // Ditunggu supaya form baru tertutup setelah data terbaru termuat.
+      return queryClient.invalidateQueries({ queryKey: ["projects", projectId, "milestones"] });
     },
     onError: (error: any) => {
+      // Muat ulang supaya edit berikutnya memakai versi terbaru.
+      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "milestones"] });
       toast.error("Gagal memperbarui milestone", error?.friendlyMessage);
     },
   });

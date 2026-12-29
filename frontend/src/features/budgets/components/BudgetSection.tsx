@@ -6,6 +6,7 @@ import { Input } from "../../../components/ui/input";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { EmptyState } from "../../../components/shared/EmptyState";
+import type { Budget } from "../types";
 
 interface BudgetSectionProps {
   projectId: number;
@@ -15,24 +16,24 @@ const formatCurrency = (value: number) =>
   `Rp ${Math.round(value || 0).toLocaleString("id-ID")}`;
 
 export default function BudgetSection({ projectId }: BudgetSectionProps) {
-  const { data: budget, isError } = useBudget(projectId);
+  const { data: budget } = useBudget(projectId);
   const { mutate: createBudget } = useCreateBudget(projectId);
-  const { mutate: updateBudget } = useUpdateBudget(projectId, budget?.id ?? 0);
+  const { mutate: updateBudget, isPending: updating } = useUpdateBudget(projectId, budget?.id ?? 0);
   const { data: transactions } = useTransactions(projectId, budget?.id ?? 0);
   const { mutate: createTransaction } = useCreateTransaction(projectId, budget?.id ?? 0);
 
   const [allocatedInput, setAllocatedInput] = useState("");
   const [budgetType, setBudgetType] = useState("CAPEX");
   const [budgetName, setBudgetName] = useState("");
-  const [editType, setEditType] = useState("CAPEX");
-  const [editName, setEditName] = useState("");
+  // Salinan budget sejak field pertama diubah; versinya dipakai untuk mendeteksi perubahan orang lain.
+  const [editing, setEditing] = useState<Budget | null>(null);
 
   const [txType, setTxType] = useState("EXPENSE");
   const [txAmount, setTxAmount] = useState("");
   const [txReason, setTxReason] = useState("");
   const [adjustmentType, setAdjustmentType] = useState("ERROR_CORRECTION");
 
-  if (isError || !budget) {
+  if (!budget) {
     return (
       <Card>
         <CardHeader>
@@ -102,12 +103,16 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
   };
 
   const saveBudgetMeta = () => {
-    updateBudget({
-      allocated_budget: budget.allocated_budget,
-      budget_type: editType as any,
-      budget_name: editName,
-      version: budget.version,
-    });
+    if (!editing) return;
+    updateBudget(
+      {
+        allocated_budget: editing.allocated_budget,
+        budget_type: editing.budget_type ?? undefined,
+        budget_name: editing.budget_name,
+        version: editing.version,
+      },
+      { onSuccess: () => setEditing(null) }
+    );
   };
 
   const usageColor =
@@ -153,12 +158,13 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
           <p className="text-[12.5px] text-ink-secondary mb-4">Nama budget: {budget.budget_name}</p>
         )}
 
-        <div className="flex flex-wrap items-end gap-2 border-t border-border pt-4 mb-4">
+        <fieldset disabled={updating} className="min-w-0 flex flex-wrap items-end gap-2 border-t border-border pt-4 mb-4">
           <div className="flex-1 min-w-[140px]">
             <p className="text-[11.5px] text-ink-tertiary mb-1">Tipe</p>
             <Select
-              value={editType}
-              onChange={(e) => setEditType(e.target.value)}
+              placeholder="Pilih tipe"
+              value={(editing ?? budget).budget_type ?? ""}
+              onChange={(e) => setEditing({ ...(editing ?? budget), budget_type: e.target.value as Budget["budget_type"] })}
               options={[
                 { value: "CAPEX", label: "CAPEX" },
                 { value: "OPEX", label: "OPEX" },
@@ -168,22 +174,20 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
           <div className="flex-1 min-w-[180px]">
             <p className="text-[11.5px] text-ink-tertiary mb-1">Nama budget</p>
             <Input
-              placeholder={budget.budget_name || "Nama budget"}
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
+              placeholder="Nama budget"
+              value={(editing ?? budget).budget_name}
+              onChange={(e) => setEditing({ ...(editing ?? budget), budget_name: e.target.value })}
             />
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (!editName) setEditName(budget.budget_name);
-              saveBudgetMeta();
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={saveBudgetMeta} disabled={!editing}>
             Simpan
           </Button>
-        </div>
+          {editing && (
+            <Button variant="outline" size="sm" onClick={() => setEditing(null)}>
+              Batal
+            </Button>
+          )}
+        </fieldset>
 
         <div className="space-y-2.5 border-t border-border pt-5 mb-6">
           <p className="text-[13px] font-semibold mb-2">Tambah transaksi</p>

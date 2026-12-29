@@ -2,7 +2,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import type { Task, TaskPriority } from "../../tasks/types";
 import type { Milestone } from "../../milestones/types";
-import type { ProjectRole, ProjectPriority, InitiationType } from "../types";
+import type { Project, ProjectRole, ProjectPriority, InitiationType } from "../types";
 import {
   useProjectDetail,
   useProjectMembers,
@@ -91,17 +91,17 @@ export default function ProjectDetailPage() {
   const { data: tasks } = useTasks(projectId);
 
   const { mutate: changeStatus } = useChangeProjectStatus(projectId);
-  const { mutate: updateProject } = useUpdateProject(projectId);
+  const { mutate: updateProject, isPending: savingProject } = useUpdateProject(projectId);
   const { mutate: createMilestone } = useCreateMilestone(projectId);
   const { mutate: changeMilestoneStatus } = useChangeMilestoneStatus(projectId);
   const { mutate: reorderMilestones } = useReorderMilestones(projectId);
-  const { mutate: updateMilestone } = useUpdateMilestone(projectId);
+  const { mutate: updateMilestone, isPending: savingMilestone } = useUpdateMilestone(projectId);
   const deleteMilestoneMutation = useDeleteMilestone(projectId);
 
   const { mutate: createTask } = useCreateTask(projectId);
   const { mutate: changeTaskStatus } = useChangeTaskStatus(projectId);
   const { mutate: updateProgress } = useUpdateTaskProgress(projectId);
-  const { mutate: updateTask } = useUpdateTask(projectId);
+  const { mutate: updateTask, isPending: savingTask } = useUpdateTask(projectId);
   const deleteTaskMutation = useDeleteTask(projectId);
   const { mutate: assignTaskUsers } = useAssignTaskUsers(projectId);
   const { mutate: addMember, isPending: addingMember } = useAddMember(projectId);
@@ -123,14 +123,15 @@ export default function ProjectDetailPage() {
     priority: "MEDIUM",
     due_date: null,
   });
-  const [editingMilestoneId, setEditingMilestoneId] = useState<number | null>(null);
+  // Form edit menyimpan salinan data saat edit dimulai; versinya dipakai untuk mendeteksi perubahan orang lain.
+  const [editingMilestone, setEditingMilestone] = useState<Milestone | null>(null);
   const [milestoneEditForm, setMilestoneEditForm] = useState<CreateMilestonePayload>({
     name: "",
     description: "",
     start_date: null,
     end_date: null,
   });
-  const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskEditForm, setTaskEditForm] = useState({
     title: "",
     description: "",
@@ -145,7 +146,7 @@ export default function ProjectDetailPage() {
   const [commentInput, setCommentInput] = useState("");
   const { data: taskComments } = useTaskComments(projectId, commentingTaskId ?? 0);
   const { mutate: addTaskComment } = useAddTaskComment(projectId, commentingTaskId ?? 0);
-  const [editingProject, setEditingProject] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [projectEditForm, setProjectEditForm] = useState({
     name: "",
     description: "",
@@ -189,7 +190,7 @@ export default function ProjectDetailPage() {
   };
 
   const startEditMilestone = (milestone: Milestone) => {
-    setEditingMilestoneId(milestone.id);
+    setEditingMilestone(milestone);
     setMilestoneEditForm({
       name: milestone.name,
       description: milestone.description || "",
@@ -198,20 +199,20 @@ export default function ProjectDetailPage() {
     });
   };
 
-  const saveMilestoneEdit = (milestone: Milestone) => {
-    if (!milestoneEditForm.name.trim()) return;
+  const saveMilestoneEdit = () => {
+    if (!editingMilestone || !milestoneEditForm.name.trim()) return;
     updateMilestone(
       {
-        milestoneId: milestone.id,
+        milestoneId: editingMilestone.id,
         payload: {
           name: milestoneEditForm.name,
           description: milestoneEditForm.description || "",
           start_date: milestoneEditForm.start_date || null,
           end_date: milestoneEditForm.end_date || null,
-          version: milestone.version,
+          version: editingMilestone.version,
         },
       },
-      { onSuccess: () => setEditingMilestoneId(null) }
+      { onSuccess: () => setEditingMilestone(null) }
     );
   };
 
@@ -239,7 +240,7 @@ export default function ProjectDetailPage() {
   };
 
   const startEditTask = (task: Task) => {
-    setEditingTaskId(task.id);
+    setEditingTask(task);
     setTaskEditForm({
       title: task.title,
       description: task.description || "",
@@ -250,11 +251,11 @@ export default function ProjectDetailPage() {
     });
   };
 
-  const saveTaskEdit = (task: Task) => {
-    if (!taskEditForm.title.trim()) return;
+  const saveTaskEdit = () => {
+    if (!editingTask || !taskEditForm.title.trim()) return;
     updateTask(
       {
-        taskId: task.id,
+        taskId: editingTask.id,
         payload: {
           title: taskEditForm.title,
           description: taskEditForm.description || "",
@@ -262,10 +263,10 @@ export default function ProjectDetailPage() {
           milestone_id: taskEditForm.milestone_id ? Number(taskEditForm.milestone_id) : null,
           start_date: taskEditForm.start_date || null,
           due_date: taskEditForm.due_date || null,
-          version: task.version,
+          version: editingTask.version,
         },
       },
-      { onSuccess: () => setEditingTaskId(null) }
+      { onSuccess: () => setEditingTask(null) }
     );
   };
 
@@ -313,12 +314,11 @@ export default function ProjectDetailPage() {
       start_date: project.start_date?.slice(0, 10) ?? "",
       end_date: project.end_date?.slice(0, 10) ?? "",
     });
-    setEditingProject(true);
+    setEditingProject(project);
   };
 
   const saveProjectEdit = () => {
-    if (!project) return;
-    if (!projectEditForm.name.trim()) return;
+    if (!editingProject || !projectEditForm.name.trim()) return;
     updateProject(
       {
         name: projectEditForm.name,
@@ -329,9 +329,9 @@ export default function ProjectDetailPage() {
         notes: projectEditForm.notes,
         start_date: projectEditForm.start_date || null,
         end_date: projectEditForm.end_date || null,
-        version: project.version,
+        version: editingProject.version,
       },
-      { onSuccess: () => setEditingProject(false) }
+      { onSuccess: () => setEditingProject(null) }
     );
   };
 
@@ -399,6 +399,8 @@ export default function ProjectDetailPage() {
 
         <select
           value={project.status}
+          disabled={!!editingProject}
+          title={editingProject ? "Simpan atau tutup form edit dulu" : undefined}
           onChange={(e) => changeStatus({ status: e.target.value, version: project.version })}
           className="h-9 px-3 rounded-md border border-border-strong bg-surface text-[13px] font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500"
         >
@@ -416,66 +418,68 @@ export default function ProjectDetailPage() {
             <CardTitle>Edit project</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-              <div>
-                <Label>Nama project</Label>
-                <Input value={projectEditForm.name} onChange={(e) => setProjectEditForm({ ...projectEditForm, name: e.target.value })} />
+            <fieldset disabled={savingProject} className="min-w-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <div>
+                  <Label>Nama project</Label>
+                  <Input value={projectEditForm.name} onChange={(e) => setProjectEditForm({ ...projectEditForm, name: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Deskripsi</Label>
+                  <Input value={projectEditForm.description} onChange={(e) => setProjectEditForm({ ...projectEditForm, description: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Kategori</Label>
+                  <Input value={projectEditForm.category} onChange={(e) => setProjectEditForm({ ...projectEditForm, category: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Jenis inisiasi</Label>
+                  <Select
+                    value={projectEditForm.initiation_type}
+                    onChange={(e) => setProjectEditForm({ ...projectEditForm, initiation_type: e.target.value })}
+                    options={[
+                      { value: "", label: "Tidak diatur" },
+                      { value: "NEW_INITIATIVE", label: "New Initiative" },
+                      { value: "RENEWAL", label: "Renewal" },
+                      { value: "ENHANCEMENT", label: "Enhancement" },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <Label>Priority</Label>
+                  <Select
+                    value={projectEditForm.priority}
+                    onChange={(e) => setProjectEditForm({ ...projectEditForm, priority: e.target.value as ProjectPriority })}
+                    options={[
+                      { value: "LOW", label: "Low" },
+                      { value: "MEDIUM", label: "Medium" },
+                      { value: "HIGH", label: "High" },
+                      { value: "URGENT", label: "Urgent" },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <Label>Tanggal mulai</Label>
+                  <Input type="date" value={projectEditForm.start_date} onChange={(e) => setProjectEditForm({ ...projectEditForm, start_date: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Tanggal selesai</Label>
+                  <Input type="date" value={projectEditForm.end_date} onChange={(e) => setProjectEditForm({ ...projectEditForm, end_date: e.target.value })} />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label>Catatan</Label>
+                  <Input value={projectEditForm.notes} onChange={(e) => setProjectEditForm({ ...projectEditForm, notes: e.target.value })} />
+                </div>
               </div>
-              <div>
-                <Label>Deskripsi</Label>
-                <Input value={projectEditForm.description} onChange={(e) => setProjectEditForm({ ...projectEditForm, description: e.target.value })} />
+              <div className="flex gap-2">
+                <Button variant="primary" onClick={saveProjectEdit} disabled={!projectEditForm.name.trim()}>
+                  Simpan
+                </Button>
+                <Button variant="outline" onClick={() => setEditingProject(null)}>
+                  Batal
+                </Button>
               </div>
-              <div>
-                <Label>Kategori</Label>
-                <Input value={projectEditForm.category} onChange={(e) => setProjectEditForm({ ...projectEditForm, category: e.target.value })} />
-              </div>
-              <div>
-                <Label>Jenis inisiasi</Label>
-                <Select
-                  value={projectEditForm.initiation_type}
-                  onChange={(e) => setProjectEditForm({ ...projectEditForm, initiation_type: e.target.value })}
-                  options={[
-                    { value: "", label: "Tidak diatur" },
-                    { value: "NEW_INITIATIVE", label: "New Initiative" },
-                    { value: "RENEWAL", label: "Renewal" },
-                    { value: "ENHANCEMENT", label: "Enhancement" },
-                  ]}
-                />
-              </div>
-              <div>
-                <Label>Priority</Label>
-                <Select
-                  value={projectEditForm.priority}
-                  onChange={(e) => setProjectEditForm({ ...projectEditForm, priority: e.target.value as ProjectPriority })}
-                  options={[
-                    { value: "LOW", label: "Low" },
-                    { value: "MEDIUM", label: "Medium" },
-                    { value: "HIGH", label: "High" },
-                    { value: "URGENT", label: "Urgent" },
-                  ]}
-                />
-              </div>
-              <div>
-                <Label>Tanggal mulai</Label>
-                <Input type="date" value={projectEditForm.start_date} onChange={(e) => setProjectEditForm({ ...projectEditForm, start_date: e.target.value })} />
-              </div>
-              <div>
-                <Label>Tanggal selesai</Label>
-                <Input type="date" value={projectEditForm.end_date} onChange={(e) => setProjectEditForm({ ...projectEditForm, end_date: e.target.value })} />
-              </div>
-              <div className="sm:col-span-2">
-                <Label>Catatan</Label>
-                <Input value={projectEditForm.notes} onChange={(e) => setProjectEditForm({ ...projectEditForm, notes: e.target.value })} />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Button variant="primary" onClick={saveProjectEdit} disabled={!projectEditForm.name.trim()}>
-                Simpan
-              </Button>
-              <Button variant="outline" onClick={() => setEditingProject(false)}>
-                Batal
-              </Button>
-            </div>
+            </fieldset>
           </CardContent>
         </Card>
       )}
@@ -586,8 +590,8 @@ export default function ProjectDetailPage() {
                     <div className="flex flex-col gap-4">
                       {milestones.map((m, index) => (
                         <div key={m.id} className="pb-4 border-b border-border last:border-b-0 last:pb-0">
-                          {editingMilestoneId === m.id ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {editingMilestone?.id === m.id ? (
+                            <fieldset disabled={savingMilestone} className="min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <Input
                                 value={milestoneEditForm.name}
                                 onChange={(e) => setMilestoneEditForm({ ...milestoneEditForm, name: e.target.value })}
@@ -609,14 +613,14 @@ export default function ProjectDetailPage() {
                                 onChange={(e) => setMilestoneEditForm({ ...milestoneEditForm, end_date: e.target.value })}
                               />
                               <div className="flex gap-2 sm:col-span-2">
-                                <Button size="sm" variant="primary" onClick={() => saveMilestoneEdit(m)}>
+                                <Button size="sm" variant="primary" onClick={saveMilestoneEdit}>
                                   Simpan
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => setEditingMilestoneId(null)}>
+                                <Button size="sm" variant="outline" onClick={() => setEditingMilestone(null)}>
                                   Batal
                                 </Button>
                               </div>
-                            </div>
+                            </fieldset>
                           ) : (
                             <div className="flex items-center gap-4">
                               <div className="flex-1 min-w-0">
@@ -709,8 +713,8 @@ export default function ProjectDetailPage() {
                     <div className="flex flex-col">
                       {tasks.map((t) => (
                         <div key={t.id} className="py-3 border-b border-border last:border-b-0">
-                          {editingTaskId === t.id ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {editingTask?.id === t.id ? (
+                            <fieldset disabled={savingTask} className="min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <Input
                                 value={taskEditForm.title}
                                 onChange={(e) => setTaskEditForm({ ...taskEditForm, title: e.target.value })}
@@ -750,14 +754,14 @@ export default function ProjectDetailPage() {
                                 onChange={(e) => setTaskEditForm({ ...taskEditForm, due_date: e.target.value })}
                               />
                               <div className="flex gap-2 sm:col-span-2">
-                                <Button size="sm" variant="primary" onClick={() => saveTaskEdit(t)}>
+                                <Button size="sm" variant="primary" onClick={saveTaskEdit}>
                                   Simpan
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => setEditingTaskId(null)}>
+                                <Button size="sm" variant="outline" onClick={() => setEditingTask(null)}>
                                   Batal
                                 </Button>
                               </div>
-                            </div>
+                            </fieldset>
                           ) : (
                             <div className="flex items-center gap-3">
                               <span

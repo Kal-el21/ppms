@@ -12,7 +12,7 @@ export const errorMessageMap: Record<string, string> = {
   NOT_FOUND: "Data yang dicari tidak ditemukan.",
   VALIDATION_ERROR: "Data yang dimasukkan tidak valid.",
   UNAUTHORIZED: "Sesi Anda telah berakhir, silakan login kembali.",
-  CONFLICT: "Data telah diubah oleh proses lain, silakan refresh halaman.",
+  CONFLICT: "Data sudah diubah orang lain. Tutup lalu buka lagi form ini, atau refresh halaman.",
   RATE_LIMITED: "Terlalu banyak percobaan, silakan coba lagi sebentar.",
   FILE_TOO_LARGE: "Ukuran file melebihi batas maksimal 25MB.",
   UNSUPPORTED_FILE_TYPE: "Jenis file tidak didukung.",

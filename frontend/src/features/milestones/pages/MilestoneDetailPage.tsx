@@ -9,6 +9,7 @@ import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge
 import { EmptyState } from "../../../components/shared/EmptyState";
 import { CardSkeleton } from "../../../components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import type { Milestone } from "../types";
 
 const notFoundIcon = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -25,12 +26,13 @@ export default function MilestoneDetailPage() {
   const { data: milestones, isLoading } = useMilestones(pId);
   const milestone = useMemo(() => milestones?.find((m: any) => m.id === mId), [milestones, mId]);
 
-  const { mutate: updateMilestone } = useUpdateMilestone(pId);
+  const { mutate: updateMilestone, isPending: updating } = useUpdateMilestone(pId);
   const deleteMilestoneMutation = useDeleteMilestone(pId);
 
-  const [editMode, setEditMode] = useState(false);
-  const [name, setName] = useState(milestone?.name || "");
-  const [description, setDescription] = useState(milestone?.description || "");
+  // Salinan milestone saat edit dimulai; versinya dipakai untuk mendeteksi perubahan orang lain.
+  const [editing, setEditing] = useState<Milestone | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   if (isLoading) return <CardSkeleton />;
@@ -44,9 +46,28 @@ export default function MilestoneDetailPage() {
     );
   }
 
+  const startEdit = () => {
+    setName(milestone.name);
+    setDescription(milestone.description || "");
+    setEditing(milestone);
+  };
+
   const handleSave = () => {
-    updateMilestone({ milestoneId: mId, payload: { name, description, version: milestone.version } });
-    setEditMode(false);
+    if (!editing || !name.trim()) return;
+    // Backend mengganti semua field milestone, jadi tanggal yang tidak diedit di sini ikut dikirim.
+    updateMilestone(
+      {
+        milestoneId: mId,
+        payload: {
+          name,
+          description,
+          start_date: editing.start_date,
+          end_date: editing.end_date,
+          version: editing.version,
+        },
+      },
+      { onSuccess: () => setEditing(null) }
+    );
   };
 
   const handleDelete = () => {
@@ -68,7 +89,7 @@ export default function MilestoneDetailPage() {
       <Card>
         <CardHeader><CardTitle>Details</CardTitle></CardHeader>
         <CardContent>
-          {!editMode ? (
+          {!editing ? (
             <div className="space-y-4">
               <div>
                 <p className="text-[12.5px] text-ink-tertiary mb-1">Description</p>
@@ -90,7 +111,7 @@ export default function MilestoneDetailPage() {
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
+            <fieldset disabled={updating} className="min-w-0 space-y-3">
               <div>
                 <Label>Name</Label>
                 <Input value={name} onChange={(e) => setName(e.target.value)} />
@@ -101,13 +122,13 @@ export default function MilestoneDetailPage() {
               </div>
               <div className="flex gap-2">
                 <Button onClick={handleSave}>Save</Button>
-                <Button variant="outline" onClick={() => setEditMode(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
               </div>
-            </div>
+            </fieldset>
           )}
 
           <div className="mt-4 flex gap-2">
-            <Button onClick={() => setEditMode((s) => !s)}>{editMode ? "Close" : "Edit Milestone"}</Button>
+            <Button onClick={() => (editing ? setEditing(null) : startEdit())}>{editing ? "Close" : "Edit Milestone"}</Button>
             <Button variant="danger" onClick={handleDelete}>Delete</Button>
           </div>
         </CardContent>
