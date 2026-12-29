@@ -89,6 +89,8 @@ export function useUpdateMilestone(projectId: number) {
       toast.success("Milestone berhasil diperbarui");
     },
     onError: (error: any) => {
+      // Muat ulang supaya edit berikutnya memakai versi terbaru.
+      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "milestones"] });
       toast.error("Gagal memperbarui milestone", error?.friendlyMessage);
     },
   });
