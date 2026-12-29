@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"html"
 
 	"github.com/Kal-el21/backend/internal/domain/notification/entity"
 	"github.com/Kal-el21/backend/internal/domain/notification/repository"
@@ -106,9 +107,10 @@ func (s *notificationService) Create(params CreateNotificationParams) error {
 					</a>
 				</div>
 			</div>`,
-			params.Title,
-			params.Message,
-			params.ActionURL,
+			// Judul dan pesan memuat teks dari pengguna, misalnya nama task.
+			html.EscapeString(params.Title),
+			html.EscapeString(params.Message),
+			html.EscapeString(params.ActionURL),
 		)
 
 		_ = s.emailSender.SendNotification(user.Email, params.Title, htmlBody)
