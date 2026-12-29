@@ -17,7 +17,9 @@ import (
 // ProvisioningService bertanggung jawab khusus untuk auto-create project
 // dari approved request (FR-05.01).
 type ProvisioningService interface {
-	CreateFromApprovedRequest(request *requestentity.ProjectRequest, projectManagerID uint64) (*entity.Project, error)
+	// CreateFromApprovedRequest berjalan di dalam transaksi pemanggil, supaya persetujuan
+	// dan project-nya tersimpan bersama atau batal bersama.
+	CreateFromApprovedRequest(tx *gorm.DB, request *requestentity.ProjectRequest, projectManagerID uint64) (*entity.Project, error)
 	CreateDirect(createdBy uint64, req dto.CreateProjectDirectRequest) (*entity.Project, error)
 }
 
@@ -29,14 +31,14 @@ func NewProvisioningService(db *gorm.DB) ProvisioningService {
 	return &provisioningService{db: db}
 }
 
-func (s *provisioningService) CreateFromApprovedRequest(request *requestentity.ProjectRequest, projectManagerID uint64) (*entity.Project, error) {
+func (s *provisioningService) CreateFromApprovedRequest(tx *gorm.DB, request *requestentity.ProjectRequest, projectManagerID uint64) (*entity.Project, error) {
 	if request == nil {
 		return nil, apperrors.New(apperrors.ErrValidation, "approved request is required")
 	}
 
 	var project *entity.Project
-	err := s.db.Transaction(func(tx *gorm.DB) error {
-		projectCode, err := generateProjectCode(tx, time.Now().Year())
+	err := tx.Transaction(func(tx *gorm.DB) error {
+		projectCode, err := GenerateProjectCode(tx, time.Now().Year())
 		if err != nil {
 			return err
 		}
@@ -103,7 +105,7 @@ func (s *provisioningService) CreateDirect(createdBy uint64, req dto.CreateProje
 
 	var project *entity.Project
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		projectCode, err := generateProjectCode(tx, time.Now().Year())
+		projectCode, err := GenerateProjectCode(tx, time.Now().Year())
 		if err != nil {
 			return err
 		}
@@ -194,7 +196,14 @@ func normalizeBudgetTypeDirect(value string) *string {
 	return &normalized
 }
 
-func generateProjectCode(tx *gorm.DB, year int) (string, error) {
+// GenerateProjectCode membuat kode project berikutnya (PRJ-YYYY-0001). Harus dipanggil di dalam
+// transaksi yang menyimpan project-nya: kuncinya membuat pembuatan project bergantian sampai
+// transaksi itu selesai, sehingga dua project tidak mendapat nomor yang sama.
+func GenerateProjectCode(tx *gorm.DB, year int) (string, error) {
+	if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext('project_code'))").Error; err != nil {
+		return "", err
+	}
+
 	prefix := fmt.Sprintf("PRJ-%d-", year)
 	var lastCode string
 

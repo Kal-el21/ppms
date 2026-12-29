@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	projectentity "github.com/Kal-el21/backend/internal/domain/project/entity"
 	projectservice "github.com/Kal-el21/backend/internal/domain/project/service"
 	"github.com/Kal-el21/backend/internal/domain/project_request/dto"
 	"github.com/Kal-el21/backend/internal/domain/project_request/entity"
@@ -33,6 +34,7 @@ type RequestService interface {
 }
 
 type requestService struct {
+	db              *gorm.DB
 	requestRepo     repository.RequestRepository
 	revisionRepo    repository.RevisionRepository
 	approvalRepo    repository.ApprovalRepository
@@ -42,6 +44,7 @@ type requestService struct {
 }
 
 func NewRequestService(
+	db *gorm.DB,
 	requestRepo repository.RequestRepository,
 	revisionRepo repository.RevisionRepository,
 	approvalRepo repository.ApprovalRepository,
@@ -50,6 +53,7 @@ func NewRequestService(
 	eventBus *events.Bus,
 ) RequestService {
 	return &requestService{
+		db:              db,
 		requestRepo:     requestRepo,
 		revisionRepo:    revisionRepo,
 		approvalRepo:    approvalRepo,
@@ -255,8 +259,10 @@ func (s *requestService) Submit(id uint64, requesterID uint64) (*entity.ProjectR
 		return nil, err
 	}
 
+	// Langsung masuk antrian review ADMIN dalam satu simpanan, supaya request tidak bisa
+	// tertinggal di status SUBMITTED.
 	now := time.Now()
-	request.Status = entity.StatusSubmitted
+	request.Status = entity.StatusUnderReview
 	request.SubmittedAt = &now
 
 	rows, err := s.requestRepo.UpdateWithVersionCheck(request, request.Version)
@@ -272,12 +278,6 @@ func (s *requestService) Submit(id uint64, requesterID uint64) (*entity.ProjectR
 		return nil, err
 	}
 
-	// Auto-transition ke UNDER_REVIEW agar masuk antrian review ADMIN
-	updated.Status = entity.StatusUnderReview
-	if _, err := s.requestRepo.UpdateWithVersionCheck(updated, updated.Version); err != nil {
-		return nil, err
-	}
-
 	s.eventBus.Publish(events.Event{
 		Name: "project.request.submitted",
 		Data: map[string]interface{}{
@@ -287,7 +287,7 @@ func (s *requestService) Submit(id uint64, requesterID uint64) (*entity.ProjectR
 		},
 	})
 
-	return s.requestRepo.FindByID(id)
+	return updated, nil
 }
 
 func (s *requestService) Review(id uint64, reviewerID uint64, req dto.ReviewRequest, isAdmin bool) (*entity.ProjectRequest, error) {
@@ -342,14 +342,6 @@ func (s *requestService) Review(id uint64, reviewerID uint64, req dto.ReviewRequ
 	}
 
 	request.Status = newStatus
-	rows, err := s.requestRepo.UpdateWithVersionCheck(request, request.Version)
-	if err != nil {
-		return nil, err
-	}
-	if rows == 0 {
-		return nil, domainerrors.ErrVersionMismatch
-	}
-
 	approval := &entity.ProjectRequestApproval{
 		ProjectRequestID: id,
 		ReviewedBy:       reviewerID,
@@ -358,21 +350,36 @@ func (s *requestService) Review(id uint64, reviewerID uint64, req dto.ReviewRequ
 		ProjectManagerID: selectedProjectManagerID,
 	}
 
-	if err := s.approvalRepo.Create(approval); err != nil {
-		return nil, err
-	}
-
-	updated, err := s.requestRepo.FindByID(id)
+	// Status, riwayat approval, dan project disimpan bersama: kalau salah satu gagal,
+	// request tetap menunggu review dan bisa diproses ulang.
+	var updated *entity.ProjectRequest
+	var createdProject *projectentity.Project
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		requestRepo := repository.NewRequestRepository(tx)
+		rows, err := requestRepo.UpdateWithVersionCheck(request, request.Version)
+		if err != nil {
+			return err
+		}
+		if rows == 0 {
+			return domainerrors.ErrVersionMismatch
+		}
+		if err := repository.NewApprovalRepository(tx).Create(approval); err != nil {
+			return err
+		}
+		if updated, err = requestRepo.FindByID(id); err != nil {
+			return err
+		}
+		// FR-05.01: Auto-create project saat request APPROVED
+		if newStatus == entity.StatusApproved {
+			createdProject, err = s.provisioningSvc.CreateFromApprovedRequest(tx, updated, *selectedProjectManagerID)
+		}
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	// FR-05.01: Auto-create project saat request APPROVED
-	if newStatus == entity.StatusApproved {
-		createdProject, err := s.provisioningSvc.CreateFromApprovedRequest(updated, *selectedProjectManagerID)
-		if err != nil {
-			return nil, err
-		}
+	if createdProject != nil {
 		// Picu perhitungan health awal project yang baru dibuat.
 		s.eventBus.Publish(events.Event{
 			Name: "project.created",

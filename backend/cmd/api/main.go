@@ -253,7 +253,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 	// Project Request
 	provisioningSvc := projectservice.NewProvisioningService(db)
 	requestSvc := requestservice.NewRequestService(
-		requestRepository, revisionRepository, approvalRepository, userRepository, provisioningSvc, eventBus,
+		db, requestRepository, revisionRepository, approvalRepository, userRepository, provisioningSvc, eventBus,
 	)
 
 	// Task (must be created before Milestone so it can satisfy TaskProgressProvider)
