@@ -211,10 +211,10 @@ func (r *dashboardRepository) CountProjectsByDimension(dim string, userID uint64
 
 	var rows []row
 	query := r.db.Table("projects").
-		Select(dim + " as key, COUNT(*) as count").
+		Select("projects." + dim + " as key, COUNT(*) as count").
 		Where("projects.deleted_at IS NULL")
 	query = r.scopeProjectAccess(query, userID, isAdmin)
-	if err := query.Group(dim).Scan(&rows).Error; err != nil {
+	if err := query.Group("projects." + dim).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 
@@ -281,7 +281,7 @@ func (r *dashboardRepository) CountOverdueProjects(userID uint64, isAdmin bool) 
 func (r *dashboardRepository) GetUpcomingDeadlines(limit int, userID uint64, isAdmin bool) ([]DashboardDeadlineRow, error) {
 	var rows []DashboardDeadlineRow
 	query := r.db.Table("projects").
-		Select("id, project_code, name, end_date, status").
+		Select("projects.id, projects.project_code, projects.name, projects.end_date, projects.status").
 		Where("projects.end_date >= CURRENT_DATE AND projects.status NOT IN ('COMPLETED', 'CANCELLED') AND projects.deleted_at IS NULL")
 	query = r.scopeProjectAccess(query, userID, isAdmin)
 	if err := query.Order("projects.end_date ASC").Limit(limit).Scan(&rows).Error; err != nil {

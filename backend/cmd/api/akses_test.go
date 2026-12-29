@@ -182,3 +182,27 @@ func TestFotoHakAkses(t *testing.T) {
 	}
 	t.Log("kalau perubahan ini disengaja: go test ./cmd/api -run TestFotoHakAkses -update")
 }
+
+// TestHalamanBacaTanpaError500 membuka semua route GET dengan ID yang benar-benar ada.
+// Foto hak akses menghitung 500 sebagai lolos, jadi query yang rusak untuk satu peran tidak terlihat di sana.
+func TestHalamanBacaTanpaError500(t *testing.T) {
+	a := uji.A
+	id := strings.NewReplacer(
+		"/projects/:id", fmt.Sprintf("/projects/%d", a.ID),
+		":milestoneId", fmt.Sprint(a.MilestoneID),
+		":taskId", fmt.Sprint(a.TaskID),
+		":budgetId", fmt.Sprint(a.BudgetID),
+		":handoverId", fmt.Sprint(a.HandoverID),
+	)
+	for nama, user := range map[string]userUji{"ADMIN": uji.Admin, "USER": uji.User, "VIEWER": uji.Viewer, "PM": a.PM, "MEMBER": a.Member} {
+		token := tokenUntuk(t, user)
+		for _, r := range routeBerpengaman() {
+			if r.Method != http.MethodGet {
+				continue
+			}
+			if w := panggil(t, token, r.Method, isiPath(id.Replace(r.Path)), nil); w.Code >= 500 {
+				t.Errorf("%s sebagai %s: status %d; body: %s", r, nama, w.Code, w.Body.String())
+			}
+		}
+	}
+}
