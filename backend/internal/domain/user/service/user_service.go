@@ -157,7 +157,12 @@ func (s *userService) AssignRole(id uint64, req dto.AssignRoleRequest) (*entity.
 	if _, err := s.GetByID(id); err != nil {
 		return nil, err
 	}
-	if err := s.repo.UbahKolom(id, map[string]interface{}{"system_role": req.SystemRole}); err != nil {
+	kolom := map[string]interface{}{"system_role": req.SystemRole}
+	if req.SystemRole == string(entity.RoleAdmin) {
+		if err := s.repo.UbahKolom(id, kolom); err != nil {
+			return nil, err
+		}
+	} else if err := s.cabutAdmin(id, kolom); err != nil {
 		return nil, err
 	}
 	return s.GetByID(id)
@@ -167,7 +172,15 @@ func (s *userService) Deactivate(id uint64, deletedBy uint64) error {
 	if _, err := s.GetByID(id); err != nil {
 		return err
 	}
-	return s.repo.UbahKolom(id, map[string]interface{}{"is_active": false, "deleted_by": deletedBy})
+	return s.cabutAdmin(id, map[string]interface{}{"is_active": false, "deleted_by": deletedBy})
+}
+
+func (s *userService) cabutAdmin(id uint64, kolom map[string]interface{}) error {
+	berhasil, err := s.repo.CabutAdmin(id, kolom)
+	if err == nil && !berhasil {
+		return domainerrors.ErrLastAdmin
+	}
+	return err
 }
 
 func (s *userService) Restore(id uint64) error {

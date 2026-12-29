@@ -61,7 +61,7 @@ func mapCodeToStatus(code apperrors.ErrorCode) int {
 		apperrors.ErrFileTooLarge, apperrors.ErrUnsupportedFile:
 		return http.StatusBadRequest
 	case apperrors.ErrConflict, apperrors.ErrProjectLocked,
-		apperrors.ErrLastPMProtection, apperrors.ErrDuplicateEntry:
+		apperrors.ErrLastPMProtection, apperrors.ErrLastAdminProtection, apperrors.ErrDuplicateEntry:
 		return http.StatusConflict
 	case apperrors.ErrRateLimited:
 		return http.StatusTooManyRequests
