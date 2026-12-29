@@ -2,6 +2,8 @@ package service
 
 import (
 	"fmt"
+	"html"
+	"strings"
 
 	"github.com/Kal-el21/backend/internal/domain/notification/entity"
 	"github.com/Kal-el21/backend/internal/domain/notification/repository"
@@ -30,6 +32,7 @@ type UserEmailProvider interface {
 
 type NotificationService interface {
 	Create(params CreateNotificationParams) error
+	CreateOncePerDay(params CreateNotificationParams) error
 	GetByUserID(userID uint64, page, limit int, unreadOnly bool) ([]entity.Notification, int64, error)
 	CountUnread(userID uint64) (int64, error)
 	MarkAsRead(id uint64, userID uint64) error
@@ -41,6 +44,7 @@ type notificationService struct {
 	prefRepo     repository.PreferenceRepository
 	emailSender  EmailSender
 	userProvider UserEmailProvider
+	siteURL      string
 }
 
 func NewNotificationService(
@@ -48,12 +52,14 @@ func NewNotificationService(
 	prefRepo repository.PreferenceRepository,
 	emailSender EmailSender,
 	userProvider UserEmailProvider,
+	siteURL string, // awal tautan di email, misalnya https://ppms.contoh.id
 ) NotificationService {
 	return &notificationService{
 		repo:         repo,
 		prefRepo:     prefRepo,
 		emailSender:  emailSender,
 		userProvider: userProvider,
+		siteURL:      strings.TrimRight(siteURL, "/"),
 	}
 }
 
@@ -105,15 +111,26 @@ func (s *notificationService) Create(params CreateNotificationParams) error {
 					</a>
 				</div>
 			</div>`,
-			params.Title,
-			params.Message,
-			params.ActionURL,
+			// Judul dan pesan memuat teks dari pengguna, misalnya nama task.
+			html.EscapeString(params.Title),
+			html.EscapeString(params.Message),
+			html.EscapeString(s.siteURL+params.ActionURL),
 		)
 
 		_ = s.emailSender.SendNotification(user.Email, params.Title, htmlBody)
 	}()
 
 	return nil
+}
+
+// CreateOncePerDay melewati notifikasi yang jenis, penerima, dan entity-nya sama kalau hari ini
+// sudah dikirim. EntityID wajib diisi.
+func (s *notificationService) CreateOncePerDay(params CreateNotificationParams) error {
+	sent, err := s.repo.SentToday(params.UserID, params.Type, *params.EntityID)
+	if err != nil || sent {
+		return err
+	}
+	return s.Create(params)
 }
 
 func (s *notificationService) GetByUserID(userID uint64, page, limit int, unreadOnly bool) ([]entity.Notification, int64, error) {

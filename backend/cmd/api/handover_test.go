@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	handoverentity "github.com/Kal-el21/backend/internal/domain/handover/entity"
 	projectentity "github.com/Kal-el21/backend/internal/domain/project/entity"
@@ -123,5 +125,40 @@ func TestDivisiPengirimHandoverDariDataPengirim(t *testing.T) {
 	dbTes.Raw("SELECT sender_division_id FROM handovers WHERE project_id = ? AND description = 'uji divisi pengirim'", a.ID).Scan(&tersimpan)
 	if tersimpan == nil || *tersimpan != divPengirim {
 		t.Fatalf("divisi pengirim salah, harap %d (divisi pengirim, bukan dari request)", divPengirim)
+	}
+}
+
+// Serah terima tidak punya halaman sendiri, jadi notifikasinya membuka halaman project.
+func TestNotifikasiHandoverMembukaProject(t *testing.T) {
+	w := panggil(t, tokenUntuk(t, uji.A.PM), http.MethodPost, fmt.Sprintf("/api/v1/projects/%d/handovers", uji.A.ID),
+		map[string]any{"receiver_id": uji.A.Member.ID, "description": "Serah terima untuk notifikasi"})
+	harapKode(t, w, http.StatusCreated, "buat serah terima")
+	var isi struct {
+		Data struct {
+			ID uint64 `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &isi); err != nil {
+		t.Fatal(err)
+	}
+	harapKode(t, panggil(t, tokenUntuk(t, uji.A.Member), http.MethodPatch, fmt.Sprintf("/api/v1/projects/%d/handovers/%d/received", uji.A.ID, isi.Data.ID), map[string]any{"version": 1}), http.StatusOK, "terima")
+
+	var tautan []string
+	for range 60 { // notifikasi dibuat di belakang layar
+		tautan = nil
+		dbTes.Table("notifications").Where("entity_type = 'HANDOVER' AND entity_id = ?", isi.Data.ID).Pluck("action_url", &tautan)
+		if len(tautan) == 4 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	harap := fmt.Sprintf("/projects/%d", uji.A.ID)
+	if len(tautan) != 4 {
+		t.Errorf("%d notifikasi, harap 4", len(tautan))
+	}
+	for _, url := range tautan {
+		if url != harap {
+			t.Errorf("tautan %q, harap %q", url, harap)
+		}
 	}
 }

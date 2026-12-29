@@ -2,7 +2,6 @@ package service
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/Kal-el21/backend/internal/domain/import_export/entity"
 	milestoneentity "github.com/Kal-el21/backend/internal/domain/milestone/entity"
 	projectentity "github.com/Kal-el21/backend/internal/domain/project/entity"
+	projectservice "github.com/Kal-el21/backend/internal/domain/project/service"
 	taskentity "github.com/Kal-el21/backend/internal/domain/task/entity"
 	apperrors "github.com/Kal-el21/backend/internal/shared/errors"
 	"gorm.io/gorm"
@@ -215,7 +215,7 @@ func (s *importExportService) importSingleProject(pe entity.ProjectExport, actor
 
 	var newProjectID uint64
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		projectCode, err := generateProjectCode(tx, time.Now().Year())
+		projectCode, err := projectservice.GenerateProjectCode(tx, time.Now().Year())
 		if err != nil {
 			return err
 		}
@@ -514,40 +514,4 @@ func normalizeAdjustmentType(value *string) *budgetentity.AdjustmentType {
 		return &adj
 	}
 	return nil
-}
-
-// generateProjectCode meniru logika di provisioning_service (PRJ-YYYY-0001)
-// dengan retry loop untuk menghindari race pada nomor urut.
-func generateProjectCode(tx *gorm.DB, year int) (string, error) {
-	prefix := fmt.Sprintf("PRJ-%d-", year)
-	var lastCode string
-
-	if err := tx.Model(&projectentity.Project{}).
-		Select("project_code").
-		Where("project_code LIKE ?", prefix+"%").
-		Order("project_code DESC").
-		Limit(1).
-		Scan(&lastCode).Error; err != nil {
-		return "", err
-	}
-
-	next := 1
-	if lastCode != "" {
-		if parsed, err := strconv.Atoi(strings.TrimPrefix(lastCode, prefix)); err == nil {
-			next = parsed + 1
-		}
-	}
-
-	for attempt := 0; attempt < 100; attempt++ {
-		code := fmt.Sprintf("%s%04d", prefix, next+attempt)
-		var count int64
-		if err := tx.Model(&projectentity.Project{}).Where("project_code = ?", code).Count(&count).Error; err != nil {
-			return "", err
-		}
-		if count == 0 {
-			return code, nil
-		}
-	}
-
-	return "", apperrors.New(apperrors.ErrConflict, "unable to generate unique project code")
 }

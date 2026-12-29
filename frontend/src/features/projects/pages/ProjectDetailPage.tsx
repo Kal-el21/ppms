@@ -785,6 +785,7 @@ export default function ProjectDetailPage() {
                                   min={0}
                                   max={100}
                                   value={t.progress}
+                                  disabled={t.status === "DONE" && t.progress === 100}
                                   onChange={(e) =>
                                     updateProgress({ taskId: t.id, progress: Number(e.target.value), version: t.version })
                                   }

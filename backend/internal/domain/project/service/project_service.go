@@ -28,6 +28,7 @@ type ProjectService interface {
 	CalculateProgress(id uint64) (float64, error)
 	CalculateHealth(project *entity.Project, progress float64) string
 	RecalculateHealth(projectID uint64) error
+	RecalculateRunningHealth() error
 }
 
 type projectService struct {
@@ -206,22 +207,38 @@ func (s *projectService) Update(id uint64, req dto.UpdateProjectRequest) (*entit
 
 // RecalculateHealth menghitung ulang kesehatan project berdasarkan status,
 // end_date, dan progress milestone terkini, lalu menyimpannya ke kolom `health`.
+// Diulang sampai hasilnya tidak berubah: kalau data berubah di tengah hitungan, hasil yang
+// terlanjur basi tidak menetap menimpa hitungan yang lebih baru.
 func (s *projectService) RecalculateHealth(projectID uint64) error {
-	project, err := s.repo.FindByID(projectID)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil
+	for {
+		project, err := s.repo.FindByID(projectID)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return err
 		}
-		return err
-	}
 
-	progress, err := s.milestoneRepo.GetAverageProgressByProject(projectID)
-	if err != nil {
-		return err
-	}
+		progress, err := s.milestoneRepo.GetAverageProgressByProject(projectID)
+		if err != nil {
+			return err
+		}
 
-	health := calculateProjectHealth(project, progress, time.Now())
-	return s.repo.UpdateHealth(projectID, health)
+		changed, err := s.repo.UpdateHealth(projectID, calculateProjectHealth(project, progress, time.Now()))
+		if err != nil || !changed {
+			return err
+		}
+	}
+}
+
+// RecalculateRunningHealth menghitung ulang semua project berjalan, karena project bisa melewati
+// tenggat tanpa ada data yang diubah. Kegagalan satu project tidak menghentikan yang lain.
+func (s *projectService) RecalculateRunningHealth() error {
+	ids, err := s.repo.FindRunningIDs()
+	for _, id := range ids {
+		err = errors.Join(err, s.RecalculateHealth(id))
+	}
+	return err
 }
 
 // Delete melakukan soft delete. Project yang sudah dihapus sudah ditolak

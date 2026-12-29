@@ -63,8 +63,8 @@ export function useReorderMilestones(projectId: number) {
   const toast = useToast();
   return useMutation({
     mutationFn: (orderedIds: number[]) => milestoneApi.reorder(projectId, orderedIds),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["projects", projectId, "milestones"] }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "milestones"] });
       toast.success("Urutan milestone berhasil disimpan");
     },
     onError: (error: any) => {

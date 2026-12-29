@@ -26,6 +26,17 @@ func (b *Bus) Subscribe(eventName string, handler Handler) {
 	b.handlers[eventName] = append(b.handlers[eventName], handler)
 }
 
+// PublishAndWait menjalankan handler sampai selesai sebelum kembali, untuk perubahan yang harus
+// sudah terlihat saat respons dikirim.
+func (b *Bus) PublishAndWait(event Event) {
+	b.mu.RLock()
+	handlers := b.handlers[event.Name]
+	b.mu.RUnlock()
+	for _, handler := range handlers {
+		handler(event)
+	}
+}
+
 func (b *Bus) Publish(event Event) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()

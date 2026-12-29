@@ -15,6 +15,7 @@ type TaskRepository interface {
 	UpdateWithVersionCheck(task *entity.Task, expectedVersion int) (int64, error)
 	UpdateProgressWithVersionCheck(id uint64, progress int, expectedVersion int) (int64, error)
 	Delete(id uint64, deletedBy uint64) error
+	MilestoneInProject(milestoneID, projectID uint64) (bool, error)
 }
 
 type taskRepository struct {
@@ -27,6 +28,15 @@ func NewTaskRepository(db *gorm.DB) TaskRepository {
 
 func (r *taskRepository) Create(task *entity.Task) error {
 	return r.db.Create(task).Error
+}
+
+// MilestoneInProject memastikan milestone masih aktif dan milik project itu.
+func (r *taskRepository) MilestoneInProject(milestoneID, projectID uint64) (bool, error) {
+	var count int64
+	err := r.db.Table("milestones").
+		Where("id = ? AND project_id = ? AND deleted_at IS NULL", milestoneID, projectID).
+		Count(&count).Error
+	return count > 0, err
 }
 
 func (r *taskRepository) FindByID(id uint64) (*entity.Task, error) {
@@ -61,6 +71,8 @@ func (r *taskRepository) UpdateWithVersionCheck(task *entity.Task, expectedVersi
 			"description":  task.Description,
 			"priority":     task.Priority,
 			"status":       task.Status,
+			"progress":     task.Progress,
+			"completed_at": task.CompletedAt,
 			"milestone_id": task.MilestoneID,
 			"start_date":   task.StartDate,
 			"due_date":     task.DueDate,
@@ -90,16 +102,18 @@ func (r *taskRepository) Delete(id uint64, deletedBy uint64) error {
 		}).Error
 }
 
+// FindOverdue: task yang jatuh tempo hari ini belum terlambat, sama seperti hitungan dashboard.
 func (r *taskRepository) FindOverdue() ([]entity.Task, error) {
 	var tasks []entity.Task
-	err := r.db.Where("deleted_at IS NULL AND due_date IS NOT NULL AND due_date < now() AND status != ? AND status != ?", entity.StatusDone, entity.StatusCancelled).
+	err := r.db.Where("deleted_at IS NULL AND due_date IS NOT NULL AND due_date < CURRENT_DATE AND status != ? AND status != ?", entity.StatusDone, entity.StatusCancelled).
 		Find(&tasks).Error
 	return tasks, err
 }
 
+// FindDueSoon mengambil task yang jatuh tempo hari ini atau besok.
 func (r *taskRepository) FindDueSoon() ([]entity.Task, error) {
 	var tasks []entity.Task
-	err := r.db.Where("deleted_at IS NULL AND due_date IS NOT NULL AND due_date >= now() AND due_date <= now() + interval '24 hours' AND status != ? AND status != ?", entity.StatusDone, entity.StatusCancelled).
+	err := r.db.Where("deleted_at IS NULL AND due_date IS NOT NULL AND due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 1 AND status != ? AND status != ?", entity.StatusDone, entity.StatusCancelled).
 		Find(&tasks).Error
 	return tasks, err
 }
