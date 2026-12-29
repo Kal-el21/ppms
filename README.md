@@ -294,7 +294,7 @@ MINIO_USE_SSL=false
 # Bcrypt
 BCRYPT_COST=12
 
-# CORS
+# Alamat situs, dipakai untuk tautan di email notifikasi
 FRONTEND_URL=http://localhost:5174
 ```
 
@@ -405,11 +405,13 @@ migrate create -ext sql -dir migrations -seq <nama_migration>
 
 ### 6.4 Progress Calculation
 
-- **Task Progress:** Input manual user (0–100). Task CANCELLED dikecualikan dari semua kalkulasi.
+- **Task Progress:** Input manual user (0–100). Task yang menjadi DONE otomatis bernilai 100, `completed_at` terisi, dan progress-nya tidak bisa diturunkan lagi. Task CANCELLED dikecualikan dari semua kalkulasi.
 - **Milestone Progress:** `AVG(task.progress)` — hanya task yang statusnya bukan CANCELLED.
 - **Project Progress:** `AVG(milestone.progress)` — hanya milestone yang statusnya bukan CANCELLED.
 
 Kalkulasi ini dilakukan **on-the-fly** saat endpoint dipanggil (computed, bukan disimpan di database), kecuali `task.progress` yang memang disimpan.
+
+`projects.health` juga disimpan. Nilainya dihitung ulang setiap kali project, milestone, atau task berubah, dan setiap jam untuk semua project berjalan supaya project yang melewati tenggat ikut berubah.
 
 ---
 
@@ -620,7 +622,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 }
 ```
 
-`project_manager_id` wajib saat `action = APPROVED` dan harus menunjuk user aktif dengan system role `USER` atau `ADMIN`. `REQUEST_REVISION` mengubah request menjadi `REVISION_REQUESTED`, bukan `REJECTED`, sehingga revisi dan penolakan permanen tidak tertukar. Setelah user mengirim revisi, request berstatus `REVISED` bisa direview ulang oleh ADMIN untuk disetujui, ditolak, atau diminta revisi lagi.
+`project_manager_id` wajib saat `action = APPROVED` dan harus menunjuk user aktif dengan system role `USER` atau `ADMIN`. `REQUEST_REVISION` mengubah request menjadi `REVISION_REQUESTED`, bukan `REJECTED`, sehingga revisi dan penolakan permanen tidak tertukar. Persetujuan dan project-nya disimpan dalam satu transaksi: kalau project gagal dibuat, request tetap `UNDER_REVIEW`. Setelah user mengirim revisi, request berstatus `REVISED` bisa direview ulang oleh ADMIN untuk disetujui, ditolak, atau diminta revisi lagi.
 
 #### Project
 | Method | Path | Role |
@@ -644,7 +646,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 |---|---|---|
 | GET | `/projects/:id/milestones` | Member / ADMIN |
 | POST | `/projects/:id/milestones` | PROJECT_MANAGER / ADMIN |
-| PATCH | `/projects/:id/milestones/reorder` | PROJECT_MANAGER / ADMIN |
+| PATCH | `/projects/:id/milestones/reorder` | PROJECT_MANAGER / ADMIN. Ditolak (404) kalau memuat milestone yang bukan milik project |
 | PUT | `/projects/:id/milestones/:milestoneId` | PROJECT_MANAGER / ADMIN |
 | PATCH | `/projects/:id/milestones/:milestoneId/status` | PROJECT_MANAGER / ADMIN |
 | DELETE | `/projects/:id/milestones/:milestoneId` | PROJECT_MANAGER / ADMIN |
@@ -653,7 +655,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | Method | Path | Role |
 |---|---|---|
 | GET | `/projects/:id/tasks` | Member / ADMIN |
-| POST | `/projects/:id/tasks` | PROJECT_MANAGER / ADMIN |
+| POST | `/projects/:id/tasks` | PROJECT_MANAGER / ADMIN. `milestone_id` harus milestone aktif di project yang sama |
 | PUT | `/projects/:id/tasks/:taskId` | PROJECT_MANAGER / ADMIN |
 | PATCH | `/projects/:id/tasks/:taskId/status` | PM / MEMBER (assigned only) |
 | PATCH | `/projects/:id/tasks/:taskId/progress` | PM / MEMBER (assigned only) |
@@ -750,7 +752,7 @@ Response berisi ringkasan `{ total_projects, imported, skipped, errors, imported
 
 ## 9. Event Bus
 
-PPMS menggunakan **in-memory synchronous event bus** untuk komunikasi antar-domain tanpa circular import. Event di-publish oleh service dan dikonsumsi oleh subscriber yang didaftarkan di `main.go`.
+PPMS menggunakan **in-memory event bus** untuk komunikasi antar-domain tanpa circular import. Event di-publish oleh service dan dikonsumsi oleh subscriber yang didaftarkan di `main.go`. `Publish` menjalankan subscriber di belakang layar; `PublishAndWait` menunggu sampai selesai, dipakai untuk hitung ulang health.
 
 ### 9.1 Event Catalog
 
@@ -763,8 +765,8 @@ PPMS menggunakan **in-memory synchronous event bus** untuk komunikasi antar-doma
 | `task.created` | TaskService | (logging) |
 | `task.assigned` | TaskService | Notify user yang di-assign |
 | `task.completed` | TaskService | Notify semua PM project |
-| `task.overdue` | Scheduler (main.go) | Notify assignee |
-| `task.due_soon` | Scheduler (main.go) | Notify assignee (H-1 sebelum due date) |
+| `task.progress_updated` | TaskService | Hitung ulang health project |
+| `milestone.updated` | MilestoneService | Hitung ulang health project |
 | `budget.warning` | TransactionService | Notify semua PM project (usage ≥ 80%) |
 | `budget.over_limit` | TransactionService | Notify semua PM project (usage ≥ 100%) |
 | `milestone.completed` | MilestoneService | Notify semua member project |
@@ -869,8 +871,7 @@ Presigned URL digunakan agar file besar tidak melewati backend Go (lebih efisien
 | `TASK_ASSIGNED` | User di-assign ke task |
 | `TASK_COMPLETED` | Task ditandai selesai |
 | `TASK_OVERDUE` | Task melewati due date dan belum DONE/CANCELLED |
-| `TASK_DUE_SOON` | Task akan jatuh tempo dalam 24 jam dan belum DONE/CANCELLED |
-| `TASK_OVERDUE` | Task melewati due date dan belum DONE/CANCELLED |
+| `TASK_DUE_SOON` | Task jatuh tempo hari ini atau besok dan belum DONE/CANCELLED |
 | `MILESTONE_COMPLETED` | Milestone ditandai selesai |
 | `PROJECT_COMPLETED` | Project ditandai selesai |
 | `BUDGET_WARNING` | Budget usage ≥ 80% |
@@ -878,6 +879,10 @@ Presigned URL digunakan agar file besar tidak melewati backend Go (lebih efisien
 | `HANDOVER_CREATED` | Handover dibuat (notify receiver + konfirmasi ke sender) |
 | `HANDOVER_SENT` | Handover dibuat (notify receiver) |
 | `HANDOVER_RECEIVED` | Handover ditandai diterima (notify sender) |
+
+`TASK_OVERDUE` dan `TASK_DUE_SOON` dikirim oleh scheduler per jam (`cmd/api/task_reminder.go`), paling banyak sekali sehari per task untuk setiap assignee.
+
+Tautan di email diawali `FRONTEND_URL`, jadi isi dengan alamat situs yang sebenarnya di production.
 
 ### 11.2 Opt-Out (Mute per Type)
 
