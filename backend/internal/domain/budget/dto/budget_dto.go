@@ -18,7 +18,7 @@ type UpdateBudgetRequest struct {
 type CreateTransactionRequest struct {
 	Type           string  `json:"type" validate:"required,oneof=EXPENSE REFUND ADJUSTMENT"`
 	AdjustmentType string  `json:"adjustment_type" validate:"omitempty,oneof=ERROR_CORRECTION BUDGET_REALLOCATION AUDIT_CORRECTION MANUAL_OVERRIDE"`
-	Amount         float64 `json:"amount" validate:"required,gt=0"`
+	Amount         float64 `json:"amount" validate:"required"` // tidak boleh 0; negatif hanya untuk ADJUSTMENT (dicek di service)
 	Reason         string  `json:"reason"`
 	Description    string  `json:"description" validate:"max=1000"`
 

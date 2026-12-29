@@ -35,11 +35,14 @@ func NewTransactionService(
 //  2. Validasi ADJUSTMENT wajib adjustment_type + reason (FR-08.04, DB CHECK constraint sbg safety net kedua)
 //  3. Konvensi amount: EXPENSE disimpan sebagai POSITIVE (menambah used_budget),
 //     REFUND disimpan sebagai NEGATIVE (mengurangi used_budget),
-//     ADJUSTMENT bisa POSITIVE/NEGATIVE tergantung reason
-//     (caller/frontend mengirim amount sesuai konvensi ini; service tidak membalik sign secara implisit
-//     untuk EXPENSE/REFUND agar histori sesuai input asli dan auditable).
+//     ADJUSTMENT boleh POSITIVE (menambah) atau NEGATIVE (mengurangi).
+//     Client mengirim EXPENSE dan REFUND sebagai angka positif; service yang membalik tanda REFUND.
 //  4. Publish event budget.warning / budget.over_limit berdasarkan threshold
 func (s *transactionService) Create(budgetID uint64, createdBy uint64, req dto.CreateTransactionRequest) (*entity.BudgetTransaction, error) {
+	if req.Type != "ADJUSTMENT" && req.Amount <= 0 {
+		return nil, domainerrors.ErrAmountMustBePositive
+	}
+
 	// Idempotency check — jika key sudah pernah dipakai, kembalikan transaksi yang sudah ada
 	// alih-alih membuat duplikat (FR-17 spirit: defend against duplicate submission)
 	existing, err := s.txRepo.FindByIdempotencyKey(req.IdempotencyKey)

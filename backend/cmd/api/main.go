@@ -13,6 +13,8 @@ import (
 	"github.com/Kal-el21/backend/internal/middleware"
 	"github.com/Kal-el21/backend/internal/shared/logger"
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/binding"
+	"github.com/go-playground/validator/v10"
 	"gorm.io/gorm"
 
 	// ── Auth ─────────────────────────────────────────────────────────────────
@@ -142,6 +144,10 @@ func main() {
 // seluruh route. Dipisah dari main() supaya tes API bisa membuat router yang
 // sama persis dengan server sungguhan.
 func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client) *gin.Engine {
+	// Gin hanya membaca tag `binding`, sedangkan semua DTO memakai tag `validate`.
+	// Tanpa baris ini tidak ada aturan DTO yang dijalankan.
+	binding.Validator.Engine().(*validator.Validate).SetTagName("validate")
+
 	// =========================================================================
 	// EVENT BUS
 	// =========================================================================
