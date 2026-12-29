@@ -177,12 +177,11 @@ func (s *milestoneService) ChangeStatus(id uint64, req dto.ChangeMilestoneStatus
 }
 
 func (s *milestoneService) Reorder(projectID uint64, req dto.ReorderMilestoneRequest) error {
-	for index, milestoneID := range req.OrderedIDs {
-		if err := s.repo.UpdateOrderIndex(milestoneID, index); err != nil {
-			return err
-		}
+	err := s.repo.Reorder(projectID, req.OrderedIDs)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return domainerrors.ErrMilestoneNotFound
 	}
-	return nil
+	return err
 }
 
 func (s *milestoneService) Delete(id uint64, deletedBy uint64) error {

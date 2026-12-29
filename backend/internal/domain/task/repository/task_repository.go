@@ -15,6 +15,7 @@ type TaskRepository interface {
 	UpdateWithVersionCheck(task *entity.Task, expectedVersion int) (int64, error)
 	UpdateProgressWithVersionCheck(id uint64, progress int, expectedVersion int) (int64, error)
 	Delete(id uint64, deletedBy uint64) error
+	MilestoneInProject(milestoneID, projectID uint64) (bool, error)
 }
 
 type taskRepository struct {
@@ -27,6 +28,15 @@ func NewTaskRepository(db *gorm.DB) TaskRepository {
 
 func (r *taskRepository) Create(task *entity.Task) error {
 	return r.db.Create(task).Error
+}
+
+// MilestoneInProject memastikan milestone masih aktif dan milik project itu.
+func (r *taskRepository) MilestoneInProject(milestoneID, projectID uint64) (bool, error) {
+	var count int64
+	err := r.db.Table("milestones").
+		Where("id = ? AND project_id = ? AND deleted_at IS NULL", milestoneID, projectID).
+		Count(&count).Error
+	return count > 0, err
 }
 
 func (r *taskRepository) FindByID(id uint64) (*entity.Task, error) {

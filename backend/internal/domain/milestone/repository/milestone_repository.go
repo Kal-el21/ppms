@@ -10,7 +10,7 @@ type MilestoneRepository interface {
 	FindByID(id uint64) (*entity.Milestone, error)
 	FindByProjectID(projectID uint64) ([]entity.Milestone, error)
 	UpdateWithVersionCheck(milestone *entity.Milestone, expectedVersion int) (int64, error)
-	UpdateOrderIndex(id uint64, orderIndex int) error
+	Reorder(projectID uint64, orderedIDs []uint64) error
 	Delete(id uint64, deletedBy uint64) error
 }
 
@@ -58,10 +58,22 @@ func (r *milestoneRepository) UpdateWithVersionCheck(milestone *entity.Milestone
 	return result.RowsAffected, result.Error
 }
 
-func (r *milestoneRepository) UpdateOrderIndex(id uint64, orderIndex int) error {
-	return r.db.Model(&entity.Milestone{}).
-		Where("id = ?", id).
-		Update("order_index", orderIndex).Error
+// Reorder menyimpan semua urutan sekaligus; batal semua kalau ada milestone yang bukan milik project.
+func (r *milestoneRepository) Reorder(projectID uint64, orderedIDs []uint64) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		for index, id := range orderedIDs {
+			result := tx.Model(&entity.Milestone{}).
+				Where("id = ? AND project_id = ? AND deleted_at IS NULL", id, projectID).
+				Update("order_index", index)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 0 {
+				return gorm.ErrRecordNotFound
+			}
+		}
+		return nil
+	})
 }
 
 func (r *milestoneRepository) Delete(id uint64, deletedBy uint64) error {

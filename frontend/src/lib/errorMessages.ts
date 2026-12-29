@@ -63,6 +63,7 @@ const fieldLabels: Record<string, string> = {
   user_id: "User",
   budget: "Budget",
   user_ids: "Assignee",
+  milestone_id: "Milestone",
 };
 
 const ruleMessages: Record<string, (param: string) => string> = {

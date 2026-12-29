@@ -45,6 +45,10 @@ func NewTaskService(
 }
 
 func (s *taskService) Create(projectID uint64, createdBy uint64, req dto.CreateTaskRequest) (*entity.Task, error) {
+	if err := s.checkMilestone(req.MilestoneID, projectID); err != nil {
+		return nil, err
+	}
+
 	task := &entity.Task{
 		ProjectID:   projectID,
 		MilestoneID: req.MilestoneID,
@@ -67,6 +71,17 @@ func (s *taskService) Create(projectID uint64, createdBy uint64, req dto.CreateT
 	})
 
 	return task, nil
+}
+
+func (s *taskService) checkMilestone(milestoneID *uint64, projectID uint64) error {
+	if milestoneID == nil {
+		return nil
+	}
+	ok, err := s.repo.MilestoneInProject(*milestoneID, projectID)
+	if err == nil && !ok {
+		return domainerrors.ErrInvalidMilestone
+	}
+	return err
 }
 
 func (s *taskService) GetByID(id uint64) (*entity.Task, error) {
@@ -132,6 +147,13 @@ func (s *taskService) Update(id uint64, req dto.UpdateTaskRequest) (*entity.Task
 	task, err := s.GetByID(id)
 	if err != nil {
 		return nil, err
+	}
+
+	// Dicek hanya kalau diganti, supaya task yang milestone lamanya sudah dihapus tetap bisa diubah.
+	if task.MilestoneID == nil || req.MilestoneID == nil || *task.MilestoneID != *req.MilestoneID {
+		if err := s.checkMilestone(req.MilestoneID, task.ProjectID); err != nil {
+			return nil, err
+		}
 	}
 
 	task.Title = req.Title
