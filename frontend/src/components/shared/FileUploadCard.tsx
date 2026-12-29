@@ -9,15 +9,17 @@ import {
   useAttachmentVersions,
   handleDownload,
 } from "../../features/attachments/hooks/useAttachments";
-import type { EntityType } from "../../features/attachments/types";
+import type { Attachment, EntityType } from "../../features/attachments/types";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 
 interface FileUploadCardProps {
   entityType: EntityType;
   entityId: number;
+  canUpload: boolean;
+  canDelete: (attachment: Attachment) => boolean;
 }
 
-export default function FileUploadCard({ entityType, entityId }: FileUploadCardProps) {
+export default function FileUploadCard({ entityType, entityId, canUpload, canDelete }: FileUploadCardProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [versionAttachmentId, setVersionAttachmentId] = useState<number | null>(null);
   const { data: attachments, isLoading } = useAttachments(entityType, entityId);
@@ -54,19 +56,23 @@ export default function FileUploadCard({ entityType, entityId }: FileUploadCardP
         <CardTitle>Attachments</CardTitle>
       </CardHeader>
       <CardContent>
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          onChange={handleFileSelect}
-          accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt"
-        />
-        <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={isPending} className="mb-4">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" />
-          </svg>
-          {isPending ? "Mengupload..." : "Upload file"}
-        </Button>
+        {canUpload && (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              onChange={handleFileSelect}
+              accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt"
+            />
+            <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={isPending} className="mb-4">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+              </svg>
+              {isPending ? "Mengupload..." : "Upload file"}
+            </Button>
+          </>
+        )}
 
         {isLoading ? (
           <p className="text-[12.5px] text-ink-tertiary">Memuat attachments...</p>
@@ -109,9 +115,11 @@ export default function FileUploadCard({ entityType, entityId }: FileUploadCardP
                   <Button variant="ghost" size="sm" onClick={() => handleDownload(a.id)}>
                     Download
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => { setDeleteFileId(a.id); setDeleteFileOpen(true); }}>
-                    Hapus
-                  </Button>
+                  {canDelete(a) && (
+                    <Button variant="ghost" size="sm" onClick={() => { setDeleteFileId(a.id); setDeleteFileOpen(true); }}>
+                      Hapus
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

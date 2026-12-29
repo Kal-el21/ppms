@@ -10,6 +10,7 @@ const (
 	ErrResourceNotOwned        ErrorCode = "RESOURCE_NOT_OWNED"
 	ErrProjectLocked           ErrorCode = "PROJECT_LOCKED"
 	ErrLastPMProtection        ErrorCode = "LAST_PM_PROTECTION"
+	ErrLastAdminProtection     ErrorCode = "LAST_ADMIN_PROTECTION"
 	ErrInvalidStateTransition  ErrorCode = "INVALID_STATE_TRANSITION"
 
 	// General Errors

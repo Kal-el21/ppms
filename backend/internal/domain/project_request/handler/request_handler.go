@@ -218,7 +218,7 @@ func (h *RequestHandler) GetRevisionHistory(c *gin.Context) {
 		return
 	}
 
-	revisions, err := h.service.GetRevisionHistory(id)
+	revisions, err := h.service.GetRevisionHistory(id, c.GetUint64("user_id"), isAdmin(c))
 	if err != nil {
 		response.Error(c, err)
 		return
@@ -234,7 +234,7 @@ func (h *RequestHandler) GetApprovalHistory(c *gin.Context) {
 		return
 	}
 
-	approvals, err := h.service.GetApprovalHistory(id)
+	approvals, err := h.service.GetApprovalHistory(id, c.GetUint64("user_id"), isAdmin(c))
 	if err != nil {
 		response.Error(c, err)
 		return

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"github.com/Kal-el21/backend/internal/domain/attachment/entity"
+	domainerrors "github.com/Kal-el21/backend/internal/domain/attachment/errors"
 	"gorm.io/gorm"
 )
 
@@ -10,7 +11,7 @@ type AttachmentRepository interface {
 	FindByID(id uint64) (*entity.Attachment, error)
 	FindByEntity(entityType entity.EntityType, entityID uint64) ([]entity.Attachment, error)
 	FindVersionHistory(entityType entity.EntityType, entityID uint64, fileName string) ([]entity.Attachment, error)
-	Delete(id uint64, deletedBy uint64) error
+	Delete(attachment *entity.Attachment, deletedBy uint64) error
 }
 
 type attachmentRepository struct {
@@ -22,7 +23,27 @@ func NewAttachmentRepository(db *gorm.DB) AttachmentRepository {
 }
 
 func (r *attachmentRepository) Create(attachment *entity.Attachment) error {
-	return r.db.Create(attachment).Error
+	return r.tulis(attachment, func(tx *gorm.DB) error { return tx.Create(attachment).Error })
+}
+
+// tulis menahan baris request selama lampirannya diubah, supaya keputusan atau
+// penghapusan request yang disimpan bersamaan tidak lolos di antara pengecekan dan penyimpanan.
+func (r *attachmentRepository) tulis(a *entity.Attachment, simpan func(tx *gorm.DB) error) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if a.EntityType == entity.EntityProjectRequest {
+			var status string
+			if err := tx.Raw("SELECT status FROM project_requests WHERE id = ? AND deleted_at IS NULL FOR SHARE", a.EntityID).Scan(&status).Error; err != nil {
+				return err
+			}
+			if status == "" {
+				return domainerrors.ErrRequestNotFound
+			}
+			if status == "APPROVED" || status == "REJECTED" {
+				return domainerrors.ErrRequestDecided
+			}
+		}
+		return simpan(tx)
+	})
 }
 
 func (r *attachmentRepository) FindByID(id uint64) (*entity.Attachment, error) {
@@ -52,11 +73,13 @@ func (r *attachmentRepository) FindVersionHistory(entityType entity.EntityType, 
 	return attachments, err
 }
 
-func (r *attachmentRepository) Delete(id uint64, deletedBy uint64) error {
-	return r.db.Model(&entity.Attachment{}).
-		Where("id = ?", id).
-		Updates(map[string]interface{}{
-			"deleted_at": gorm.Expr("now()"),
-			"deleted_by": deletedBy,
-		}).Error
+func (r *attachmentRepository) Delete(attachment *entity.Attachment, deletedBy uint64) error {
+	return r.tulis(attachment, func(tx *gorm.DB) error {
+		return tx.Model(&entity.Attachment{}).
+			Where("id = ?", attachment.ID).
+			Updates(map[string]interface{}{
+				"deleted_at": gorm.Expr("now()"),
+				"deleted_by": deletedBy,
+			}).Error
+	})
 }

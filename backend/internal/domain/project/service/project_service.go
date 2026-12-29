@@ -21,7 +21,7 @@ type ProjectService interface {
 	GetAll(page, limit int, statusFilter string) ([]entity.Project, int64, error)
 	GetMyProjects(userID uint64, page, limit int) ([]entity.Project, int64, error)
 	List(filter repository.ProjectListFilter) ([]repository.ProjectListRow, int64, error)
-	GetDeadlineProjects(window string) ([]dto.ProjectDeadline, error)
+	GetDeadlineProjects(window string, memberUserID *uint64) ([]dto.ProjectDeadline, error)
 	Update(id uint64, req dto.UpdateProjectRequest) (*entity.Project, error)
 	ChangeStatus(id uint64, req dto.ChangeStatusRequest) (*entity.Project, error)
 	Delete(id uint64, deletedBy uint64) error
@@ -126,8 +126,8 @@ func (s *projectService) List(filter repository.ProjectListFilter) ([]repository
 
 // GetDeadlineProjects mengembalikan project dalam window deadline tertentu
 // lengkap dengan progress (dari milestone) dan sisa hari.
-func (s *projectService) GetDeadlineProjects(window string) ([]dto.ProjectDeadline, error) {
-	rows, err := s.repo.FindDeadlineProjects(window, time.Now())
+func (s *projectService) GetDeadlineProjects(window string, memberUserID *uint64) ([]dto.ProjectDeadline, error) {
+	rows, err := s.repo.FindDeadlineProjects(window, time.Now(), memberUserID)
 	if err != nil {
 		return nil, err
 	}

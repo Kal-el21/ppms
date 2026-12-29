@@ -67,9 +67,13 @@ func (c *checker) GetProjectIDByEntity(entityType string, entityID uint64) (uint
 }
 
 func (c *checker) IsActiveMember(projectID uint64, userID uint64) (bool, error) {
-	var count int64
-	err := c.db.Table("project_members").
+	role, err := c.ActiveProjectRole(projectID, userID)
+	return role != "", err
+}
+
+func (c *checker) ActiveProjectRole(projectID uint64, userID uint64) (role string, err error) {
+	err = c.db.Table("project_members").Select("project_role").
 		Where("project_id = ? AND user_id = ? AND status = 'ACTIVE'", projectID, userID).
-		Count(&count).Error
-	return count > 0, err
+		Limit(1).Scan(&role).Error
+	return role, err
 }

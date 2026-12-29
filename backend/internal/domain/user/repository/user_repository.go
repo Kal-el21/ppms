@@ -12,6 +12,7 @@ type UserRepository interface {
 	FindBySystemRole(role entity.SystemRole) ([]entity.User, error)
 	FindAll(page, limit int) ([]entity.User, int64, error)
 	UbahKolom(id uint64, kolom map[string]interface{}) error
+	CabutAdmin(id uint64, kolom map[string]interface{}) (bool, error)
 	Restore(id uint64) error
 	UpdateField(id uint64, field string, value interface{}) error
 	GantiPassword(id uint64, hashLama, hashBaru string) (bool, error)
@@ -78,6 +79,27 @@ func (r *userRepository) FindAll(page, limit int) ([]entity.User, int64, error) 
 func (r *userRepository) UbahKolom(id uint64, kolom map[string]interface{}) error {
 	kolom["version"] = gorm.Expr("version + 1")
 	return r.db.Model(&entity.User{}).Where("id = ?", id).Updates(kolom).Error
+}
+
+// CabutAdmin sama dengan UbahKolom, untuk perubahan yang mencabut hak admin
+// (turun peran atau nonaktif). false berarti user ini admin aktif terakhir dan
+// tidak diubah. Semua admin aktif dikunci dulu, supaya dua admin yang saling
+// mencabut bersamaan tidak sama-sama berhasil.
+func (r *userRepository) CabutAdmin(id uint64, kolom map[string]interface{}) (bool, error) {
+	berhasil := false
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		var admin []uint64
+		if err := tx.Raw("SELECT id FROM users WHERE system_role = ? AND is_active AND deleted_at IS NULL ORDER BY id FOR UPDATE",
+			entity.RoleAdmin).Scan(&admin).Error; err != nil {
+			return err
+		}
+		if len(admin) == 1 && admin[0] == id {
+			return nil
+		}
+		berhasil = true
+		return (&userRepository{db: tx}).UbahKolom(id, kolom)
+	})
+	return berhasil, err
 }
 
 // GantiPassword mengganti password dan menaikkan versi token dalam satu UPDATE.

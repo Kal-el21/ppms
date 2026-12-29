@@ -72,7 +72,14 @@ func (h *ProjectHandler) GetDeadlineProjects(c *gin.Context) {
 		window = "90"
 	}
 
-	projects, err := h.service.GetDeadlineProjects(window)
+	// Selain ADMIN hanya melihat project yang diikuti, sama seperti daftar project.
+	var memberUserID *uint64
+	if role, _ := c.Get("system_role"); role != "ADMIN" {
+		uid := c.GetUint64("user_id")
+		memberUserID = &uid
+	}
+
+	projects, err := h.service.GetDeadlineProjects(window, memberUserID)
 	if err != nil {
 		response.Error(c, err)
 		return
