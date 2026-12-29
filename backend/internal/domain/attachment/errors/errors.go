@@ -7,4 +7,7 @@ var (
 	ErrFileTooLarge       = apperrors.New(apperrors.ErrFileTooLarge, "file size exceeds maximum allowed limit of 25MB")
 	ErrUnsupportedMime    = apperrors.New(apperrors.ErrUnsupportedFile, "file type is not supported")
 	ErrInvalidEntityType  = apperrors.New(apperrors.ErrValidation, "invalid entity type")
+	ErrReadOnlyMember     = apperrors.New(apperrors.ErrInsufficientProjectRole, "observers cannot change attachments")
+	ErrNotUploader        = apperrors.New(apperrors.ErrResourceNotOwned, "only the uploader, a project manager, or an admin can delete this attachment")
+	ErrRequestDecided     = apperrors.New(apperrors.ErrInvalidStateTransition, "attachments are locked once the request has been approved or rejected")
 )

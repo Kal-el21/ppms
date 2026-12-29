@@ -33,6 +33,8 @@ type attachmentService struct {
 // tanpa circular import ke domain project_request secara langsung.
 type RequestOwnershipChecker interface {
 	IsRequestOwner(requestID uint64, userID uint64) (bool, error)
+	// IsRequestDecided bernilai true setelah request disetujui atau ditolak.
+	IsRequestDecided(requestID uint64) (bool, error)
 }
 
 func NewAttachmentService(
@@ -47,22 +49,46 @@ func NewAttachmentService(
 // checkAccess memvalidasi akses, dengan exception untuk PROJECT_REQUEST
 // yang pakai ownership berbasis requester (bukan project membership),
 // karena request belum punya project sampai approved.
-func (s *attachmentService) checkAccess(entityType string, entityID uint64, userID uint64, isAdmin bool) error {
+// Mengembalikan role project user; kosong untuk ADMIN dan PROJECT_REQUEST.
+func (s *attachmentService) checkAccess(entityType string, entityID uint64, userID uint64, isAdmin bool) (string, error) {
 	if entityType == "PROJECT_REQUEST" {
 		if isAdmin {
-			return nil
+			return "", nil
 		}
 		isOwner, err := s.requestChecker.IsRequestOwner(entityID, userID)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if !isOwner {
-			return apperrors.New(apperrors.ErrResourceNotOwned, "you are not the owner of this project request")
+			return "", apperrors.New(apperrors.ErrResourceNotOwned, "you are not the owner of this project request")
 		}
-		return nil
+		return "", nil
 	}
 
 	return s.resolver.ValidateAccess(entityType, entityID, userID, isAdmin)
+}
+
+// checkWrite menambah aturan unggah dan hapus di atas checkAccess: OBSERVER hanya
+// membaca, dan lampiran request terkunci setelah diputuskan, juga untuk ADMIN,
+// supaya dokumen yang menjadi dasar keputusan tidak berubah.
+func (s *attachmentService) checkWrite(entityType string, entityID uint64, userID uint64, isAdmin bool) (string, error) {
+	role, err := s.checkAccess(entityType, entityID, userID, isAdmin)
+	if err != nil {
+		return "", err
+	}
+	if role == "OBSERVER" {
+		return "", domainerrors.ErrReadOnlyMember
+	}
+	if entityType == "PROJECT_REQUEST" {
+		decided, err := s.requestChecker.IsRequestDecided(entityID)
+		if err != nil {
+			return "", err
+		}
+		if decided {
+			return "", domainerrors.ErrRequestDecided
+		}
+	}
+	return role, nil
 }
 
 func (s *attachmentService) Upload(ctx context.Context, file *multipart.FileHeader, entityTypeStr string, entityID uint64, uploadedBy uint64, isAdmin bool) (*entity.Attachment, error) {
@@ -70,7 +96,7 @@ func (s *attachmentService) Upload(ctx context.Context, file *multipart.FileHead
 		return nil, err
 	}
 
-	if err := s.checkAccess(entityTypeStr, entityID, uploadedBy, isAdmin); err != nil {
+	if _, err := s.checkWrite(entityTypeStr, entityID, uploadedBy, isAdmin); err != nil {
 		return nil, err
 	}
 
@@ -133,7 +159,7 @@ func (s *attachmentService) GetByEntity(entityTypeStr string, entityID uint64, u
 		return nil, err
 	}
 
-	if err := s.checkAccess(entityTypeStr, entityID, userID, isAdmin); err != nil {
+	if _, err := s.checkAccess(entityTypeStr, entityID, userID, isAdmin); err != nil {
 		return nil, err
 	}
 
@@ -146,7 +172,7 @@ func (s *attachmentService) GetDownloadURL(ctx context.Context, id uint64, userI
 		return "", nil, domainerrors.ErrAttachmentNotFound
 	}
 
-	if err := s.checkAccess(string(attachment.EntityType), attachment.EntityID, userID, isAdmin); err != nil {
+	if _, err := s.checkAccess(string(attachment.EntityType), attachment.EntityID, userID, isAdmin); err != nil {
 		return "", nil, err
 	}
 
@@ -164,7 +190,7 @@ func (s *attachmentService) GetVersionHistory(id uint64, userID uint64, isAdmin 
 		return nil, domainerrors.ErrAttachmentNotFound
 	}
 
-	if err := s.checkAccess(string(attachment.EntityType), attachment.EntityID, userID, isAdmin); err != nil {
+	if _, err := s.checkAccess(string(attachment.EntityType), attachment.EntityID, userID, isAdmin); err != nil {
 		return nil, err
 	}
 
@@ -177,8 +203,12 @@ func (s *attachmentService) Delete(id uint64, deletedBy uint64, isAdmin bool) er
 		return domainerrors.ErrAttachmentNotFound
 	}
 
-	if err := s.checkAccess(string(attachment.EntityType), attachment.EntityID, deletedBy, isAdmin); err != nil {
+	role, err := s.checkWrite(string(attachment.EntityType), attachment.EntityID, deletedBy, isAdmin)
+	if err != nil {
 		return err
+	}
+	if !isAdmin && role != "PROJECT_MANAGER" && attachment.UploadedBy != deletedBy {
+		return domainerrors.ErrNotUploader
 	}
 
 	if err := s.minioClient.Delete(context.Background(), attachment.FilePath); err != nil {

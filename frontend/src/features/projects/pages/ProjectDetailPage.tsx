@@ -362,6 +362,7 @@ export default function ProjectDetailPage() {
   const pmMembers = members?.filter((m) => m.project_role === "PROJECT_MANAGER") ?? [];
   const currentProjectMember = members?.find((m) => m.user_id === user?.id);
   const canManageMembers = user?.system_role === "ADMIN" || currentProjectMember?.project_role === "PROJECT_MANAGER";
+  const canUploadFile = canManageMembers || currentProjectMember?.project_role === "MEMBER";
 
   return (
     <div>
@@ -880,7 +881,14 @@ export default function ProjectDetailPage() {
 
             {activeTab === "handovers" && <HandoverSection projectId={projectId} />}
 
-            {activeTab === "files" && <FileUploadCard entityType="PROJECT" entityId={projectId} />}
+            {activeTab === "files" && (
+              <FileUploadCard
+                entityType="PROJECT"
+                entityId={projectId}
+                canUpload={canUploadFile}
+                canDelete={(a) => canManageMembers || (canUploadFile && a.uploaded_by === user?.id)}
+              />
+            )}
 
             {activeTab === "members" && (
               <Card>

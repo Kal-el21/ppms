@@ -137,8 +137,10 @@ func siapkan() error {
 	}
 	dbTes = db
 
-	// NewClient tidak langsung menyambung ke MinIO, jadi aman walau MinIO mati.
-	// Tes yang benar-benar mengunggah berkas butuh MinIO hidup.
+	// MinIO tiruan yang selalu menjawab kosong, supaya tes hapus lampiran tidak
+	// menunggu koneksi. Tes yang benar-benar mengunggah berkas butuh MinIO asli.
+	tiruan := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	cfg.MinioEndpoint, cfg.MinioUseSSL = tiruan.Listener.Addr().String(), false
 	minio, err := minioclient.NewClient(cfg)
 	if err != nil {
 		return err

@@ -2,6 +2,7 @@ export type EntityType = "PROJECT_REQUEST" | "PROJECT" | "MILESTONE" | "TASK" | 
 
 export interface Attachment {
   id: number;
+  uploaded_by: number;
   entity_type: EntityType;
   entity_id: number;
   original_name: string;
