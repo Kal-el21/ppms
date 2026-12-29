@@ -11,7 +11,7 @@ import (
 )
 
 type MemberService interface {
-	AddMember(projectID uint64, req dto.AddMemberRequest) (*entity.ProjectMember, error)
+	AddMember(projectID uint64, actorIsAdmin bool, actorID uint64, req dto.AddMemberRequest) (*entity.ProjectMember, error)
 	ChangeMemberRole(memberID uint64, actorIsAdmin bool, actorProjectRole string, req dto.ChangeMemberRoleRequest) error
 	RemoveMember(memberID uint64, actorIsAdmin bool, actorProjectRole string, actorUserID uint64, removedBy uint64) error
 	GetActiveMembers(projectID uint64) ([]entity.ProjectMember, error)
@@ -26,23 +26,27 @@ func NewMemberService(repo repository.MemberRepository) MemberService {
 	return &memberService{repo: repo}
 }
 
-func (s *memberService) AddMember(projectID uint64, req dto.AddMemberRequest) (*entity.ProjectMember, error) {
-	existing, err := s.repo.FindByProjectAndUser(projectID, req.UserID)
-	if err == nil && existing != nil {
-		return nil, domainerrors.ErrMemberAlreadyExists
+func (s *memberService) AddMember(projectID uint64, actorIsAdmin bool, actorID uint64, req dto.AddMemberRequest) (*entity.ProjectMember, error) {
+	role := entity.ProjectRole(req.ProjectRole)
+	if !actorIsAdmin && role == entity.RoleProjectManager {
+		return nil, domainerrors.ErrCannotAppointPM
 	}
 
-	member := &entity.ProjectMember{
-		ProjectID:   projectID,
-		UserID:      req.UserID,
-		ProjectRole: entity.ProjectRole(req.ProjectRole),
-		Status:      entity.MemberActive,
-	}
-
-	if err := s.repo.Create(member); err != nil {
+	aktif, err := s.repo.UserAktif(req.UserID)
+	if err != nil {
 		return nil, err
 	}
+	if !aktif {
+		return nil, domainerrors.ErrUserNotAvailable
+	}
 
+	member, err := s.repo.Tambah(projectID, req.UserID, role, actorID)
+	if err != nil {
+		return nil, err
+	}
+	if member == nil {
+		return nil, domainerrors.ErrMemberAlreadyExists
+	}
 	return member, nil
 }
 

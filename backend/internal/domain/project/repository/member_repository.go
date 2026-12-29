@@ -6,7 +6,8 @@ import (
 )
 
 type MemberRepository interface {
-	Create(member *entity.ProjectMember) error
+	Tambah(projectID, userID uint64, role entity.ProjectRole, actorID uint64) (*entity.ProjectMember, error)
+	UserAktif(userID uint64) (bool, error)
 	FindByID(id uint64) (*entity.ProjectMember, error)
 	FindByProjectAndUser(projectID, userID uint64) (*entity.ProjectMember, error)
 	FindActiveByProject(projectID uint64) ([]entity.ProjectMember, error)
@@ -23,8 +24,26 @@ func NewMemberRepository(db *gorm.DB) MemberRepository {
 	return &memberRepository{db: db}
 }
 
-func (r *memberRepository) Create(member *entity.ProjectMember) error {
-	return r.db.Create(member).Error
+// Tambah membuat anggota baru, atau mengaktifkan lagi yang pernah keluar karena
+// tabelnya hanya menyimpan satu baris per user per project. nil berarti user
+// itu sudah anggota aktif.
+func (r *memberRepository) Tambah(projectID, userID uint64, role entity.ProjectRole, actorID uint64) (*entity.ProjectMember, error) {
+	var member entity.ProjectMember
+	res := r.db.Raw(`INSERT INTO project_members (project_id, user_id, project_role) VALUES (?, ?, ?)
+		ON CONFLICT (project_id, user_id) DO UPDATE SET
+			project_role = EXCLUDED.project_role, status = 'ACTIVE', joined_at = now(), left_at = NULL,
+			status_changed_by = ?, status_changed_at = now()
+		WHERE project_members.status <> 'ACTIVE'
+		RETURNING *`, projectID, userID, role, actorID).Scan(&member)
+	if res.Error != nil || res.RowsAffected == 0 {
+		return nil, res.Error
+	}
+	return &member, nil
+}
+
+func (r *memberRepository) UserAktif(userID uint64) (aktif bool, err error) {
+	err = r.db.Raw("SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND is_active AND deleted_at IS NULL)", userID).Scan(&aktif).Error
+	return aktif, err
 }
 
 func (r *memberRepository) FindByID(id uint64) (*entity.ProjectMember, error) {

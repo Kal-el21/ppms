@@ -1,0 +1,77 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+
+	userentity "github.com/Kal-el21/backend/internal/domain/user/entity"
+)
+
+func tambahAnggota(t *testing.T, aktor userUji, projectID, userID uint64, role string) (int, string) {
+	t.Helper()
+	w := panggil(t, tokenUntuk(t, aktor), http.MethodPost, fmt.Sprintf("/api/v1/projects/%d/members", projectID),
+		map[string]any{"user_id": userID, "project_role": role})
+	return w.Code, w.Body.String()
+}
+
+// Anggota yang dikeluarkan bisa ditambahkan lagi dengan role baru.
+func TestAnggotaLamaBisaDitambahkanLagi(t *testing.T) {
+	_, u := userBaru(t, "anggota-kembali", userentity.RoleUser)
+	pm := uji.A.PM
+	kode, isi := tambahAnggota(t, pm, uji.A.ID, u.ID, "MEMBER")
+	if kode != http.StatusCreated {
+		t.Fatalf("tambah pertama: %d %s", kode, isi)
+	}
+	if kode, isi = tambahAnggota(t, pm, uji.A.ID, u.ID, "OBSERVER"); kode != http.StatusConflict {
+		t.Errorf("sudah anggota: status %d, harap 409; %s", kode, isi)
+	}
+
+	var id uint64
+	dbTes.Raw("SELECT id FROM project_members WHERE project_id = ? AND user_id = ?", uji.A.ID, u.ID).Scan(&id)
+	harapKode(t, panggil(t, tokenUntuk(t, pm), http.MethodDelete, fmt.Sprintf("/api/v1/projects/%d/members/%d", uji.A.ID, id), nil), http.StatusOK, "keluarkan")
+
+	kode, isi = tambahAnggota(t, pm, uji.A.ID, u.ID, "OBSERVER")
+	if kode != http.StatusCreated {
+		t.Fatalf("tambah lagi: status %d, harap 201; %s", kode, isi)
+	}
+	var hasil struct {
+		Data struct {
+			ID uint64 `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(isi), &hasil); err != nil || hasil.Data.ID != id {
+		t.Errorf("id anggota = %d, harap %d (%v)", hasil.Data.ID, id, err)
+	}
+	var baris struct {
+		ProjectRole string
+		Status      string
+		Keluar      bool
+	}
+	dbTes.Raw("SELECT project_role, status, left_at IS NOT NULL AS keluar FROM project_members WHERE id = ?", id).Scan(&baris)
+	if baris.ProjectRole != "OBSERVER" || baris.Status != "ACTIVE" || baris.Keluar {
+		t.Errorf("anggota = %+v, harap OBSERVER ACTIVE tanpa tanggal keluar", baris)
+	}
+}
+
+func TestTambahAnggotaHanyaUserAktif(t *testing.T) {
+	_, nonaktif := userBaru(t, "anggota-nonaktif", userentity.RoleUser)
+	dbTes.Exec("UPDATE users SET is_active = false WHERE id = ?", nonaktif.ID)
+	for nama, id := range map[string]uint64{"nonaktif": nonaktif.ID, "tidak ada": 999999} {
+		if kode, isi := tambahAnggota(t, uji.A.PM, uji.A.ID, id, "MEMBER"); kode != http.StatusBadRequest {
+			t.Errorf("user %s: status %d, harap 400; %s", nama, kode, isi)
+		}
+	}
+}
+
+// Sama seperti ubah role: hanya ADMIN yang mengangkat PM.
+func TestHanyaAdminMengangkatPM(t *testing.T) {
+	_, u := userBaru(t, "calon-pm", userentity.RoleUser)
+	if kode, isi := tambahAnggota(t, uji.A.PM, uji.A.ID, u.ID, "PROJECT_MANAGER"); kode != http.StatusForbidden {
+		t.Errorf("oleh PM: status %d, harap 403; %s", kode, isi)
+	}
+	if kode, isi := tambahAnggota(t, uji.Admin, uji.B.ID, u.ID, "PROJECT_MANAGER"); kode != http.StatusCreated {
+		t.Errorf("oleh ADMIN: status %d, harap 201; %s", kode, isi)
+	}
+}

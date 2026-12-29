@@ -50,7 +50,8 @@ func (h *MemberHandler) Add(c *gin.Context) {
 		return
 	}
 
-	member, err := h.service.AddMember(projectID, req)
+	role, _ := c.Get("system_role")
+	member, err := h.service.AddMember(projectID, role == "ADMIN", c.GetUint64("user_id"), req)
 	if err != nil {
 		response.Error(c, err)
 		return
