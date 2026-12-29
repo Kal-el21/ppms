@@ -28,8 +28,9 @@ export function useUpdateBudget(projectId: number, budgetId: number) {
     mutationFn: (payload: { allocated_budget: number; budget_type?: BudgetType; budget_name?: string; version: number }) =>
       budgetApi.update(projectId, budgetId, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "budget"] });
       toast.success("Budget berhasil diperbarui");
+      // Ditunggu supaya form baru tertutup setelah data terbaru termuat.
+      return queryClient.invalidateQueries({ queryKey: ["projects", projectId, "budget"] });
     },
     onError: (error: { friendlyMessage?: string }) => {
       // Muat ulang supaya edit berikutnya memakai versi terbaru.

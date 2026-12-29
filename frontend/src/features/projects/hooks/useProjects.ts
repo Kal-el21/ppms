@@ -69,9 +69,9 @@ export function useUpdateProject(id: number) {
     mutationFn: (payload: Partial<Project> & { version: number }) =>
       projectApi.update(id, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects"] });
-      queryClient.invalidateQueries({ queryKey: ["projects", id] });
       toast.success("Project berhasil diperbarui");
+      // Ditunggu supaya form baru tertutup setelah data terbaru termuat.
+      return queryClient.invalidateQueries({ queryKey: ["projects"] });
     },
     onError: (error: any) => {
       // Muat ulang supaya edit berikutnya memakai versi terbaru.

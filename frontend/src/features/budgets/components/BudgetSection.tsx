@@ -16,7 +16,7 @@ const formatCurrency = (value: number) =>
   `Rp ${Math.round(value || 0).toLocaleString("id-ID")}`;
 
 export default function BudgetSection({ projectId }: BudgetSectionProps) {
-  const { data: budget, isError } = useBudget(projectId);
+  const { data: budget } = useBudget(projectId);
   const { mutate: createBudget } = useCreateBudget(projectId);
   const { mutate: updateBudget, isPending: updating } = useUpdateBudget(projectId, budget?.id ?? 0);
   const { data: transactions } = useTransactions(projectId, budget?.id ?? 0);
@@ -33,7 +33,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
   const [txReason, setTxReason] = useState("");
   const [adjustmentType, setAdjustmentType] = useState("ERROR_CORRECTION");
 
-  if (isError || !budget) {
+  if (!budget) {
     return (
       <Card>
         <CardHeader>
@@ -158,7 +158,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
           <p className="text-[12.5px] text-ink-secondary mb-4">Nama budget: {budget.budget_name}</p>
         )}
 
-        <div className="flex flex-wrap items-end gap-2 border-t border-border pt-4 mb-4">
+        <fieldset disabled={updating} className="min-w-0 flex flex-wrap items-end gap-2 border-t border-border pt-4 mb-4">
           <div className="flex-1 min-w-[140px]">
             <p className="text-[11.5px] text-ink-tertiary mb-1">Tipe</p>
             <Select
@@ -179,7 +179,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
               onChange={(e) => setEditing({ ...(editing ?? budget), budget_name: e.target.value })}
             />
           </div>
-          <Button variant="outline" size="sm" onClick={saveBudgetMeta} disabled={!editing || updating}>
+          <Button variant="outline" size="sm" onClick={saveBudgetMeta} disabled={!editing}>
             Simpan
           </Button>
           {editing && (
@@ -187,7 +187,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
               Batal
             </Button>
           )}
-        </div>
+        </fieldset>
 
         <div className="space-y-2.5 border-t border-border pt-5 mb-6">
           <p className="text-[13px] font-semibold mb-2">Tambah transaksi</p>
