@@ -34,8 +34,17 @@ const (
 )
 
 type AppError struct {
-	Code    ErrorCode `json:"code"`
-	Message string    `json:"message"`
+	Code    ErrorCode    `json:"code"`
+	Message string       `json:"message"`
+	Fields  []FieldError `json:"fields,omitempty"`
+}
+
+// FieldError menyebut isian yang ditolak dan aturan yang dilanggar.
+// Kalimat untuk pengguna disusun frontend.
+type FieldError struct {
+	Field string `json:"field"`
+	Rule  string `json:"rule"`
+	Param string `json:"param,omitempty"`
 }
 
 func (e *AppError) Error() string {

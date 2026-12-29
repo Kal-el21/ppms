@@ -30,7 +30,7 @@ func (h *HandoverHandler) Create(c *gin.Context) {
 
 	var req dto.CreateHandoverRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -83,7 +83,7 @@ func (h *HandoverHandler) MarkReceived(c *gin.Context) {
 
 	var req dto.MarkReceivedRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -116,7 +116,7 @@ func (h *HandoverHandler) MarkReturned(c *gin.Context) {
 
 	var req dto.MarkReturnedRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

@@ -14,9 +14,10 @@ type SuccessResponse struct {
 }
 
 type ErrorResponse struct {
-	Success bool   `json:"success"`
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Success bool                   `json:"success"`
+	Code    string                 `json:"code"`
+	Message string                 `json:"message"`
+	Fields  []apperrors.FieldError `json:"fields,omitempty"`
 }
 
 func Success(c *gin.Context, statusCode int, data interface{}, message string) {
@@ -34,6 +35,7 @@ func Error(c *gin.Context, err error) {
 			Success: false,
 			Code:    string(appErr.Code),
 			Message: appErr.Message,
+			Fields:  appErr.Fields,
 		})
 		return
 	}

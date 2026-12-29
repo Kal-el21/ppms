@@ -24,7 +24,7 @@ func NewDivisionHandler(service service.DivisionService, auditSvc auditservice.A
 func (h *DivisionHandler) Create(c *gin.Context) {
 	var req dto.CreateDivisionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -84,7 +84,7 @@ func (h *DivisionHandler) Update(c *gin.Context) {
 
 	var req dto.UpdateDivisionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

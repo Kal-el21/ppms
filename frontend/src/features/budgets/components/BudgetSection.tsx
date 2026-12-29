@@ -20,7 +20,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
   const { mutate: createBudget } = useCreateBudget(projectId);
   const { mutate: updateBudget, isPending: updating } = useUpdateBudget(projectId, budget?.id ?? 0);
   const { data: transactions } = useTransactions(projectId, budget?.id ?? 0);
-  const { mutate: createTransaction } = useCreateTransaction(projectId, budget?.id ?? 0);
+  const { mutate: createTransaction, isPending: savingTransaction } = useCreateTransaction(projectId, budget?.id ?? 0);
 
   const [allocatedInput, setAllocatedInput] = useState("");
   const [budgetType, setBudgetType] = useState("CAPEX");
@@ -91,15 +91,21 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
   }
 
   const handleAddTransaction = () => {
-    createTransaction({
-      type: txType,
-      adjustment_type: txType === "ADJUSTMENT" ? adjustmentType : undefined,
-      amount: Number(txAmount),
-      reason: txReason,
-      idempotency_key: crypto.randomUUID(),
-    });
-    setTxAmount("");
-    setTxReason("");
+    createTransaction(
+      {
+        type: txType,
+        adjustment_type: txType === "ADJUSTMENT" ? adjustmentType : undefined,
+        amount: Number(txAmount),
+        reason: txReason,
+        idempotency_key: crypto.randomUUID(),
+      },
+      {
+        onSuccess: () => {
+          setTxAmount("");
+          setTxReason("");
+        },
+      }
+    );
   };
 
   const saveBudgetMeta = () => {
@@ -219,7 +225,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
 
           <Input placeholder="Alasan (wajib untuk adjustment)" value={txReason} onChange={(e) => setTxReason(e.target.value)} />
 
-          <Button variant="primary" size="sm" onClick={handleAddTransaction}>
+          <Button variant="primary" size="sm" onClick={handleAddTransaction} disabled={savingTransaction}>
             Catat transaksi
           </Button>
         </div>

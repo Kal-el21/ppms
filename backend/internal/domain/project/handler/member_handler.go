@@ -46,7 +46,7 @@ func (h *MemberHandler) Add(c *gin.Context) {
 
 	var req dto.AddMemberRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -68,7 +68,7 @@ func (h *MemberHandler) ChangeRole(c *gin.Context) {
 
 	var req dto.ChangeMemberRoleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

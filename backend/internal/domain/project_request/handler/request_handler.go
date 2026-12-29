@@ -29,7 +29,7 @@ func isAdmin(c *gin.Context) bool {
 func (h *RequestHandler) CreateDraft(c *gin.Context) {
 	var req dto.CreateDraftRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -53,7 +53,7 @@ func (h *RequestHandler) UpdateDraft(c *gin.Context) {
 
 	var req dto.UpdateDraftRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -104,7 +104,7 @@ func (h *RequestHandler) Review(c *gin.Context) {
 
 	var req dto.ReviewRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -137,7 +137,7 @@ func (h *RequestHandler) Revise(c *gin.Context) {
 
 	var req dto.ReviseRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

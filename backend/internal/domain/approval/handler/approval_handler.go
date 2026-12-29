@@ -26,7 +26,7 @@ func NewApprovalHandler(workflowSvc service.ApprovalWorkflowService, levelSvc se
 func (h *ApprovalHandler) CreateWorkflow(c *gin.Context) {
 	var req dto.CreateWorkflowRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -74,7 +74,7 @@ func (h *ApprovalHandler) CreateLevel(c *gin.Context) {
 
 	var req dto.CreateLevelRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

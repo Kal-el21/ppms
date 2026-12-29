@@ -25,7 +25,7 @@ func NewPortfolioBudgetYearHandler(service service.PortfolioBudgetYearService, a
 func (h *PortfolioBudgetYearHandler) Create(c *gin.Context) {
 	var req dto.CreatePortfolioBudgetYearRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -83,7 +83,7 @@ func (h *PortfolioBudgetYearHandler) Update(c *gin.Context) {
 	}
 	var req dto.UpdatePortfolioBudgetYearRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

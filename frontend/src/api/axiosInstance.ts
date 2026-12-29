@@ -44,7 +44,11 @@ axiosInstance.interceptors.response.use(
     const originalRequest = error.config;
 
     if (error.response?.data?.code) {
-      error.friendlyMessage = getErrorMessage(error.response.data.code, error.response.data.message);
+      error.friendlyMessage = getErrorMessage(
+        error.response.data.code,
+        error.response.data.message,
+        error.response.data.fields
+      );
     }
 
     // Data user di sessionStorage bisa belum memuat tanda ini (login sebelum rilis),

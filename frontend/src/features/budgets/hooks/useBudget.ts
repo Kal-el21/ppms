@@ -14,10 +14,12 @@ export function useBudget(projectId: number) {
 
 export function useCreateBudget(projectId: number) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   return useMutation({
     mutationFn: (payload: { allocated_budget: number; budget_type?: any; budget_name?: string }) =>
       budgetApi.create(projectId, payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["projects", projectId, "budget"] }),
+    onError: (error: { friendlyMessage?: string }) => toast.error("Gagal membuat budget", error.friendlyMessage),
   });
 }
 
@@ -50,6 +52,7 @@ export function useTransactions(projectId: number, budgetId: number) {
 
 export function useCreateTransaction(projectId: number, budgetId: number) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   return useMutation({
     mutationFn: (payload: {
       type: string;
@@ -62,5 +65,6 @@ export function useCreateTransaction(projectId: number, budgetId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects", projectId, "budget"] });
     },
+    onError: (error: { friendlyMessage?: string }) => toast.error("Gagal mencatat transaksi", error.friendlyMessage),
   });
 }

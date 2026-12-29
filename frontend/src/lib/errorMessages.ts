@@ -22,7 +22,69 @@ export const errorMessageMap: Record<string, string> = {
   INTERNAL_ERROR: "Terjadi kesalahan pada server, silakan coba lagi.",
 };
 
-export function getErrorMessage(code?: string, fallback?: string): string {
+export interface FieldError {
+  field: string;
+  rule: string;
+  param?: string;
+}
+
+const fieldLabels: Record<string, string> = {
+  name: "Nama",
+  title: "Judul",
+  full_name: "Nama lengkap",
+  email: "Email",
+  password: "Password",
+  new_password: "Password baru",
+  old_password: "Password lama",
+  otp_code: "Kode OTP",
+  description: "Deskripsi",
+  business_goal: "Tujuan bisnis",
+  expected_outcome: "Hasil yang diharapkan",
+  category: "Kategori",
+  notes: "Catatan",
+  comment: "Komentar",
+  reason: "Alasan",
+  revision_reason: "Alasan revisi",
+  priority: "Prioritas",
+  initiation_type: "Jenis inisiasi",
+  status: "Status",
+  type: "Jenis",
+  amount: "Jumlah",
+  allocated_budget: "Alokasi budget",
+  estimated_budget: "Estimasi anggaran",
+  budget_name: "Nama budget",
+  budget_type: "Jenis budget",
+  capex_ceiling: "Pagu CAPEX",
+  opex_ceiling: "Pagu OPEX",
+  year: "Tahun",
+  level_order: "Urutan level",
+  role_required: "Role",
+  progress: "Progress",
+  user_id: "User",
+  user_ids: "Assignee",
+};
+
+const ruleMessages: Record<string, (param: string) => string> = {
+  required: () => "wajib diisi",
+  nonzero: () => "wajib diisi dan tidak boleh 0",
+  min_length: (p) => `minimal ${p} karakter`,
+  max_length: (p) => `maksimal ${p} karakter`,
+  len: (p) => `harus ${p} karakter`,
+  min: (p) => `minimal ${p}`,
+  max: (p) => `maksimal ${p}`,
+  gte: (p) => `minimal ${p}`,
+  gt: (p) => `harus lebih dari ${p}`,
+  email: () => "bukan alamat email yang benar",
+};
+
+function describeField({ field, rule, param = "" }: FieldError): string {
+  return `${fieldLabels[field] ?? field} ${ruleMessages[rule]?.(param) ?? "tidak valid"}.`;
+}
+
+export function getErrorMessage(code?: string, fallback?: string, fields?: FieldError[]): string {
+  if (fields?.length) {
+    return fields.map(describeField).join(" ");
+  }
   if (code && errorMessageMap[code]) {
     return errorMessageMap[code];
   }

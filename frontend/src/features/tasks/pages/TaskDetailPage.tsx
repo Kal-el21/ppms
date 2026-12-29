@@ -27,7 +27,7 @@ export default function TaskDetailPage() {
   const { mutate: updateTask, isPending: updating } = useUpdateTask(pId);
   const { mutate: deleteTask, isPending: deleting } = useDeleteTask(pId);
   const { mutate: assignUsers } = useAssignTaskUsers(pId);
-  const { mutate: addComment } = useAddTaskComment(pId, tId);
+  const { mutate: addComment, isPending: addingComment } = useAddTaskComment(pId, tId);
   const { data: comments } = useTaskComments(pId, tId);
 
   // Salinan task saat edit dimulai; versinya dipakai untuk mendeteksi perubahan orang lain.
@@ -93,8 +93,7 @@ export default function TaskDetailPage() {
 
   const handleAddComment = () => {
     if (!newComment.trim()) return;
-    addComment(newComment);
-    setNewComment("");
+    addComment(newComment, { onSuccess: () => setNewComment("") });
   };
 
   return (
@@ -172,7 +171,7 @@ export default function TaskDetailPage() {
 
             <div className="mt-3">
               <Input placeholder="Add comment..." value={newComment} onChange={(e) => setNewComment(e.target.value)} />
-              <div className="mt-2"><Button onClick={handleAddComment}>Add Comment</Button></div>
+              <div className="mt-2"><Button onClick={handleAddComment} disabled={addingComment}>Add Comment</Button></div>
             </div>
           </div>
         </CardContent>

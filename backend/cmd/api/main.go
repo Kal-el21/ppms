@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"reflect"
+	"strings"
 	"time"
 
 	"github.com/Kal-el21/backend/configs"
@@ -146,7 +148,13 @@ func main() {
 func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client) *gin.Engine {
 	// Gin hanya membaca tag `binding`, sedangkan semua DTO memakai tag `validate`.
 	// Tanpa baris ini tidak ada aturan DTO yang dijalankan.
-	binding.Validator.Engine().(*validator.Validate).SetTagName("validate")
+	validate := binding.Validator.Engine().(*validator.Validate)
+	validate.SetTagName("validate")
+	// Error menyebut nama isian seperti di JSON (full_name), bukan nama field Go (FullName).
+	validate.RegisterTagNameFunc(func(f reflect.StructField) string {
+		nama, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		return nama
+	})
 
 	// =========================================================================
 	// EVENT BUS

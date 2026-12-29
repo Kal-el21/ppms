@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -59,5 +60,38 @@ func TestAdjustmentNegatifMengurangiPemakaian(t *testing.T) {
 	}
 	if selisih := total() - awal; selisih != 10 {
 		t.Fatalf("pemakaian bertambah %v, harap 10", selisih)
+	}
+}
+
+// Frontend menyusun pesan dari fields; tanpa itu pengguna tidak tahu isian mana yang salah.
+func TestErrorValidasiMenyebutIsian(t *testing.T) {
+	a := uji.A
+	pm := tokenUntuk(t, a.PM)
+	project := fmt.Sprintf("/api/v1/projects/%d", a.ID)
+	transaksi := fmt.Sprintf("%s/budget/%d/transactions", project, a.BudgetID)
+
+	kasus := []struct {
+		nama, url string
+		body      any
+		harap     string
+	}{
+		{"nama kosong", project + "/milestones", map[string]any{"name": ""}, `"fields":[{"field":"name","rule":"required"}]`},
+		{"nama pendek", project + "/milestones", map[string]any{"name": "ab"}, `"fields":[{"field":"name","rule":"min_length","param":"3"}]`},
+		{"dua isian salah", project + "/tasks", map[string]any{"title": "ab", "priority": "ASAL"},
+			`"fields":[{"field":"title","rule":"min_length","param":"3"},{"field":"priority","rule":"oneof","param":"LOW MEDIUM HIGH URGENT"}]`},
+		{"jumlah nol", transaksi, map[string]any{"type": "EXPENSE", "amount": 0, "idempotency_key": uuid.NewString()}, `"fields":[{"field":"amount","rule":"nonzero"}]`},
+		{"jumlah negatif", transaksi, map[string]any{"type": "EXPENSE", "amount": -1, "idempotency_key": uuid.NewString()}, `"fields":[{"field":"amount","rule":"gt","param":"0"}]`},
+		{"adjustment tanpa alasan", transaksi, map[string]any{"type": "ADJUSTMENT", "adjustment_type": "ERROR_CORRECTION", "amount": -1, "idempotency_key": uuid.NewString()},
+			`"fields":[{"field":"reason","rule":"required"}]`},
+		{"bentuk JSON salah", project + "/milestones", map[string]any{"name": 5}, `"message":"invalid request body"`},
+	}
+	for _, k := range kasus {
+		t.Run(k.nama, func(t *testing.T) {
+			w := panggil(t, pm, http.MethodPost, k.url, k.body)
+			harapKode(t, w, http.StatusBadRequest, k.nama)
+			if !strings.Contains(w.Body.String(), k.harap) {
+				t.Fatalf("body %s, harap memuat %s", w.Body.String(), k.harap)
+			}
+		})
 	}
 }
