@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useBudget, useCreateBudget, useTransactions, useCreateTransaction, useUpdateBudget } from "../hooks/useBudget";
 import { Card, CardHeader, CardTitle, CardContent } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
@@ -20,7 +20,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
   const { mutate: createBudget } = useCreateBudget(projectId);
   const { mutate: updateBudget, isPending: updating } = useUpdateBudget(projectId, budget?.id ?? 0);
   const { data: transactions } = useTransactions(projectId, budget?.id ?? 0);
-  const { mutate: createTransaction } = useCreateTransaction(projectId, budget?.id ?? 0);
+  const { mutate: createTransaction, isPending: savingTransaction } = useCreateTransaction(projectId, budget?.id ?? 0);
 
   const [allocatedInput, setAllocatedInput] = useState("");
   const [budgetType, setBudgetType] = useState("CAPEX");
@@ -32,6 +32,9 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
   const [txAmount, setTxAmount] = useState("");
   const [txReason, setTxReason] = useState("");
   const [adjustmentType, setAdjustmentType] = useState("ERROR_CORRECTION");
+  // Kunci dipertahankan sampai isian berubah atau tersimpan. Kalau jawaban server hilang di jalan,
+  // percobaan ulang memakai kunci yang sama sehingga transaksi tidak tercatat dua kali.
+  const percobaan = useRef({ isian: "", kunci: "" });
 
   if (!budget) {
     return (
@@ -91,15 +94,26 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
   }
 
   const handleAddTransaction = () => {
-    createTransaction({
+    const payload = {
       type: txType,
       adjustment_type: txType === "ADJUSTMENT" ? adjustmentType : undefined,
       amount: Number(txAmount),
       reason: txReason,
-      idempotency_key: crypto.randomUUID(),
-    });
-    setTxAmount("");
-    setTxReason("");
+    };
+    const isian = JSON.stringify(payload);
+    if (percobaan.current.isian !== isian) {
+      percobaan.current = { isian, kunci: crypto.randomUUID() };
+    }
+    createTransaction(
+      { ...payload, idempotency_key: percobaan.current.kunci },
+      {
+        onSuccess: () => {
+          percobaan.current = { isian: "", kunci: "" };
+          setTxAmount("");
+          setTxReason("");
+        },
+      }
+    );
   };
 
   const saveBudgetMeta = () => {
@@ -219,7 +233,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
 
           <Input placeholder="Alasan (wajib untuk adjustment)" value={txReason} onChange={(e) => setTxReason(e.target.value)} />
 
-          <Button variant="primary" size="sm" onClick={handleAddTransaction}>
+          <Button variant="primary" size="sm" onClick={handleAddTransaction} disabled={savingTransaction}>
             Catat transaksi
           </Button>
         </div>

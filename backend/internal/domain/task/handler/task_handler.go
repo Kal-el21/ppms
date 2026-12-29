@@ -35,7 +35,7 @@ func (h *TaskHandler) Create(c *gin.Context) {
 
 	var req dto.CreateTaskRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -102,7 +102,7 @@ func (h *TaskHandler) Update(c *gin.Context) {
 
 	var req dto.UpdateTaskRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -137,7 +137,7 @@ func (h *TaskHandler) ChangeStatus(c *gin.Context) {
 
 	var req dto.ChangeTaskStatusRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -178,7 +178,7 @@ func (h *TaskHandler) UpdateProgress(c *gin.Context) {
 
 	var req dto.UpdateProgressRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -217,7 +217,7 @@ func (h *TaskHandler) AssignUsers(c *gin.Context) {
 
 	var req dto.AssignUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -249,7 +249,7 @@ func (h *TaskHandler) AddComment(c *gin.Context) {
 
 	var req dto.CreateCommentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

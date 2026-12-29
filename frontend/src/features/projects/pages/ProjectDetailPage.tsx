@@ -92,13 +92,13 @@ export default function ProjectDetailPage() {
 
   const { mutate: changeStatus } = useChangeProjectStatus(projectId);
   const { mutate: updateProject, isPending: savingProject } = useUpdateProject(projectId);
-  const { mutate: createMilestone } = useCreateMilestone(projectId);
+  const { mutate: createMilestone, isPending: creatingMilestone } = useCreateMilestone(projectId);
   const { mutate: changeMilestoneStatus } = useChangeMilestoneStatus(projectId);
   const { mutate: reorderMilestones } = useReorderMilestones(projectId);
   const { mutate: updateMilestone, isPending: savingMilestone } = useUpdateMilestone(projectId);
   const deleteMilestoneMutation = useDeleteMilestone(projectId);
 
-  const { mutate: createTask } = useCreateTask(projectId);
+  const { mutate: createTask, isPending: creatingTask } = useCreateTask(projectId);
   const { mutate: changeTaskStatus } = useChangeTaskStatus(projectId);
   const { mutate: updateProgress } = useUpdateTaskProgress(projectId);
   const { mutate: updateTask, isPending: savingTask } = useUpdateTask(projectId);
@@ -169,24 +169,28 @@ export default function ProjectDetailPage() {
 
   const handleCreateMilestone = () => {
     if (!milestoneForm.name.trim()) return;
-    createMilestone({
-      name: milestoneForm.name,
-      description: milestoneForm.description,
-      start_date: milestoneForm.start_date || undefined,
-      end_date: milestoneForm.end_date || undefined,
-    });
-    setMilestoneForm({ name: "", description: "", start_date: null, end_date: null });
+    createMilestone(
+      {
+        name: milestoneForm.name,
+        description: milestoneForm.description,
+        start_date: milestoneForm.start_date || undefined,
+        end_date: milestoneForm.end_date || undefined,
+      },
+      { onSuccess: () => setMilestoneForm({ name: "", description: "", start_date: null, end_date: null }) }
+    );
   };
 
   const handleCreateTask = () => {
     if (!taskForm.title.trim()) return;
-    createTask({
-      title: taskForm.title,
-      description: taskForm.description,
-      priority: taskForm.priority,
-      due_date: taskForm.due_date || undefined,
-    });
-    setTaskForm({ title: "", description: "", priority: "MEDIUM", due_date: null });
+    createTask(
+      {
+        title: taskForm.title,
+        description: taskForm.description,
+        priority: taskForm.priority,
+        due_date: taskForm.due_date || undefined,
+      },
+      { onSuccess: () => setTaskForm({ title: "", description: "", priority: "MEDIUM", due_date: null }) }
+    );
   };
 
   const startEditMilestone = (milestone: Milestone) => {
@@ -577,7 +581,7 @@ export default function ProjectDetailPage() {
                       <Input type="date" value={milestoneForm.end_date ?? ""} onChange={(e) => setMilestoneForm({ ...milestoneForm, end_date: e.target.value })} />
                     </div>
                   </div>
-                  <Button variant="primary" onClick={handleCreateMilestone}>
+                  <Button variant="primary" onClick={handleCreateMilestone} disabled={creatingMilestone}>
                     Tambah milestone
                   </Button>
 
@@ -700,7 +704,7 @@ export default function ProjectDetailPage() {
                       <Input type="date" value={taskForm.due_date ?? ""} onChange={(e) => setTaskForm({ ...taskForm, due_date: e.target.value })} />
                     </div>
                   </div>
-                  <Button variant="primary" onClick={handleCreateTask}>
+                  <Button variant="primary" onClick={handleCreateTask} disabled={creatingTask}>
                     Tambah task
                   </Button>
 

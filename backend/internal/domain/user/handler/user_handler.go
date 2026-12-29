@@ -37,7 +37,7 @@ var allowedProfilePhotoTypes = map[string]string{
 func (h *UserHandler) Create(c *gin.Context) {
 	var req dto.CreateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -113,7 +113,7 @@ func (h *UserHandler) Update(c *gin.Context) {
 
 	var req dto.UpdateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -148,7 +148,7 @@ func (h *UserHandler) AssignRole(c *gin.Context) {
 
 	var req dto.AssignRoleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -240,7 +240,7 @@ func (h *UserHandler) UpdateProfile(c *gin.Context) {
 
 	var req dto.UpdateProfileRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -307,7 +307,7 @@ func (h *UserHandler) Toggle2FA(c *gin.Context) {
 
 	var req dto.Toggle2FARequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -329,7 +329,7 @@ func (h *UserHandler) ToggleEmailNotification(c *gin.Context) {
 
 	var req dto.ToggleEmailNotificationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

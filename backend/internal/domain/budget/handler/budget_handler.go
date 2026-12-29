@@ -30,7 +30,7 @@ func (h *BudgetHandler) Create(c *gin.Context) {
 
 	var req dto.CreateBudgetRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -78,7 +78,7 @@ func (h *BudgetHandler) Update(c *gin.Context) {
 
 	var req dto.UpdateBudgetRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

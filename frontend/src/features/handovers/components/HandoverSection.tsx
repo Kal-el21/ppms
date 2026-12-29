@@ -12,7 +12,7 @@ interface HandoverSectionProps {
 
 export default function HandoverSection({ projectId }: HandoverSectionProps) {
   const { data: handovers } = useHandovers(projectId);
-  const { mutate: createHandover } = useCreateHandover(projectId);
+  const { mutate: createHandover, isPending: creating } = useCreateHandover(projectId);
   const { mutate: markReceived } = useMarkReceived(projectId);
   const { mutate: markReturned, isPending: returning } = useMarkReturned(projectId);
 
@@ -48,10 +48,10 @@ export default function HandoverSection({ projectId }: HandoverSectionProps) {
           />
           <Button
             variant="primary"
+            disabled={creating}
             onClick={() => {
               if (!description.trim()) return;
-              createHandover({ description });
-              setDescription("");
+              createHandover({ description }, { onSuccess: () => setDescription("") });
             }}
           >
             Kirim

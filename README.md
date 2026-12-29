@@ -386,7 +386,9 @@ Akses:
 
 Menghapus project (`DELETE /projects/:id`) ikut menandai milestone, task, budget, dan handover di dalamnya sebagai terhapus dalam satu transaksi, jadi dashboard, laporan, lampiran, dan pencarian tidak lagi menampilkan isinya.
 
-**Idempotency:** Kolom `budget_transactions.idempotency_key` (UNIQUE) mencegah transaksi duplikat akibat retry atau double-click. Jika key sudah ada, service mengembalikan transaksi yang ada tanpa insert baru.
+**Idempotency:** Kolom `budget_transactions.idempotency_key` (UNIQUE) mencegah transaksi duplikat akibat retry atau double-click. Jika key sudah ada di budget yang sama, service mengembalikan transaksi yang ada tanpa insert baru. Key milik budget lain ditolak dengan `DUPLICATE_ENTRY`.
+
+**Tanda jumlah transaksi:** client mengirim `EXPENSE` dan `REFUND` sebagai angka positif. `ADJUSTMENT` boleh positif (menambah pemakaian) atau negatif (mengurangi), asal bukan 0.
 
 ### 6.3 Migration
 
@@ -513,6 +515,18 @@ Production:   https://api.ppms.yourcompany.com/api/v1
 }
 ```
 
+Kalau ada isian yang ditolak, respons juga memuat `fields`. Frontend menyusun pesan untuk pengguna dari sini (`src/lib/errorMessages.ts`):
+```json
+{
+  "success": false,
+  "code": "VALIDATION_ERROR",
+  "message": "invalid input",
+  "fields": [{ "field": "name", "rule": "min_length", "param": "3" }]
+}
+```
+
+Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler memanggil `ShouldBindJSON`.
+
 ### 8.3 Error Codes
 
 | Code | HTTP Status | Deskripsi |
@@ -525,13 +539,13 @@ Production:   https://api.ppms.yourcompany.com/api/v1
 | `LAST_PM_PROTECTION` | 409 | PM terakhir tidak bisa dihapus/di-demote |
 | `INVALID_STATE_TRANSITION` | 400 | Transisi status tidak valid |
 | `NOT_FOUND` | 404 | Resource tidak ditemukan |
-| `VALIDATION_ERROR` | 400 | Data input tidak valid |
+| `VALIDATION_ERROR` | 400 | Data input tidak valid, lihat `fields` |
 | `UNAUTHORIZED` | 401 | Token tidak ada, tidak valid, atau expired. Frontend memperbarui token otomatis saat menerima 401 |
-| `CONFLICT` | 409 | Optimistic locking conflict (version mismatch) |
+| `CONFLICT` | 409 | Optimistic locking conflict (version mismatch), atau data sudah terdaftar kalau ada `fields` |
 | `RATE_LIMITED` | 429 | Terlalu banyak request |
 | `FILE_TOO_LARGE` | 400 | File melebihi 25MB |
 | `UNSUPPORTED_FILE_TYPE` | 400 | MIME type tidak diizinkan |
-| `DUPLICATE_ENTRY` | 409 | Idempotency key sudah dipakai |
+| `DUPLICATE_ENTRY` | 409 | Idempotency key sudah dipakai di budget lain |
 | `CSRF_INVALID` | 403 | Cookie `ppms_csrf_token` tidak ada atau tidak sama dengan header `X-CSRF-Token` |
 | `PASSWORD_CHANGE_REQUIRED` | 403 | User masih memakai password awal dan wajib menggantinya lewat `POST /auth/change-password` |
 | `INTERNAL_ERROR` | 500 | Server error |

@@ -90,7 +90,7 @@ func (h *NotificationHandler) GetPreferences(c *gin.Context) {
 func (h *NotificationHandler) UpdatePreference(c *gin.Context) {
 	var req dto.UpdatePreferenceRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

@@ -30,7 +30,7 @@ func (h *MilestoneHandler) Create(c *gin.Context) {
 
 	var req dto.CreateMilestoneRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -80,7 +80,7 @@ func (h *MilestoneHandler) Update(c *gin.Context) {
 
 	var req dto.UpdateMilestoneRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -115,7 +115,7 @@ func (h *MilestoneHandler) ChangeStatus(c *gin.Context) {
 
 	var req dto.ChangeMilestoneStatusRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -153,7 +153,7 @@ func (h *MilestoneHandler) Reorder(c *gin.Context) {
 
 	var req dto.ReorderMilestoneRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

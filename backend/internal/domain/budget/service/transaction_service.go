@@ -35,19 +35,19 @@ func NewTransactionService(
 //  2. Validasi ADJUSTMENT wajib adjustment_type + reason (FR-08.04, DB CHECK constraint sbg safety net kedua)
 //  3. Konvensi amount: EXPENSE disimpan sebagai POSITIVE (menambah used_budget),
 //     REFUND disimpan sebagai NEGATIVE (mengurangi used_budget),
-//     ADJUSTMENT bisa POSITIVE/NEGATIVE tergantung reason
-//     (caller/frontend mengirim amount sesuai konvensi ini; service tidak membalik sign secara implisit
-//     untuk EXPENSE/REFUND agar histori sesuai input asli dan auditable).
+//     ADJUSTMENT boleh POSITIVE (menambah) atau NEGATIVE (mengurangi).
+//     Client mengirim EXPENSE dan REFUND sebagai angka positif; service yang membalik tanda REFUND.
 //  4. Publish event budget.warning / budget.over_limit berdasarkan threshold
 func (s *transactionService) Create(budgetID uint64, createdBy uint64, req dto.CreateTransactionRequest) (*entity.BudgetTransaction, error) {
+	if req.Type != "ADJUSTMENT" && req.Amount <= 0 {
+		return nil, domainerrors.ErrAmountMustBePositive
+	}
+
 	// Idempotency check — jika key sudah pernah dipakai, kembalikan transaksi yang sudah ada
 	// alih-alih membuat duplikat (FR-17 spirit: defend against duplicate submission)
-	existing, err := s.txRepo.FindByIdempotencyKey(req.IdempotencyKey)
-	if err != nil {
-		return nil, err
-	}
-	if existing != nil {
-		return existing, nil
+	existing, err := s.cariKirimUlang(budgetID, req.IdempotencyKey)
+	if err != nil || existing != nil {
+		return existing, err
 	}
 
 	if req.Type == "ADJUSTMENT" && (req.AdjustmentType == "" || req.Reason == "") {
@@ -77,12 +77,30 @@ func (s *transactionService) Create(budgetID uint64, createdBy uint64, req dto.C
 	}
 
 	if err := s.txRepo.Create(tx); err != nil {
+		// Request kembar yang tiba bersamaan sama-sama lolos pengecekan di atas,
+		// lalu yang kalah ditolak unique constraint.
+		if existing, errCari := s.cariKirimUlang(budgetID, req.IdempotencyKey); errCari != nil || existing != nil {
+			return existing, errCari
+		}
 		return nil, err
 	}
 
 	s.checkBudgetThreshold(budgetID)
 
 	return tx, nil
+}
+
+// cariKirimUlang mengembalikan transaksi yang sudah tersimpan dengan kunci itu, atau nil kalau belum ada.
+// Kunci milik budget lain ditolak supaya transaksi budget itu tidak ikut terkirim.
+func (s *transactionService) cariKirimUlang(budgetID uint64, key string) (*entity.BudgetTransaction, error) {
+	existing, err := s.txRepo.FindByIdempotencyKey(key)
+	if err != nil || existing == nil {
+		return nil, err
+	}
+	if existing.BudgetID != budgetID {
+		return nil, domainerrors.ErrDuplicateTransaction
+	}
+	return existing, nil
 }
 
 func (s *transactionService) checkBudgetThreshold(budgetID uint64) {

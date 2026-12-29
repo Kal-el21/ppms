@@ -112,7 +112,7 @@ func (h *ProjectHandler) Update(c *gin.Context) {
 
 	var req dto.UpdateProjectRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -134,7 +134,7 @@ func (h *ProjectHandler) ChangeStatus(c *gin.Context) {
 
 	var req dto.ChangeStatusRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -184,7 +184,7 @@ func (h *ProjectHandler) Delete(c *gin.Context) {
 func (h *ProjectHandler) CreateDirect(c *gin.Context) {
 	var req dto.CreateProjectDirectRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 

@@ -104,19 +104,27 @@ export default function DivisionsPage() {
         subtitle={`${divisions.length} divisi terdaftar`}
         actions={
           isAdmin ? (
-            <BulkActionsDropdown
-              selectedCount={selectedCount}
-              onEdit={
-                selectedCount === 1
-                  ? () => {
-                      const id = Array.from(selectedIds)[0];
-                      const division = divisions.find((d) => d.id === id);
-                      if (division) handleEdit(division.id, division.name, division.description || "");
-                    }
-                  : undefined
-              }
-              onDelete={handleBulkDelete}
-            />
+            <>
+              <BulkActionsDropdown
+                selectedCount={selectedCount}
+                onEdit={
+                  selectedCount === 1
+                    ? () => {
+                        const id = Array.from(selectedIds)[0];
+                        const division = divisions.find((d) => d.id === id);
+                        if (division) handleEdit(division.id, division.name, division.description || "");
+                      }
+                    : undefined
+                }
+                onDelete={handleBulkDelete}
+              />
+              <Button variant="primary" onClick={() => setShowForm(true)}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Tambah divisi
+              </Button>
+            </>
           ) : undefined
         }
       />

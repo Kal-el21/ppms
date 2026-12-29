@@ -23,7 +23,7 @@ func NewReportingHandler(service service.ReportingService) *ReportingHandler {
 func (h *ReportingHandler) Generate(c *gin.Context) {
 	var req dto.GenerateReportRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
@@ -42,7 +42,7 @@ func (h *ReportingHandler) GenerateForProject(c *gin.Context) {
 
 	var req dto.GenerateReportRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, err.Error()))
+		response.Error(c, apperrors.FromBind(err))
 		return
 	}
 
