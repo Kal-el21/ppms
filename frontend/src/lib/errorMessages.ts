@@ -61,6 +61,7 @@ const fieldLabels: Record<string, string> = {
   role_required: "Role",
   progress: "Progress",
   user_id: "User",
+  budget: "Budget",
   user_ids: "Assignee",
 };
 
@@ -74,6 +75,7 @@ const ruleMessages: Record<string, (param: string) => string> = {
   max: (p) => `maksimal ${p}`,
   gte: (p) => `minimal ${p}`,
   gt: (p) => `harus lebih dari ${p}`,
+  unique: () => "sudah terdaftar",
   email: () => "bukan alamat email yang benar",
 };
 

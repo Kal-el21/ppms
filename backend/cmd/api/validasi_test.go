@@ -95,3 +95,30 @@ func TestErrorValidasiMenyebutIsian(t *testing.T) {
 		})
 	}
 }
+
+// Tanpa fields, frontend menampilkan pesan "data sudah diubah orang lain" untuk semua CONFLICT.
+func TestDataYangSudahAdaMenyebutIsian(t *testing.T) {
+	admin, a := tokenUntuk(t, uji.Admin), uji.A
+	divisi := map[string]any{"name": "Divisi " + uuid.NewString()}
+	harapKode(t, panggil(t, admin, http.MethodPost, "/api/v1/divisions", divisi), http.StatusCreated, "divisi pertama")
+	var email string
+	dbTes.Raw("SELECT email FROM users WHERE id = ?", uji.Admin.ID).Scan(&email)
+
+	for _, k := range []struct {
+		nama, url, isian string
+		body             map[string]any
+	}{
+		{"nama divisi", "/api/v1/divisions", "name", divisi},
+		{"email user", "/api/v1/users", "email", map[string]any{"full_name": "Uji", "email": email, "password": passwordUji, "system_role": "USER"}},
+		{"anggota project", fmt.Sprintf("/api/v1/projects/%d/members", a.ID), "user_id", map[string]any{"user_id": a.Member.ID, "project_role": "MEMBER"}},
+		{"budget project", fmt.Sprintf("/api/v1/projects/%d/budget", a.ID), "budget", map[string]any{"allocated_budget": 100}},
+	} {
+		t.Run(k.nama, func(t *testing.T) {
+			w := panggil(t, admin, http.MethodPost, k.url, k.body)
+			harapKode(t, w, http.StatusConflict, k.nama)
+			if harap := fmt.Sprintf(`"fields":[{"field":%q,"rule":"unique"}]`, k.isian); !strings.Contains(w.Body.String(), harap) {
+				t.Fatalf("body %s, harap memuat %s", w.Body.String(), harap)
+			}
+		})
+	}
+}

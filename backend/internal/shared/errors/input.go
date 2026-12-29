@@ -7,9 +7,9 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
-// NewField membuat error validasi untuk satu isian.
-func NewField(field, rule, param, message string) *AppError {
-	return &AppError{Code: ErrValidation, Message: message, Fields: []FieldError{{Field: field, Rule: rule, Param: param}}}
+// NewField membuat error yang menunjuk satu isian.
+func NewField(code ErrorCode, field, rule, param, message string) *AppError {
+	return &AppError{Code: code, Message: message, Fields: []FieldError{{Field: field, Rule: rule, Param: param}}}
 }
 
 // FromBind mengubah error ShouldBindJSON menjadi daftar isian yang salah,
