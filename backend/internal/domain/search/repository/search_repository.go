@@ -24,7 +24,7 @@ func NewSearchRepository(db *gorm.DB) SearchRepository {
 }
 
 func (r *searchRepository) SearchProjects(query string, userID uint64, isAdmin bool, limit int) ([]dto.SearchResult, error) {
-	var results []dto.SearchResult
+	results := []dto.SearchResult{} // bukan nil, supaya tanpa hasil tetap [] di JSON
 
 	q := r.db.Table("projects").
 		Select("'PROJECT' as entity_type, projects.id as entity_id, projects.name as title, projects.description as snippet").
@@ -47,10 +47,10 @@ func (r *searchRepository) SearchProjects(query string, userID uint64, isAdmin b
 }
 
 func (r *searchRepository) SearchTasks(query string, userID uint64, isAdmin bool, limit int) ([]dto.SearchResult, error) {
-	var results []dto.SearchResult
+	results := []dto.SearchResult{} // bukan nil, supaya tanpa hasil tetap [] di JSON
 
 	q := r.db.Table("tasks").
-		Select("'TASK' as entity_type, tasks.id as entity_id, tasks.title as title, tasks.description as snippet").
+		Select("'TASK' as entity_type, tasks.id as entity_id, tasks.project_id as project_id, tasks.title as title, tasks.description as snippet").
 		Joins("JOIN projects ON projects.id = tasks.project_id AND projects.deleted_at IS NULL").
 		Where("tasks.title % ? AND tasks.deleted_at IS NULL", query).
 		Order(clause.OrderBy{
@@ -71,7 +71,7 @@ func (r *searchRepository) SearchTasks(query string, userID uint64, isAdmin bool
 }
 
 func (r *searchRepository) SearchRequests(query string, userID uint64, isAdmin bool, limit int) ([]dto.SearchResult, error) {
-	var results []dto.SearchResult
+	results := []dto.SearchResult{} // bukan nil, supaya tanpa hasil tetap [] di JSON
 
 	q := r.db.Table("project_requests").
 		Select("'PROJECT_REQUEST' as entity_type, project_requests.id as entity_id, project_requests.title as title, project_requests.description as snippet").

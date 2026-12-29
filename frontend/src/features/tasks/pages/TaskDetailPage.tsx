@@ -9,6 +9,7 @@ import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge
 import { EmptyState } from "../../../components/shared/EmptyState";
 import { CardSkeleton } from "../../../components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import type { Task } from "../types";
 
 const notFoundIcon = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -29,9 +30,10 @@ export default function TaskDetailPage() {
   const { mutate: addComment } = useAddTaskComment(pId, tId);
   const { data: comments } = useTaskComments(pId, tId);
 
-  const [editMode, setEditMode] = useState(false);
-  const [title, setTitle] = useState(task?.title || "");
-  const [description, setDescription] = useState(task?.description || "");
+  // Salinan task saat edit dimulai; versinya dipakai untuk mendeteksi perubahan orang lain.
+  const [editing, setEditing] = useState<Task | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [assigneeInput, setAssigneeInput] = useState("");
   const [newComment, setNewComment] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -47,9 +49,30 @@ export default function TaskDetailPage() {
     );
   }
 
+  const startEdit = () => {
+    setTitle(task.title);
+    setDescription(task.description || "");
+    setEditing(task);
+  };
+
   const handleSave = () => {
-    updateTask({ taskId: tId, payload: { title, description, version: task.version } });
-    setEditMode(false);
+    if (!editing || !title.trim()) return;
+    // Backend mengganti semua field task, jadi field yang tidak diedit di sini ikut dikirim.
+    updateTask(
+      {
+        taskId: tId,
+        payload: {
+          title,
+          description,
+          priority: editing.priority,
+          milestone_id: editing.milestone_id,
+          start_date: editing.start_date,
+          due_date: editing.due_date,
+          version: editing.version,
+        },
+      },
+      { onSuccess: () => setEditing(null) }
+    );
   };
 
   const handleDelete = () => {
@@ -83,7 +106,7 @@ export default function TaskDetailPage() {
       <Card>
         <CardHeader><CardTitle>Details</CardTitle></CardHeader>
         <CardContent>
-          {!editMode ? (
+          {!editing ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge color={getStatusColor(task.status)}>{task.status}</StatusBadge>
@@ -112,13 +135,13 @@ export default function TaskDetailPage() {
               </div>
               <div className="flex gap-2">
                 <Button onClick={handleSave} disabled={updating}>Save</Button>
-                <Button variant="outline" onClick={() => setEditMode(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
               </div>
             </div>
           )}
 
           <div className="mt-4 flex gap-2">
-            <Button onClick={() => setEditMode((s) => !s)}>{editMode ? "Close" : "Edit Task"}</Button>
+            <Button onClick={() => (editing ? setEditing(null) : startEdit())}>{editing ? "Close" : "Edit Task"}</Button>
             <Button variant="danger" onClick={handleDelete} disabled={deleting}>Delete</Button>
           </div>
         </CardContent>
@@ -138,10 +161,10 @@ export default function TaskDetailPage() {
         <CardHeader><CardTitle>Comments</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">
-            {(comments?.data || []).map((c: any) => (
+            {(comments?.data || []).map((c) => (
               <div key={c.id} className="border-b border-border pb-2">
                 <p className="text-[12.5px] text-ink-primary m-0">
-                  <strong>{c.user.full_name}</strong> — {new Date(c.created_at).toLocaleString()}
+                  <strong>{c.user_name}</strong> — {new Date(c.created_at).toLocaleString()}
                 </p>
                 <p className="text-[13px] text-ink-secondary m-0 mt-0.5">{c.comment}</p>
               </div>

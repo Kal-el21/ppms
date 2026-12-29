@@ -1,6 +1,6 @@
 import axiosInstance from "../../../api/axiosInstance";
 import type { ApiResponse } from "../../../types";
-import type { Task } from "../types";
+import type { Task, TaskComment } from "../types";
 import type { CreateTaskPayload } from "../hooks/useTasks";
 
 export const taskApi = {
@@ -64,7 +64,7 @@ export const taskApi = {
       { params: { page, limit } }
     );
     return res.data as {
-      data: any[];
+      data: TaskComment[];
       meta: { page: number; limit: number; total: number };
     };
   },
