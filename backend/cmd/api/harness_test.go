@@ -137,9 +137,14 @@ func siapkan() error {
 	}
 	dbTes = db
 
-	// MinIO tiruan yang selalu menjawab kosong, supaya tes hapus lampiran tidak
-	// menunggu koneksi. Tes yang benar-benar mengunggah berkas butuh MinIO asli.
-	tiruan := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	// MinIO tiruan yang menerima semua permintaan tanpa menyimpan apa pun.
+	tiruan := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		io.WriteString(w, "<LocationConstraint></LocationConstraint>")
+	}))
 	cfg.MinioEndpoint, cfg.MinioUseSSL = tiruan.Listener.Addr().String(), false
 	minio, err := minioclient.NewClient(cfg)
 	if err != nil {

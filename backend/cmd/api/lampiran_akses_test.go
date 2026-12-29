@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	attachmententity "github.com/Kal-el21/backend/internal/domain/attachment/entity"
@@ -14,18 +16,23 @@ import (
 )
 
 // unggah mengirim berkas berjenis tidak didukung. Yang berhak mendapat 400 karena
-// jenis berkasnya, yang tidak berhak ditolak lebih dulu, jadi MinIO tidak dibutuhkan.
+// jenis berkasnya, yang tidak berhak ditolak lebih dulu.
 func unggah(t *testing.T, u userUji, tipe string, id uint64) *httptest.ResponseRecorder {
+	t.Helper()
+	return unggahIsi(t, u, tipe, id, "\x1f\x8b\x08uji")
+}
+
+func unggahIsi(t *testing.T, u userUji, tipe string, id uint64, berkas string) *httptest.ResponseRecorder {
 	t.Helper()
 	var isi bytes.Buffer
 	form := multipart.NewWriter(&isi)
 	form.WriteField("entity_type", tipe)
 	form.WriteField("entity_id", fmt.Sprint(id))
-	f, err := form.CreateFormFile("file", "uji.gz")
+	f, err := form.CreateFormFile("file", "uji")
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.Write([]byte("\x1f\x8b\x08uji"))
+	io.WriteString(f, berkas)
 	form.Close()
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/attachments", &isi)
@@ -113,4 +120,44 @@ func TestLampiranRequestTerkunciSetelahDiputuskan(t *testing.T) {
 	harapKode(t, unggah(t, uji.A.PM, "PROJECT_REQUEST", id), http.StatusForbidden, "unggah oleh bukan pemilik")
 	harapKode(t, hapusLampiran(t, uji.User, lampiranUji(t, "PROJECT_REQUEST", id, uji.User.ID)), http.StatusOK, "hapus sebelum diputuskan")
 	harapKode(t, unggah(t, uji.Admin, "PROJECT_REQUEST", 999999), http.StatusNotFound, "unggah ke request yang tidak ada")
+}
+
+// Keputusan yang masuk tepat di antara pengecekan dan penyimpanan tetap mengunci lampiran.
+func TestLampiranRequestTerkunciSaatDiputuskanBersamaan(t *testing.T) {
+	jumlah := func(id uint64) (n int64) {
+		dbTes.Table("attachments").Where("entity_type = 'PROJECT_REQUEST' AND entity_id = ? AND deleted_at IS NULL", id).Count(&n)
+		return n
+	}
+	for nama, aksi := range map[string]func(id uint64, path string) *httptest.ResponseRecorder{
+		"unggah": func(id uint64, _ string) *httptest.ResponseRecorder {
+			return unggahIsi(t, uji.User, "PROJECT_REQUEST", id, "berkas teks")
+		},
+		"hapus": func(_ uint64, path string) *httptest.ResponseRecorder { return hapusLampiran(t, uji.User, path) },
+	} {
+		t.Run(nama, func(t *testing.T) {
+			id := requestUji(t, requestentity.StatusUnderReview)
+			path := lampiranUji(t, "PROJECT_REQUEST", id, uji.User.ID)
+			putusan := dbTes.Begin()
+			defer putusan.Rollback()
+			if err := putusan.Exec("UPDATE project_requests SET status = 'APPROVED' WHERE id = ?", id).Error; err != nil {
+				t.Fatal(err)
+			}
+			var w *httptest.ResponseRecorder
+			var wg sync.WaitGroup
+			wg.Go(func() { w = aksi(id, path) })
+			menunggu := tungguTertahan(1)
+			putusan.Commit()
+			wg.Wait()
+			if menunggu < 1 {
+				t.Errorf("%s tidak menunggu keputusan yang sedang disimpan", nama)
+			}
+			harapIsi(t, w, http.StatusBadRequest, "INVALID_STATE_TRANSITION", nama)
+			if n := jumlah(id); n != 1 {
+				t.Errorf("lampiran = %d, harap tetap 1", n)
+			}
+		})
+	}
+
+	id := requestUji(t, requestentity.StatusUnderReview)
+	harapKode(t, unggahIsi(t, uji.User, "PROJECT_REQUEST", id, "berkas teks"), http.StatusCreated, "unggah biasa")
 }

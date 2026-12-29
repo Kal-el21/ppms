@@ -148,6 +148,7 @@ func (s *attachmentService) Upload(ctx context.Context, file *multipart.FileHead
 	}
 
 	if err := s.repo.Create(attachment); err != nil {
+		_ = s.minioClient.Delete(context.WithoutCancel(ctx), objectName)
 		return nil, err
 	}
 
@@ -211,9 +212,11 @@ func (s *attachmentService) Delete(id uint64, deletedBy uint64, isAdmin bool) er
 		return domainerrors.ErrNotUploader
 	}
 
-	if err := s.minioClient.Delete(context.Background(), attachment.FilePath); err != nil {
-		_ = err
+	// Berkas dihapus setelah database, supaya penghapusan yang ditolak tidak
+	// meninggalkan lampiran tanpa berkas.
+	if err := s.repo.Delete(attachment, deletedBy); err != nil {
+		return err
 	}
-
-	return s.repo.Delete(id, deletedBy)
+	_ = s.minioClient.Delete(context.Background(), attachment.FilePath)
+	return nil
 }
