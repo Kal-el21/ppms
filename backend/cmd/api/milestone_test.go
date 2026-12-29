@@ -96,7 +96,7 @@ func TestUrutanMilestoneBersamaanTidakSalingMengunci(t *testing.T) {
 	menunggu := tungguTertahan(2)
 	kunci.Rollback()
 	wg.Wait()
-	if menunggu != 2 {
+	if menunggu < 2 {
 		t.Fatalf("hanya %d dari 2 permintaan yang sempat bertabrakan", menunggu)
 	}
 	if kode[0] != http.StatusOK || kode[1] != http.StatusOK {

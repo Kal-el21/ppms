@@ -67,7 +67,7 @@ func TestApprovalBatalKalauProjectGagalDibuat(t *testing.T) {
 	menunggu := tungguTertahan(1)
 	lain.Commit()
 	wg.Wait()
-	if menunggu != 1 {
+	if menunggu < 1 {
 		t.Fatalf("approval tidak sempat bertabrakan")
 	}
 	if w.Code < 400 {
@@ -118,7 +118,7 @@ func TestProjectBersamaanMendapatKodeBerbeda(t *testing.T) {
 	menunggu := tungguTertahan(len(aksi))
 	kunci.Rollback()
 	wg.Wait()
-	if menunggu != len(aksi) {
+	if menunggu < len(aksi) { // proses latar tes lain bisa ikut terhitung
 		t.Fatalf("hanya %d dari %d permintaan yang sempat bertabrakan", menunggu, len(aksi))
 	}
 	for i, w := range hasil {
