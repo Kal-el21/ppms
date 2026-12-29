@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"time"
 
 	"github.com/Kal-el21/backend/internal/domain/task/dto"
 	"github.com/Kal-el21/backend/internal/domain/task/entity"
@@ -69,8 +70,18 @@ func (s *taskService) Create(projectID uint64, createdBy uint64, req dto.CreateT
 		Name: "task.created",
 		Data: map[string]interface{}{"task_id": task.ID, "title": task.Title, "project_id": projectID},
 	})
+	s.progressChanged(task)
 
 	return task, nil
+}
+
+// progressChanged memicu hitung ulang health, karena progress milestone dan project
+// bergantung pada task-nya.
+func (s *taskService) progressChanged(task *entity.Task) {
+	s.eventBus.Publish(events.Event{
+		Name: "task.progress_updated",
+		Data: map[string]interface{}{"task_id": task.ID, "project_id": task.ProjectID},
+	})
 }
 
 func (s *taskService) checkMilestone(milestoneID *uint64, projectID uint64) error {
@@ -171,6 +182,8 @@ func (s *taskService) Update(id uint64, req dto.UpdateTaskRequest) (*entity.Task
 		return nil, domainerrors.ErrVersionMismatch
 	}
 
+	s.progressChanged(task)
+
 	return s.repo.FindByID(id)
 }
 
@@ -198,6 +211,11 @@ func (s *taskService) ChangeStatus(id uint64, userID uint64, isAssignedOnly bool
 	}
 
 	task.Status = newStatus
+	if newStatus == entity.StatusDone {
+		now := time.Now()
+		task.Progress = 100
+		task.CompletedAt = &now
+	}
 
 	rows, err := s.repo.UpdateWithVersionCheck(task, req.Version)
 	if err != nil {
@@ -210,16 +228,17 @@ func (s *taskService) ChangeStatus(id uint64, userID uint64, isAssignedOnly bool
 	if newStatus == entity.StatusDone {
 		s.eventBus.Publish(events.Event{
 			Name: "task.completed",
-			Data: map[string]interface{}{"task_id": task.ID, "title": task.Title},
+			Data: map[string]interface{}{"task_id": task.ID, "title": task.Title, "project_id": task.ProjectID},
 		})
 	}
+	s.progressChanged(task)
 
 	return s.repo.FindByID(id)
 }
 
 // UpdateProgress: sama seperti ChangeStatus, MEMBER hanya bisa update task yang assigned ke dirinya.
 func (s *taskService) UpdateProgress(id uint64, userID uint64, isAssignedOnly bool, req dto.UpdateProgressRequest) (*entity.Task, error) {
-	_, err := s.GetByID(id)
+	task, err := s.GetByID(id)
 	if err != nil {
 		return nil, err
 	}
@@ -237,6 +256,9 @@ func (s *taskService) UpdateProgress(id uint64, userID uint64, isAssignedOnly bo
 	if req.Progress < 0 || req.Progress > 100 {
 		return nil, domainerrors.ErrInvalidProgress
 	}
+	if task.Status == entity.StatusDone && req.Progress != 100 {
+		return nil, domainerrors.ErrDoneProgress
+	}
 
 	rows, err := s.repo.UpdateProgressWithVersionCheck(id, req.Progress, req.Version)
 	if err != nil {
@@ -251,11 +273,7 @@ func (s *taskService) UpdateProgress(id uint64, userID uint64, isAssignedOnly bo
 		return nil, err
 	}
 
-	// Progress milestone (dan project) bergantung pada progress task.
-	s.eventBus.Publish(events.Event{
-		Name: "task.progress_updated",
-		Data: map[string]interface{}{"task_id": updated.ID, "project_id": updated.ProjectID},
-	})
+	s.progressChanged(updated)
 
 	return updated, nil
 }
@@ -299,11 +317,15 @@ func (s *taskService) GetComments(taskID uint64, page, limit int) ([]entity.Task
 }
 
 func (s *taskService) Delete(id uint64, deletedBy uint64) error {
-	_, err := s.GetByID(id)
+	task, err := s.GetByID(id)
 	if err != nil {
 		return err
 	}
-	return s.repo.Delete(id, deletedBy)
+	if err := s.repo.Delete(id, deletedBy); err != nil {
+		return err
+	}
+	s.progressChanged(task)
+	return nil
 }
 
 // GetAverageProgressByMilestone mengimplementasikan TaskProgressProvider

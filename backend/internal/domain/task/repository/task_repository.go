@@ -71,6 +71,8 @@ func (r *taskRepository) UpdateWithVersionCheck(task *entity.Task, expectedVersi
 			"description":  task.Description,
 			"priority":     task.Priority,
 			"status":       task.Status,
+			"progress":     task.Progress,
+			"completed_at": task.CompletedAt,
 			"milestone_id": task.MilestoneID,
 			"start_date":   task.StartDate,
 			"due_date":     task.DueDate,

@@ -59,7 +59,8 @@ export function useChangeTaskStatus(projectId: number) {
       version: number;
     }) => taskApi.changeStatus(projectId, taskId, status, version),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "tasks"] });
+      // Progress milestone dan project ikut berubah.
+      queryClient.invalidateQueries({ queryKey: ["projects", projectId] });
     },
     onError: (error: any) => {
       toast.error("Gagal mengubah status task", error?.friendlyMessage);
@@ -81,7 +82,8 @@ export function useUpdateTaskProgress(projectId: number) {
       version: number;
     }) => taskApi.updateProgress(projectId, taskId, progress, version),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects", projectId, "tasks"] });
+      // Progress milestone dan project ikut berubah.
+      queryClient.invalidateQueries({ queryKey: ["projects", projectId] });
     },
     onError: (error: any) => {
       toast.error("Gagal mengubah progress", error?.friendlyMessage);

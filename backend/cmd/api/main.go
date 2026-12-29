@@ -361,7 +361,6 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 	eventBus.Subscribe("project.created", recalcHealth)
 	eventBus.Subscribe("milestone.updated", recalcHealth)
 	eventBus.Subscribe("task.progress_updated", recalcHealth)
-	eventBus.Subscribe("task.completed", recalcHealth)
 
 	go func() {
 		ticker := time.NewTicker(1 * time.Hour)
@@ -369,6 +368,10 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 		dueSoonNotified := make(map[uint64]time.Time)
 		for range ticker.C {
 			now := time.Now()
+
+			if err := projectSvc.RecalculateRunningHealth(); err != nil {
+				logger.Log.Error().Err(err).Msg("scheduler: failed to recalculate project health")
+			}
 
 			overdueTasks, err := taskRepository.FindOverdue()
 			if err != nil {

@@ -28,6 +28,7 @@ type ProjectService interface {
 	CalculateProgress(id uint64) (float64, error)
 	CalculateHealth(project *entity.Project, progress float64) string
 	RecalculateHealth(projectID uint64) error
+	RecalculateRunningHealth() error
 }
 
 type projectService struct {
@@ -222,6 +223,16 @@ func (s *projectService) RecalculateHealth(projectID uint64) error {
 
 	health := calculateProjectHealth(project, progress, time.Now())
 	return s.repo.UpdateHealth(projectID, health)
+}
+
+// RecalculateRunningHealth menghitung ulang semua project berjalan, karena project bisa melewati
+// tenggat tanpa ada data yang diubah. Kegagalan satu project tidak menghentikan yang lain.
+func (s *projectService) RecalculateRunningHealth() error {
+	ids, err := s.repo.FindRunningIDs()
+	for _, id := range ids {
+		err = errors.Join(err, s.RecalculateHealth(id))
+	}
+	return err
 }
 
 // Delete melakukan soft delete. Project yang sudah dihapus sudah ditolak

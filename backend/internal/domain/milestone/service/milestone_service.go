@@ -39,6 +39,14 @@ func NewMilestoneService(repo repository.MilestoneRepository, taskProvider TaskP
 	return &milestoneService{repo: repo, taskProvider: taskProvider, eventBus: eventBus}
 }
 
+// progressChanged memicu hitung ulang health, karena progress project bergantung pada milestone.
+func (s *milestoneService) progressChanged(projectID uint64) {
+	s.eventBus.Publish(events.Event{
+		Name: "milestone.updated",
+		Data: map[string]interface{}{"project_id": projectID},
+	})
+}
+
 func (s *milestoneService) Create(projectID uint64, req dto.CreateMilestoneRequest) (*entity.Milestone, error) {
 	existing, _ := s.repo.FindByProjectID(projectID)
 
@@ -55,6 +63,8 @@ func (s *milestoneService) Create(projectID uint64, req dto.CreateMilestoneReque
 	if err := s.repo.Create(milestone); err != nil {
 		return nil, err
 	}
+
+	s.progressChanged(projectID)
 
 	return milestone, nil
 }
@@ -120,11 +130,7 @@ func (s *milestoneService) Update(id uint64, req dto.UpdateMilestoneRequest) (*e
 		return nil, err
 	}
 
-	// Progress project bergantung pada milestone → picu recalc health.
-	s.eventBus.Publish(events.Event{
-		Name: "milestone.updated",
-		Data: map[string]interface{}{"project_id": updated.ProjectID},
-	})
+	s.progressChanged(updated.ProjectID)
 
 	return updated, nil
 }
@@ -167,11 +173,7 @@ func (s *milestoneService) ChangeStatus(id uint64, req dto.ChangeMilestoneStatus
 		})
 	}
 
-	// Progress project bergantung pada milestone → picu recalc health.
-	s.eventBus.Publish(events.Event{
-		Name: "milestone.updated",
-		Data: map[string]interface{}{"project_id": updated.ProjectID},
-	})
+	s.progressChanged(updated.ProjectID)
 
 	return updated, nil
 }
@@ -185,11 +187,15 @@ func (s *milestoneService) Reorder(projectID uint64, req dto.ReorderMilestoneReq
 }
 
 func (s *milestoneService) Delete(id uint64, deletedBy uint64) error {
-	_, err := s.GetByID(id)
+	milestone, err := s.GetByID(id)
 	if err != nil {
 		return err
 	}
-	return s.repo.Delete(id, deletedBy)
+	if err := s.repo.Delete(id, deletedBy); err != nil {
+		return err
+	}
+	s.progressChanged(milestone.ProjectID)
+	return nil
 }
 
 // GetAverageProgressByProject mengimplementasikan MilestoneProgressProvider

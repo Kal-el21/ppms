@@ -47,6 +47,7 @@ type ProjectRepository interface {
 	FindByMemberUserID(userID uint64, page, limit int) ([]entity.Project, int64, error)
 	FindWithFilters(filter ProjectListFilter) ([]ProjectListRow, int64, error)
 	FindDeadlineProjects(window string, now time.Time) ([]ProjectDeadlineRow, error)
+	FindRunningIDs() ([]uint64, error)
 	UpdateHealth(projectID uint64, health string) error
 	UpdateWithVersionCheck(project *entity.Project, expectedVersion int) (int64, error)
 	Delete(id uint64, deletedBy uint64) error
@@ -220,10 +221,20 @@ func startOfDay(value time.Time) time.Time {
 	return time.Date(year, month, day, 0, 0, 0, 0, value.Location())
 }
 
-// UpdateHealth menyimpan hasil perhitungan kesehatan project.
+// FindRunningIDs mengambil project yang belum selesai dan belum dibatalkan.
+func (r *projectRepository) FindRunningIDs() ([]uint64, error) {
+	var ids []uint64
+	err := r.db.Model(&entity.Project{}).
+		Where("deleted_at IS NULL AND status NOT IN ?", []entity.ProjectStatus{entity.ProjectCompleted, entity.ProjectCancelled}).
+		Pluck("id", &ids).Error
+	return ids, err
+}
+
+// UpdateHealth menyimpan hasil perhitungan kesehatan project. Nilai yang sama tidak ditulis ulang,
+// supaya hitung ulang berkala tidak mengubah updated_at semua project.
 func (r *projectRepository) UpdateHealth(projectID uint64, health string) error {
 	return r.db.Model(&entity.Project{}).
-		Where("id = ?", projectID).
+		Where("id = ? AND health IS DISTINCT FROM ?", projectID, health).
 		Update("health", health).Error
 }
 
