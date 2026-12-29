@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useBudget, useCreateBudget, useTransactions, useCreateTransaction, useUpdateBudget } from "../hooks/useBudget";
 import { Card, CardHeader, CardTitle, CardContent } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
@@ -32,6 +32,9 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
   const [txAmount, setTxAmount] = useState("");
   const [txReason, setTxReason] = useState("");
   const [adjustmentType, setAdjustmentType] = useState("ERROR_CORRECTION");
+  // Kunci dipertahankan sampai isian berubah atau tersimpan. Kalau jawaban server hilang di jalan,
+  // percobaan ulang memakai kunci yang sama sehingga transaksi tidak tercatat dua kali.
+  const percobaan = useRef({ isian: "", kunci: "" });
 
   if (!budget) {
     return (
@@ -91,16 +94,21 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
   }
 
   const handleAddTransaction = () => {
+    const payload = {
+      type: txType,
+      adjustment_type: txType === "ADJUSTMENT" ? adjustmentType : undefined,
+      amount: Number(txAmount),
+      reason: txReason,
+    };
+    const isian = JSON.stringify(payload);
+    if (percobaan.current.isian !== isian) {
+      percobaan.current = { isian, kunci: crypto.randomUUID() };
+    }
     createTransaction(
-      {
-        type: txType,
-        adjustment_type: txType === "ADJUSTMENT" ? adjustmentType : undefined,
-        amount: Number(txAmount),
-        reason: txReason,
-        idempotency_key: crypto.randomUUID(),
-      },
+      { ...payload, idempotency_key: percobaan.current.kunci },
       {
         onSuccess: () => {
+          percobaan.current = { isian: "", kunci: "" };
           setTxAmount("");
           setTxReason("");
         },
