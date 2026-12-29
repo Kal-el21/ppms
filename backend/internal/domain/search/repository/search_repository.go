@@ -24,7 +24,7 @@ func NewSearchRepository(db *gorm.DB) SearchRepository {
 }
 
 func (r *searchRepository) SearchProjects(query string, userID uint64, isAdmin bool, limit int) ([]dto.SearchResult, error) {
-	var results []dto.SearchResult
+	results := []dto.SearchResult{} // bukan nil, supaya tanpa hasil tetap [] di JSON
 
 	q := r.db.Table("projects").
 		Select("'PROJECT' as entity_type, projects.id as entity_id, projects.name as title, projects.description as snippet").
@@ -47,7 +47,7 @@ func (r *searchRepository) SearchProjects(query string, userID uint64, isAdmin b
 }
 
 func (r *searchRepository) SearchTasks(query string, userID uint64, isAdmin bool, limit int) ([]dto.SearchResult, error) {
-	var results []dto.SearchResult
+	results := []dto.SearchResult{} // bukan nil, supaya tanpa hasil tetap [] di JSON
 
 	q := r.db.Table("tasks").
 		Select("'TASK' as entity_type, tasks.id as entity_id, tasks.title as title, tasks.description as snippet").
@@ -71,7 +71,7 @@ func (r *searchRepository) SearchTasks(query string, userID uint64, isAdmin bool
 }
 
 func (r *searchRepository) SearchRequests(query string, userID uint64, isAdmin bool, limit int) ([]dto.SearchResult, error) {
-	var results []dto.SearchResult
+	results := []dto.SearchResult{} // bukan nil, supaya tanpa hasil tetap [] di JSON
 
 	q := r.db.Table("project_requests").
 		Select("'PROJECT_REQUEST' as entity_type, project_requests.id as entity_id, project_requests.title as title, project_requests.description as snippet").
