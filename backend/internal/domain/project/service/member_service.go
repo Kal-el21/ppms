@@ -33,11 +33,11 @@ func (s *memberService) AddMember(projectID uint64, actorIsAdmin bool, actorID u
 		return nil, domainerrors.ErrCannotAppointPM
 	}
 
-	aktif, err := s.repo.UserAktif(req.UserID)
+	cocok, err := s.repo.UserCocok(req.UserID, role)
 	if err != nil {
 		return nil, err
 	}
-	if !aktif {
+	if !cocok {
 		return nil, domainerrors.ErrUserNotAvailable
 	}
 
@@ -87,7 +87,18 @@ func (s *memberService) ChangeMemberRole(memberID uint64, actorIsAdmin bool, act
 		}
 	}
 
-	return s.repo.UpdateRole(memberID, entity.ProjectRole(req.ProjectRole))
+	role := entity.ProjectRole(req.ProjectRole)
+	if role == entity.RoleProjectManager {
+		cocok, err := s.repo.UserCocok(member.UserID, role)
+		if err != nil {
+			return err
+		}
+		if !cocok {
+			return domainerrors.ErrUserNotAvailable
+		}
+	}
+
+	return s.repo.UpdateRole(memberID, role)
 }
 
 // RemoveMember menerapkan last-PM protection (FR-05.04) + special rules PM.

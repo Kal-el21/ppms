@@ -8,7 +8,7 @@ import (
 
 type MemberRepository interface {
 	Tambah(projectID, userID uint64, role entity.ProjectRole, actorID uint64) (*entity.ProjectMember, error)
-	UserAktif(userID uint64) (bool, error)
+	UserCocok(userID uint64, role entity.ProjectRole) (bool, error)
 	CalonAnggota(projectID uint64) ([]dto.MemberCandidate, error)
 	FindByID(id uint64) (*entity.ProjectMember, error)
 	FindByProjectAndUser(projectID, userID uint64) (*entity.ProjectMember, error)
@@ -43,9 +43,11 @@ func (r *memberRepository) Tambah(projectID, userID uint64, role entity.ProjectR
 	return &member, nil
 }
 
-func (r *memberRepository) UserAktif(userID uint64) (aktif bool, err error) {
-	err = r.db.Raw("SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND is_active AND deleted_at IS NULL)", userID).Scan(&aktif).Error
-	return aktif, err
+// UserCocok memastikan user aktif, dan bukan VIEWER kalau akan menjadi PM.
+func (r *memberRepository) UserCocok(userID uint64, role entity.ProjectRole) (cocok bool, err error) {
+	err = r.db.Raw(`SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND is_active AND deleted_at IS NULL
+		AND NOT (system_role = 'VIEWER' AND ? = 'PROJECT_MANAGER'))`, userID, string(role)).Scan(&cocok).Error
+	return cocok, err
 }
 
 // CalonAnggota mengembalikan user aktif yang belum menjadi anggota aktif project.

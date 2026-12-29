@@ -140,3 +140,18 @@ func TestDaftarAnggotaMembawaNama(t *testing.T) {
 		t.Errorf("anggota = %d, harap minimal 2", len(isi.Data))
 	}
 }
+
+// Akun VIEWER hanya untuk membaca, jadi tidak bisa menjadi PM; aturan yang sama berlaku saat approval request.
+func TestViewerTidakBisaMenjadiPM(t *testing.T) {
+	_, viewer := userBaru(t, "viewer-calon-pm", userentity.RoleViewer)
+	if kode, isi := tambahAnggota(t, uji.Admin, uji.A.ID, viewer.ID, "PROJECT_MANAGER"); kode != http.StatusBadRequest {
+		t.Fatalf("tambah VIEWER sebagai PM = %d, harap 400; body: %s", kode, isi)
+	}
+	if kode, isi := tambahAnggota(t, uji.Admin, uji.A.ID, viewer.ID, "OBSERVER"); kode != http.StatusCreated {
+		t.Fatalf("tambah VIEWER sebagai observer = %d; body: %s", kode, isi)
+	}
+	var id uint64
+	dbTes.Raw("SELECT id FROM project_members WHERE project_id = ? AND user_id = ?", uji.A.ID, viewer.ID).Scan(&id)
+	harapKode(t, panggil(t, tokenUntuk(t, uji.Admin), http.MethodPatch, fmt.Sprintf("/api/v1/projects/%d/members/%d/role", uji.A.ID, id),
+		map[string]string{"project_role": "PROJECT_MANAGER"}), http.StatusBadRequest, "VIEWER diangkat jadi PM")
+}
