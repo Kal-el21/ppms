@@ -175,6 +175,11 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 		return
 	}
 
+	if result.RefreshToken == "" {
+		response.Success(c, http.StatusOK, nil, "token already refreshed")
+		return
+	}
+
 	csrfToken, err := middleware.GenerateCSRFToken()
 	if err != nil {
 		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to generate csrf token"))

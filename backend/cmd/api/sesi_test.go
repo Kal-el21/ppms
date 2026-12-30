@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	userentity "github.com/Kal-el21/backend/internal/domain/user/entity"
@@ -68,7 +69,17 @@ func TestLogoutMengakhiriSesiLogin(t *testing.T) {
 	}
 }
 
-// Dua tab bisa memakai refresh token yang sama hampir bersamaan; yang kalah cepat tidak boleh terlempar ke login.
+func sesiAktif(t *testing.T, userID uint64) int64 {
+	t.Helper()
+	var n int64
+	if err := dbTes.Table("user_sessions").Where("user_id = ? AND revoked_at IS NULL", userID).Count(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// Dua tab bisa memakai refresh token yang sama hampir bersamaan. Yang kalah cepat tidak boleh terlempar ke
+// login, tapi juga tidak mendapat token: browser sudah memegang cookie dari tab yang menang.
 func TestTokenYangBaruDirotasiMasihDiterimaSebentar(t *testing.T) {
 	const ip = "10.20.0.2"
 	u, _ := userBaru(t, "sesi-dua-tab", userentity.RoleUser)
@@ -79,11 +90,18 @@ func TestTokenYangBaruDirotasiMasihDiterimaSebentar(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	harapKode(t, kirimAuth(t, ip, "/refresh", token, nil), http.StatusOK, "tab pertama")
-	mundurkan(20)
 	w := kirimAuth(t, ip, "/refresh", token, nil)
-	harapKode(t, w, http.StatusOK, "tab kedua, 20 detik kemudian")
+	harapKode(t, w, http.StatusOK, "tab pertama")
 	baru := cookieRefresh(w).Value
+	mundurkan(20)
+	w = kirimAuth(t, ip, "/refresh", token, nil)
+	harapKode(t, w, http.StatusOK, "tab kedua, 20 detik kemudian")
+	if len(w.Result().Cookies()) != 0 {
+		t.Error("token yang sudah diganti masih menghasilkan cookie baru")
+	}
+	if n := sesiAktif(t, u.ID); n != 1 {
+		t.Errorf("sesi aktif = %d, harap 1", n)
+	}
 	mundurkan(11)
 	harapKode(t, kirimAuth(t, ip, "/refresh", token, nil), http.StatusUnauthorized, "token lama sesudah 31 detik; pemakaian ulang tidak memperpanjang masa tenggang")
 	harapKode(t, kirimAuth(t, ip, "/refresh", baru, nil), http.StatusOK, "token baru tetap berlaku")
@@ -92,6 +110,27 @@ func TestTokenYangBaruDirotasiMasihDiterimaSebentar(t *testing.T) {
 	harapKode(t, kirimAuth(t, ip, "/refresh", token, nil), http.StatusOK, "rotasi sebelum versi token naik")
 	dbTes.Exec("UPDATE users SET token_version = token_version + 1 WHERE id = ?", u.ID)
 	harapKode(t, kirimAuth(t, ip, "/refresh", token, nil), http.StatusUnauthorized, "masa tenggang tidak berlaku sesudah semua perangkat dikeluarkan")
+}
+
+func TestRefreshBersamaanHanyaMembuatSatuSesi(t *testing.T) {
+	u, _ := userBaru(t, "sesi-bersamaan", userentity.RoleUser)
+	token := loginUji(t, "10.20.0.4", u.Email)
+	hasil := make([]*httptest.ResponseRecorder, 8)
+	var wg sync.WaitGroup
+	for i := range hasil {
+		wg.Go(func() { hasil[i] = kirimAuth(t, fmt.Sprintf("10.20.1.%d", i), "/refresh", token, nil) })
+	}
+	wg.Wait()
+	dapatToken := 0
+	for _, w := range hasil {
+		harapKode(t, w, http.StatusOK, "refresh bersamaan")
+		if cookieRefresh(w) != nil {
+			dapatToken++
+		}
+	}
+	if n := sesiAktif(t, u.ID); dapatToken != 1 || n != 1 {
+		t.Errorf("token baru = %d, sesi aktif = %d; harap masing-masing 1", dapatToken, n)
+	}
 }
 
 // Gangguan database saat refresh bukan berarti sesi habis: cookie dan sesi lama harus tetap ada.
@@ -117,9 +156,7 @@ func TestGangguanServerTidakMenghapusSesi(t *testing.T) {
 	if c := cookieRefresh(w); c != nil {
 		t.Errorf("cookie refresh diubah saat server terganggu: MaxAge=%d", c.MaxAge)
 	}
-	var aktif int64
-	dbTes.Table("user_sessions").Where("user_id = ? AND revoked_at IS NULL", u.ID).Count(&aktif)
-	if aktif == 0 {
+	if sesiAktif(t, u.ID) == 0 {
 		t.Error("sesi lama dicabut padahal sesi baru gagal dibuat")
 	}
 	lepas()

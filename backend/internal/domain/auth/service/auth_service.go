@@ -47,6 +47,7 @@ type LoginResult struct {
 	OTPSessionToken string
 }
 
+// RefreshResult kosong kalau token yang sama baru saja dirotasi request lain.
 type RefreshResult struct {
 	AccessToken  string
 	RefreshToken string
@@ -264,6 +265,11 @@ func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult,
 		return nil, domainerrors.ErrSessionRevoked
 	}
 
+	// Token sama baru saja dipakai tab lain; browser sudah memegang cookie penggantinya.
+	if session.RevokedAt != nil {
+		return &RefreshResult{}, nil
+	}
+
 	newAccessToken, err := jwt.GenerateAccessToken(user.ID, string(user.SystemRole), user.DivisionID, user.TokenVersion, s.cfg.JWTAccessSecret, s.cfg.JWTAccessExpiryMinutes)
 	if err != nil {
 		return nil, err
@@ -283,16 +289,19 @@ func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult,
 		ExpiresAt:        time.Now().AddDate(0, 0, s.cfg.JWTRefreshExpiryDays),
 	}
 
-	if err := s.sessionRepo.Create(newSession); err != nil {
+	rotated, err := s.sessionRepo.Rotate(session.ID, newSession)
+	if err != nil {
 		return nil, err
 	}
-
-	// Dicabut terakhir supaya sesi lama tidak hilang kalau sesi baru gagal dibuat. Token dalam masa
-	// tenggang sudah dicabut; tidak diulang supaya tenggangnya tidak diperpanjang.
-	if session.RevokedAt == nil {
-		if err := s.sessionRepo.RevokeByID(session.ID, "rotated"); err != nil {
+	if !rotated {
+		// Didahului request lain: tab lain yang merotasi, atau logout yang mencabutnya.
+		if _, err := s.sessionRepo.FindByRefreshTokenHash(tokenHash); err != nil {
+			if errors.Is(err, gormerrors.ErrRecordNotFound) {
+				return nil, domainerrors.ErrSessionRevoked
+			}
 			return nil, err
 		}
+		return &RefreshResult{}, nil
 	}
 
 	return &RefreshResult{
