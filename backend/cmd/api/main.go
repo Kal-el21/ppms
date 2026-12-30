@@ -381,7 +381,9 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 	// 11. RATE LIMITERS (Phase 7)
 	// =========================================================================
 	loginRateLimiter := middleware.NewRateLimiter(5, 1*time.Minute)
-	refreshRateLimiter := middleware.NewRateLimiter(10, 1*time.Minute)
+	loginIPRateLimiter := middleware.NewRateLimiter(60, 1*time.Minute)
+	resendOTPRateLimiter := middleware.NewRateLimiter(5, 1*time.Minute)
+	refreshRateLimiter := middleware.NewRateLimiter(300, 1*time.Minute)
 	transactionRateLimiter := middleware.NewRateLimiter(20, 1*time.Minute)
 
 	// =========================================================================
@@ -392,6 +394,10 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 	}
 
 	router := gin.Default()
+	// Tanpa ini Gin mempercayai X-Forwarded-For dari siapa pun, sehingga batas per IP bisa dilewati.
+	if err := router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		logger.Log.Fatal().Err(err).Msg("TRUSTED_PROXIES tidak valid")
+	}
 	router.Use(middleware.SecurityHeaders())
 	router.Use(middleware.CORSConfig(cfg.CORSAllowedOrigins))
 
@@ -415,11 +421,11 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 	v1 := router.Group("/api/v1")
 
 	// ── Public: Auth ─────────────────────────────────────────────────────────
-	auth := v1.Group("/auth")
+	auth := v1.Group("/auth", middleware.MaxBody(16<<10))
 	{
-		auth.POST("/login", loginRateLimiter.LimitByIP(), authHdl.Login)
+		auth.POST("/login", loginIPRateLimiter.LimitByIP(), loginRateLimiter.LimitByIPAnd(authhandler.LoginEmail), authHdl.Login)
 		auth.POST("/verify-otp", authHdl.VerifyOTP)
-		auth.POST("/resend-otp", loginRateLimiter.LimitByIP(), authHdl.ResendOTP)
+		auth.POST("/resend-otp", loginIPRateLimiter.LimitByIP(), resendOTPRateLimiter.LimitByIPAnd(authhandler.ResendOTPSession), authHdl.ResendOTP)
 		auth.POST("/refresh", refreshRateLimiter.LimitByIP(), authHdl.RefreshToken)
 		auth.POST("/logout", authHdl.Logout)
 	}

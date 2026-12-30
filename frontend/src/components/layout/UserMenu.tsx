@@ -2,13 +2,15 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { useTheme } from "../../lib/theme";
-import { Avatar } from "../ui/avatar";
+import { Avatar, ProfilePhoto } from "../ui/avatar";
+import { useToast } from "../ui/toast";
 import { authApi } from "../../features/auth/api/authApi";
 
 export default function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -21,9 +23,14 @@ export default function UserMenu({ collapsed = false }: { collapsed?: boolean })
   }, []);
 
   const handleLogout = async () => {
-    try { await authApi.logout(); } catch { /* ignore */ }
+    try {
+      await authApi.logout();
+    } catch (error: any) {
+      // Sesinya masih hidup, jadi jangan tampilkan seolah sudah keluar.
+      toast.error("Gagal logout", error?.friendlyMessage || "Server tidak bisa dihubungi. Coba lagi.");
+      return;
+    }
     logout();
-    navigate("/login");
   };
 
   if (!user) return null;
@@ -37,11 +44,12 @@ export default function UserMenu({ collapsed = false }: { collapsed?: boolean })
         }`}
         title={collapsed ? user.full_name : undefined}
       >
-        {user.profile_photo_url ? (
-          <img src={user.profile_photo_url} alt={user.full_name} className="h-7 w-7 rounded-full object-cover flex-shrink-0" />
-        ) : (
-          <Avatar name={user.full_name} size="sm" />
-        )}
+        <ProfilePhoto
+          src={user.profile_photo_url}
+          alt={user.full_name}
+          className="h-7 w-7 rounded-full object-cover flex-shrink-0"
+          fallback={<Avatar name={user.full_name} size="sm" />}
+        />
         {!collapsed && (
           <>
             <div className="flex-1 min-w-0 text-left">

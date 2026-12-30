@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"crypto/sha256"
 	"net/http"
 	"sync"
 	"time"
@@ -60,6 +61,24 @@ func (rl *rateLimiter) LimitByIP() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		key := c.ClientIP()
 		rl.check(c, key)
+	}
+}
+
+// MaxBody menolak body yang lebih besar dari n byte saat dibaca handler.
+func MaxBody(n int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, n)
+		c.Next()
+	}
+}
+
+// LimitByIPAnd membatasi per pasangan IP dan nilai dari request, mis. email, supaya orang yang berbagi
+// satu IP tidak saling menghabiskan jatah.
+func (rl *rateLimiter) LimitByIPAnd(value func(c *gin.Context) string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// Di-hash supaya nilai kiriman klien yang panjang tidak menumpuk di memori.
+		sum := sha256.Sum256([]byte(value(c)))
+		rl.check(c, c.ClientIP()+"|"+string(sum[:]))
 	}
 }
 

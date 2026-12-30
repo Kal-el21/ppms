@@ -30,12 +30,33 @@ axiosInstance.interceptors.request.use((config) => {
   return config;
 });
 
-let isRefreshing = false;
-let refreshSubscribers: (() => void)[] = [];
+// Dikirim saat backend memastikan sesi sudah berakhir; AuthContext yang mengarahkan ke login.
+export const SESSION_ENDED_EVENT = "ppms:session-ended";
 
-function onRefreshed() {
-  refreshSubscribers.forEach((callback) => callback());
-  refreshSubscribers = [];
+// Endpoint yang 401-nya bukan karena access token kedaluwarsa, jadi tidak perlu refresh.
+const NO_REFRESH_URL = /\/auth\/(login|verify-otp|resend-otp|logout)/;
+
+// Satu refresh dipakai bersama oleh semua request yang gagal pada saat yang sama.
+let refreshing: Promise<unknown> | null = null;
+
+function refreshSession() {
+  refreshing ??= axios
+    .post(`${axiosInstance.defaults.baseURL}/auth/refresh`, {}, { withCredentials: true })
+    .then((res) => {
+      // Tanpa data: tab lain baru saja refresh. Beri waktu sampai cookie dari tab itu terpasang.
+      if (!res.data?.data) return new Promise((resolve) => setTimeout(resolve, 500));
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+function addFriendlyMessage(error: any) {
+  const data = error.response?.data;
+  if (data?.code) {
+    error.friendlyMessage = getErrorMessage(data.code, data.message, data.fields);
+  }
 }
 
 axiosInstance.interceptors.response.use(
@@ -43,56 +64,38 @@ axiosInstance.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.data?.code) {
-      error.friendlyMessage = getErrorMessage(
-        error.response.data.code,
-        error.response.data.message,
-        error.response.data.fields
-      );
-    }
+    addFriendlyMessage(error);
 
-    // Data user di sessionStorage bisa belum memuat tanda ini (login sebelum rilis),
-    // jadi tanda dari backend yang menentukan arah ke halaman ganti password.
     if (error.response?.data?.code === "PASSWORD_CHANGE_REQUIRED") {
-      const cached = sessionStorage.getItem("ppms_user");
-      if (cached) {
-        sessionStorage.setItem("ppms_user", JSON.stringify({ ...JSON.parse(cached), must_change_password: true }));
-      }
       if (window.location.pathname !== "/ganti-password") {
         window.location.assign("/ganti-password");
       }
     }
 
-    if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url?.includes("/auth/")) {
-      if (isRefreshing) {
-        return new Promise((resolve) => {
-          refreshSubscribers.push(() => {
-            resolve(axiosInstance(originalRequest));
-          });
-        });
-      }
-
+    if (error.response?.status === 401 && !originalRequest._retry && !NO_REFRESH_URL.test(originalRequest.url ?? "")) {
       originalRequest._retry = true;
-      isRefreshing = true;
 
       try {
-        // Refresh token dikirim otomatis via cookie (path-scoped ke /api/v1/auth),
-        // tidak perlu dikirim manual di body seperti versi localStorage sebelumnya.
-        await axios.post(
-          `${import.meta.env.VITE_API_BASE_URL || "/api/v1"}/auth/refresh`,
-          {},
-          { withCredentials: true }
-        );
-
-        isRefreshing = false;
-        onRefreshed();
-
-        return axiosInstance(originalRequest);
-      } catch (refreshError) {
-        isRefreshing = false;
-        window.location.href = "/login";
+        // Refresh token dikirim otomatis via cookie (path-scoped ke /api/v1/auth).
+        await refreshSession();
+      } catch (refreshError: any) {
+        // Hanya 401 yang berarti sesi berakhir. Gangguan jaringan atau server diteruskan sebagai
+        // error biasa supaya pengguna tidak terlempar ke login.
+        if (refreshError.response?.status === 401) {
+          window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+          return Promise.reject(error);
+        }
+        addFriendlyMessage(refreshError);
         return Promise.reject(refreshError);
       }
+
+      return axiosInstance(originalRequest);
+    }
+
+    // Masih 401 sesudah refresh berhasil: browser tidak memegang cookie yang sah. Endpoint /auth/
+    // dikecualikan karena 401-nya bisa berarti password lama salah.
+    if (error.response?.status === 401 && originalRequest._retry && !originalRequest.url?.includes("/auth/")) {
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
     }
 
     return Promise.reject(error);

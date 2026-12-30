@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../features/auth/context/AuthContext";
+import { Button } from "../components/ui/button";
 import type { SystemRole } from "../types";
 
 interface ProtectedRouteProps {
@@ -17,13 +19,32 @@ function PageLoader() {
   );
 }
 
+function LoadFailed({ message, onRetry }: { message: string; onRetry: () => Promise<void> }) {
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    await onRetry();
+    setRetrying(false);
+  };
+
+  return (
+    <div role="alert" className="flex min-h-screen flex-col items-center justify-center gap-3 bg-surface-secondary p-6 text-center">
+      <p className="text-[15px] font-semibold m-0">Halaman belum bisa dimuat</p>
+      <p className="text-[13px] text-ink-secondary m-0">{message}</p>
+      <Button variant="primary" onClick={retry} disabled={retrying}>{retrying ? "Memuat..." : "Coba lagi"}</Button>
+    </div>
+  );
+}
+
 export default function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading, user } = useAuth();
-  const { pathname } = useLocation();
+  const { isAuthenticated, isLoading, loadError, loadUser, user } = useAuth();
+  const { pathname, search } = useLocation();
 
   if (isLoading) return <PageLoader />;
 
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (loadError) return <LoadFailed message={loadError} onRetry={loadUser} />;
+
+  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: pathname + search }} />;
 
   if (user?.must_change_password && pathname !== "/ganti-password") {
     return <Navigate to="/ganti-password" replace />;

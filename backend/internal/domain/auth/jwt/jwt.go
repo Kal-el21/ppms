@@ -1,6 +1,7 @@
 package jwt
 
 import (
+	"crypto/rand"
 	"strconv"
 	"time"
 
@@ -34,6 +35,7 @@ func GenerateAccessToken(userID uint64, systemRole string, divisionID *uint64, v
 
 func GenerateRefreshToken(userID uint64, secret string, expiryDays int) (string, error) {
 	claims := jwt.RegisteredClaims{
+		ID:        rand.Text(), // tanpa ini dua token di detik yang sama identik
 		Subject:   strconv.FormatUint(userID, 10),
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expiryDays) * 24 * time.Hour)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),

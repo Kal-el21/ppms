@@ -5,7 +5,7 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
-import { Avatar } from "../../../components/ui/avatar";
+import { Avatar, ProfilePhoto } from "../../../components/ui/avatar";
 
 export default function ProfileSettings() {
   const { user } = useAuth();
@@ -37,17 +37,16 @@ export default function ProfileSettings() {
         <CardContent>
           <div className="flex items-center gap-4">
             <div className="relative">
-              {user?.profile_photo_url ? (
-                <img
-                  src={user.profile_photo_url}
-                  alt={user.full_name}
-                  className="h-16 w-16 rounded-full object-cover ring-2 ring-border"
-                />
-              ) : (
-                <div className="h-16 w-16">
-                  <Avatar name={user?.full_name || "?"} size="md" />
-                </div>
-              )}
+              <ProfilePhoto
+                src={user?.profile_photo_url}
+                alt={user?.full_name || ""}
+                className="h-16 w-16 rounded-full object-cover ring-2 ring-border"
+                fallback={
+                  <div className="h-16 w-16">
+                    <Avatar name={user?.full_name || "?"} size="md" />
+                  </div>
+                }
+              />
             </div>
             <div>
               <input

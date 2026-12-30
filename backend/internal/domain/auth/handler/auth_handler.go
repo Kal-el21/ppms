@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/Kal-el21/backend/configs"
 	auditservice "github.com/Kal-el21/backend/internal/domain/audit/service"
@@ -43,7 +45,7 @@ func (h *AuthHandler) cookieConfig() cookie.Config {
 // sekarang bisa return {two_fa_required: true} alih-alih langsung set cookie.
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req dto.LoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
 		response.Error(c, apperrors.FromBind(err))
 		return
 	}
@@ -51,7 +53,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	ipAddress := c.ClientIP()
 	deviceInfo := c.GetHeader("User-Agent")
 
-	initResp, err := h.service.InitLogin(req, ipAddress, deviceInfo)
+	loginResult, err := h.service.Login(req, ipAddress, deviceInfo)
 	if err != nil {
 		h.auditSvc.Log(auditservice.LogParams{
 			Module:    "auth",
@@ -63,11 +65,11 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	if initResp.TwoFARequired {
+	if loginResult.OTPSessionToken != "" {
 		// Step 1 selesai, tunggu OTP dari email
 		response.Success(c, http.StatusOK, dto.LoginInitResponse{
 			TwoFARequired:   true,
-			OTPSessionToken: initResp.OTPSessionToken,
+			OTPSessionToken: loginResult.OTPSessionToken,
 		}, "otp sent to your registered email")
 		return
 	}
@@ -76,17 +78,6 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	csrfToken, err := middleware.GenerateCSRFToken()
 	if err != nil {
 		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to generate csrf token"))
-		return
-	}
-
-	// Ambil token dari LoginResult yang sudah dieksekusi di service
-	// (karena InitLogin untuk non-2FA sudah jalankan createSessionAndTokens)
-	// Catatan: untuk non-2FA, kita perlu token. Ini di-handle via
-	// pendekatan: service Login lama (yang return *LoginResult) dipanggil
-	// kembali sebagai helper. Lihat catatan di bawah.
-	loginResult, err := h.service.Login(req, ipAddress, deviceInfo)
-	if err != nil {
-		response.Error(c, err)
 		return
 	}
 
@@ -152,9 +143,23 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 	}, "login successful")
 }
 
+// LoginEmail dan ResendOTPSession dipakai rate limiter. Body dibaca dengan cara yang sama persis seperti
+// handler-nya, supaya limiter dan handler tidak bisa melihat nilai yang berbeda.
+func LoginEmail(c *gin.Context) string {
+	var req dto.LoginRequest
+	_ = c.ShouldBindBodyWithJSON(&req) // error dilaporkan handler
+	return strings.ToLower(req.Email)
+}
+
+func ResendOTPSession(c *gin.Context) string {
+	var req dto.ResendOTPRequest
+	_ = c.ShouldBindBodyWithJSON(&req)
+	return req.OTPSessionToken
+}
+
 func (h *AuthHandler) ResendOTP(c *gin.Context) {
 	var req dto.ResendOTPRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
 		response.Error(c, apperrors.FromBind(err))
 		return
 	}
@@ -176,10 +181,17 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 
 	result, err := h.service.RefreshToken(dto.RefreshTokenRequest{RefreshToken: refreshTokenFromCookie})
 	if err != nil {
-		// Refresh gagal (expired/revoked) -> bersihkan cookie agar frontend
-		// tahu harus redirect ke login, bukan terus retry dengan cookie basi.
-		cookie.ClearAuthCookies(c, h.cookieConfig())
+		// Cookie dihapus hanya kalau sesinya memang tidak sah; saat server terganggu sesi masih bisa dipakai.
+		var appErr *apperrors.AppError
+		if errors.As(err, &appErr) && appErr.Code == apperrors.ErrUnauthorized {
+			cookie.ClearAuthCookies(c, h.cookieConfig())
+		}
 		response.Error(c, err)
+		return
+	}
+
+	if result.RefreshToken == "" {
+		response.Success(c, http.StatusOK, nil, "token already refreshed")
 		return
 	}
 

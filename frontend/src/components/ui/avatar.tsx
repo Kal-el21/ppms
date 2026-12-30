@@ -1,3 +1,5 @@
+import { useState, type ReactNode } from "react";
+
 interface AvatarProps {
   name: string;
   size?: "sm" | "md";
@@ -28,6 +30,18 @@ export function Avatar({ name, size = "md" }: AvatarProps) {
       {getInitials(name)}
     </div>
   );
+}
+
+// Foto profil; menampilkan fallback kalau belum ada foto atau fotonya gagal dimuat.
+export function ProfilePhoto({ src, alt, className, fallback }: {
+  src?: string | null;
+  alt: string;
+  className: string;
+  fallback: ReactNode;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (!src || src === failedSrc) return fallback;
+  return <img src={src} alt={alt} className={className} onError={() => setFailedSrc(src)} />;
 }
 
 export function AvatarStack({ names, max = 3 }: { names: string[]; max?: number }) {
