@@ -421,11 +421,11 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 	v1 := router.Group("/api/v1")
 
 	// ── Public: Auth ─────────────────────────────────────────────────────────
-	auth := v1.Group("/auth")
+	auth := v1.Group("/auth", middleware.MaxBody(16<<10))
 	{
 		auth.POST("/login", loginIPRateLimiter.LimitByIP(), loginRateLimiter.LimitByIPAnd(authhandler.LoginEmail), authHdl.Login)
 		auth.POST("/verify-otp", authHdl.VerifyOTP)
-		auth.POST("/resend-otp", resendOTPRateLimiter.LimitByIPAnd(authhandler.ResendOTPSession), authHdl.ResendOTP)
+		auth.POST("/resend-otp", loginIPRateLimiter.LimitByIP(), resendOTPRateLimiter.LimitByIPAnd(authhandler.ResendOTPSession), authHdl.ResendOTP)
 		auth.POST("/refresh", refreshRateLimiter.LimitByIP(), authHdl.RefreshToken)
 		auth.POST("/logout", authHdl.Logout)
 	}

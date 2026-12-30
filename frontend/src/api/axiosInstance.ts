@@ -42,6 +42,10 @@ let refreshing: Promise<unknown> | null = null;
 function refreshSession() {
   refreshing ??= axios
     .post(`${axiosInstance.defaults.baseURL}/auth/refresh`, {}, { withCredentials: true })
+    .then((res) => {
+      // Tanpa data: tab lain baru saja refresh. Beri waktu sampai cookie dari tab itu terpasang.
+      if (!res.data?.data) return new Promise((resolve) => setTimeout(resolve, 500));
+    })
     .finally(() => {
       refreshing = null;
     });
@@ -86,6 +90,12 @@ axiosInstance.interceptors.response.use(
       }
 
       return axiosInstance(originalRequest);
+    }
+
+    // Masih 401 sesudah refresh berhasil: browser tidak memegang cookie yang sah. Endpoint /auth/
+    // dikecualikan karena 401-nya bisa berarti password lama salah.
+    if (error.response?.status === 401 && originalRequest._retry && !originalRequest.url?.includes("/auth/")) {
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
     }
 
     return Promise.reject(error);

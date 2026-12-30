@@ -78,3 +78,20 @@ func TestBatasKirimUlangOTP(t *testing.T) {
 	}
 	harapStatus(t, kirimLewat("/resend-otp", body, ipProxy, "198.51.103.1"), http.StatusTooManyRequests, "kirim ulang 6")
 }
+
+func TestKirimUlangOTPTetapDibatasiPerIP(t *testing.T) {
+	kirim := func(i int) int {
+		return kirimLewat("/resend-otp", fmt.Sprintf(`{"otp_session_token":"acak-%d"}`, i), ipProxy, "198.51.104.1")
+	}
+	for i := range 60 {
+		harapStatus(t, kirim(i), http.StatusUnauthorized, fmt.Sprintf("token acak ke-%d", i+1))
+	}
+	harapStatus(t, kirim(60), http.StatusTooManyRequests, "token acak ke-61")
+}
+
+func TestBodyAuthDibatasi(t *testing.T) {
+	kode := kirimLewat("/login", loginSalah(strings.Repeat("a", 64<<10)+"@uji.local"), ipProxy, "198.51.105.1")
+	harapStatus(t, kode, http.StatusBadRequest, "body 64 KB")
+	body := `{"email":"kecil@uji.local","password":"salah","x":"` + strings.Repeat("a", 64<<10) + `"}`
+	harapStatus(t, kirimLewat("/login", body, ipProxy, "198.51.105.1"), http.StatusBadRequest, "body 64 KB di field lain")
+}
