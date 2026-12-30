@@ -296,7 +296,12 @@ BCRYPT_COST=12
 
 # Alamat situs, dipakai untuk tautan di email notifikasi
 FRONTEND_URL=http://localhost:5174
+
+# Proxy yang header X-Forwarded-For-nya dipercaya (IP atau CIDR, dipisah koma)
+TRUSTED_PROXIES=127.0.0.1,::1,172.16.0.0/12
 ```
+
+`TRUSTED_PROXIES` boleh tidak diisi; nilai di atas adalah bawaannya dan cocok untuk nginx di jaringan Docker compose. Ubah kalau jaringan Docker memakai rentang lain.
 
 Generate JWT secret yang aman untuk production:
 
@@ -438,9 +443,21 @@ Authorization: Bearer <access_token>
 
 Setiap kali refresh token digunakan, token tersebut langsung direvoke dan pasangan token baru diterbitkan. Ini mencegah replay attack jika token bocor.
 
+Dua tab bisa mengirim refresh token yang sama hampir bersamaan. Hanya satu yang mendapat token baru. Token yang dirotasi kurang dari 30 detik lalu dibalas 200 tanpa cookie dan tanpa `data`, karena browser sudah menerima cookie dari tab yang menang. Sesudah 30 detik balasannya 401. Cookie hanya dihapus saat 401, jadi gangguan server tidak mengakhiri sesi.
+
 **Versi token.** Kolom `users.token_version` naik saat password diganti atau semua perangkat dikeluarkan (`POST /auth/revoke-sessions`). Access token membawa versi itu di claim `ver`, dan setiap sesi di `user_sessions` mencatat versi saat dibuat. Access token atau refresh dengan versi lama langsung ditolak 401, tanpa menunggu 15 menit. Token tanpa claim `ver` (terbit sebelum fitur ini) dibaca sebagai versi 0. Login 2FA yang masih menunggu OTP juga mencatat versi ini, jadi `verify-otp` dan `resend-otp` ditolak 401 kalau password diganti, semua perangkat dikeluarkan, atau akun dinonaktifkan di antara kedua langkah login.
 
 Peran sistem dan divisi dibaca dari database di setiap request, bukan dari isi token, jadi perubahan peran oleh admin langsung berlaku.
+
+**Batas percobaan.** Dihitung per menit di memori; yang terlampaui dibalas `RATE_LIMITED` (429).
+
+| Endpoint | Batas |
+|---|---|
+| `/auth/login` | 5 per email dan IP, 60 per IP |
+| `/auth/resend-otp` | 5 per sesi OTP dan IP, dan ikut jatah 60 per IP di atas |
+| `/auth/refresh` | 300 per IP |
+
+Body request ke endpoint publik `/auth/*` dibatasi 16 KB.
 
 ### 7.3 Middleware Stack (per request)
 
@@ -977,17 +994,20 @@ PPMS tidak menggunakan Redux/Zustand untuk server state. Semua state yang berasa
 
 ### 14.2 Auth Flow (Frontend)
 
-```
-Login → AuthContext.login() → simpan access_token + refresh_token di localStorage
-                               + simpan user data di localStorage
+Access token dan refresh token disimpan di cookie httpOnly, jadi tidak bisa dibaca JavaScript. Frontend tidak menyimpan token maupun data user di `localStorage` atau `sessionStorage`.
 
-Request ke API → axiosInstance menambahkan Bearer token otomatis
-              → Jika 401 → axiosInstance interceptor panggil POST /auth/refresh
-              → Simpan token baru → retry request awal
-              → Jika refresh juga gagal → clear localStorage → redirect ke /login
+```
+Aplikasi dibuka / login berhasil → AuthContext memuat profil dari GET /me
+
+Request ke API → cookie terkirim otomatis
+              → Jika 401 → axiosInstance memanggil POST /auth/refresh
+                           (satu refresh dipakai bersama semua request)
+              → Refresh berhasil → ulangi request awal
+              → Refresh 401 → sesi berakhir → /login, lalu kembali ke halaman semula
+              → Refresh gagal karena gangguan → pesan error, pengguna tetap di halamannya
 ```
 
-> **Security note:** localStorage rentan XSS. Ini diterima untuk MVP internal. Untuk upgrade ke httpOnly cookie, lakukan di Phase hardening berikutnya jika threat model perusahaan mengharuskan.
+Kalau `GET /me` gagal karena gangguan saat aplikasi dibuka, halaman menampilkan pesan dengan tombol "Coba lagi". Cache TanStack Query dikosongkan setiap login, supaya data akun sebelumnya tidak terlihat.
 
 ### 14.3 Route Guard
 
@@ -1038,24 +1058,32 @@ docker compose exec backend ./migrate -direction up
 
 Perbedaan utama `docker-compose.prod.yml`:
 - `APP_ENV` diisi `production`, sehingga backend menolak start kalau secret di `.env` masih lemah (lihat 5.2)
-- Port PostgreSQL tidak diekspos ke publik (hanya accessible via Docker network)
+- Hanya port frontend yang terbuka ke jaringan. PostgreSQL dan MinIO tidak membuka port, dan backend hanya bisa diakses dari server itu sendiri (`127.0.0.1:8080`). Butuh Docker Compose 2.24.4 ke atas, karena memakai `!reset` dan `!override`
 - Frontend di-build static + served via nginx (bukan Vite dev server)
-- Resource limits (CPU/memory) diset pada service backend
-- Sidecar backup container otomatis jalan
+
+Batas CPU/memori dan sidecar backup belum aktif. Service `backup` di `docker-compose.yml` masih berupa komentar, jadi backup perlu dijalankan atau dijadwalkan sendiri (lihat 15.3).
+
+**HTTPS.** Di production, cookie login hanya dikirim lewat HTTPS, jadi perlu proxy TLS di depan container frontend. Tanpa pengaturan tambahan, nginx melihat semua pengguna sebagai satu IP, yaitu IP proxy itu, sehingga batas percobaan per IP berlaku untuk semua orang bersama-sama. Tambahkan alamat proxy TLS ke blok `server` di `frontend/nginx.conf`:
+
+```nginx
+set_real_ip_from 10.0.0.5;          # ganti dengan alamat proxy TLS yang terlihat oleh nginx
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+```
+
+Isi alamatnya sesempit mungkin. Siapa pun yang memakai alamat di rentang itu bisa memalsukan IP-nya.
 
 ### 15.3 Backup & Recovery
 
 ```bash
-# Backup manual (jika tidak pakai sidecar container)
-chmod +x ppms-backend/scripts/backup.sh
-DB_CONTAINER=ppms-postgres BACKUP_DIR=/backups ./ppms-backend/scripts/backup.sh
+# Backup (sesuaikan user dan nama database dengan .env)
+docker exec ppms-postgres pg_dump -U ppms_user -d ppms_db | gzip > ppms_db_$(date +%Y%m%d_%H%M%S).sql.gz
 
-# Restore dari backup
-chmod +x ppms-backend/scripts/restore.sh
-./ppms-backend/scripts/restore.sh /backups/ppms_db_20260618_020000.sql.gz
+# Restore ke database kosong
+gunzip -c ppms_db_20260618_020000.sql.gz | docker exec -i ppms-postgres psql -U ppms_user -d ppms_db
 ```
 
-Backup otomatis via sidecar container berjalan setiap 24 jam dengan retensi 30 hari. File backup tersimpan di folder `./backups/` di Docker host.
+Kalau service `backup` di `docker-compose.yml` diaktifkan, backup berjalan setiap 24 jam dengan retensi 30 hari. File backup tersimpan di folder `./backups/` di Docker host. Berkas lampiran ada di volume MinIO dan tidak ikut backup ini.
 
 ### 15.4 Health Monitoring
 
@@ -1141,7 +1169,6 @@ Isi tes API:
 | Notification polling (30s interval) | MVP — bukan real-time | WebSocket di roadmap v2.0 |
 | Rate limiter in-memory (single instance only) | MVP | Ganti Redis-based jika scale ke multi-instance |
 | Restore endpoint hanya untuk User | MVP | Division, Milestone, Task, Attachment belum punya restore endpoint |
-| Token disimpan di localStorage | MVP | Pertimbangkan httpOnly cookie untuk hardening XSS |
 | No automated test suite | MVP | E2E checklist manual; automated test menjadi inisiatif terpisah pasca-MVP |
 | Reporting MILESTONE & HANDOVER belum ditest di production | MVP | SQL query sudah ada, belum ada test data representative |
 
