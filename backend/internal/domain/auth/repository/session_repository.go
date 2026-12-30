@@ -27,9 +27,12 @@ func (r *sessionRepository) Create(session *entity.UserSession) error {
 	return r.db.Create(session).Error
 }
 
+// FindByRefreshTokenHash mencari sesi yang masih berlaku. Token yang baru dirotasi tetap diterima 30 detik,
+// supaya tab lain yang memakai token sama hampir bersamaan tidak terlempar ke login.
 func (r *sessionRepository) FindByRefreshTokenHash(hash string) (*entity.UserSession, error) {
 	var session entity.UserSession
-	err := r.db.Where("refresh_token_hash = ? AND revoked_at IS NULL AND expires_at > now()", hash).
+	err := r.db.Where(`refresh_token_hash = ? AND expires_at > now() AND (revoked_at IS NULL
+		OR (revoked_reason = 'rotated' AND revoked_at > now() - interval '30 seconds'))`, hash).
 		First(&session).Error
 	if err != nil {
 		return nil, err

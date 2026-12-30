@@ -31,7 +31,6 @@ type EmailSenderIface interface {
 
 type AuthService interface {
 	Login(req dto.LoginRequest, ipAddress, deviceInfo string) (*LoginResult, error)
-	InitLogin(req dto.LoginRequest, ipAddress, deviceInfo string) (*dto.LoginInitResponse, error)
 	VerifyOTPAndLogin(req dto.VerifyOTPRequest, ipAddress, deviceInfo string) (*LoginResult, error)
 	ResendOTP(req dto.ResendOTPRequest) error
 	RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult, error)
@@ -44,6 +43,8 @@ type LoginResult struct {
 	AccessToken  string
 	RefreshToken string
 	User         dto.UserSummary
+	// OTPSessionToken terisi kalau login masih menunggu OTP; token dan User belum ada.
+	OTPSessionToken string
 }
 
 type RefreshResult struct {
@@ -91,6 +92,8 @@ func generateOTPCode() (string, error) {
 	return fmt.Sprintf("%06d", (int(b[0])<<16|int(b[1])<<8|int(b[2]))%1000000), nil
 }
 
+// Login memeriksa email dan password. Kalau 2FA aktif, hasilnya hanya OTPSessionToken dan sesi
+// baru dibuat di VerifyOTPAndLogin.
 func (s *authService) Login(req dto.LoginRequest, ipAddress, deviceInfo string) (*LoginResult, error) {
 	user, err := s.userRepo.FindByEmail(req.Email)
 	if err != nil {
@@ -117,45 +120,8 @@ func (s *authService) Login(req dto.LoginRequest, ipAddress, deviceInfo string) 
 		return nil, domainerrors.ErrInvalidCredentials
 	}
 
-	return s.createSessionAndTokens(user, ipAddress, deviceInfo)
-}
-
-func (s *authService) InitLogin(req dto.LoginRequest, ipAddress, deviceInfo string) (*dto.LoginInitResponse, error) {
-	user, err := s.userRepo.FindByEmail(req.Email)
-	if err != nil {
-		if errors.Is(err, gormerrors.ErrRecordNotFound) {
-			return nil, domainerrors.ErrInvalidCredentials
-		}
-		return nil, err
-	}
-
-	if !user.IsActive {
-		logger.Log.Warn().
-			Uint64("user_id", user.ID).
-			Str("email", user.Email).
-			Msg("auth: init-login attempt for inactive user")
-		return nil, domainerrors.ErrUserInactive
-	}
-
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		logger.Log.Warn().
-			Uint64("user_id", user.ID).
-			Str("email", user.Email).
-			Err(err).
-			Msg("auth: invalid password on init-login")
-		return nil, domainerrors.ErrInvalidCredentials
-	}
-
 	if !user.TwoFAEnabled {
-		result, err := s.createSessionAndTokens(user, ipAddress, deviceInfo)
-		if err != nil {
-			return nil, err
-		}
-		summary := result.User
-		return &dto.LoginInitResponse{
-			TwoFARequired: false,
-			User:          &summary,
-		}, nil
+		return s.createSessionAndTokens(user, ipAddress, deviceInfo)
 	}
 
 	otpCode, err := generateOTPCode()
@@ -188,10 +154,7 @@ func (s *authService) InitLogin(req dto.LoginRequest, ipAddress, deviceInfo stri
 		return nil, err
 	}
 
-	return &dto.LoginInitResponse{
-		TwoFARequired:   true,
-		OTPSessionToken: sessionToken,
-	}, nil
+	return &LoginResult{OTPSessionToken: sessionToken}, nil
 }
 
 func (s *authService) VerifyOTPAndLogin(req dto.VerifyOTPRequest, ipAddress, deviceInfo string) (*LoginResult, error) {
@@ -270,8 +233,7 @@ func (s *authService) ResendOTP(req dto.ResendOTPRequest) error {
 }
 
 func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult, error) {
-	claims, err := jwt.ValidateRefreshToken(req.RefreshToken, s.cfg.JWTRefreshSecret)
-	if err != nil {
+	if _, err := jwt.ValidateRefreshToken(req.RefreshToken, s.cfg.JWTRefreshSecret); err != nil {
 		return nil, domainerrors.ErrInvalidToken
 	}
 
@@ -286,7 +248,10 @@ func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult,
 
 	user, err := s.userRepo.FindByID(session.UserID)
 	if err != nil {
-		return nil, domainerrors.ErrInvalidToken
+		if errors.Is(err, gormerrors.ErrRecordNotFound) {
+			return nil, domainerrors.ErrInvalidToken
+		}
+		return nil, err
 	}
 
 	if !user.IsActive {
@@ -297,10 +262,6 @@ func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult,
 	// semua sesi) tidak boleh dipakai lagi.
 	if session.TokenVersion != user.TokenVersion {
 		return nil, domainerrors.ErrSessionRevoked
-	}
-
-	if err := s.sessionRepo.RevokeByID(session.ID, "rotated"); err != nil {
-		return nil, err
 	}
 
 	newAccessToken, err := jwt.GenerateAccessToken(user.ID, string(user.SystemRole), user.DivisionID, user.TokenVersion, s.cfg.JWTAccessSecret, s.cfg.JWTAccessExpiryMinutes)
@@ -326,7 +287,13 @@ func (s *authService) RefreshToken(req dto.RefreshTokenRequest) (*RefreshResult,
 		return nil, err
 	}
 
-	_ = claims
+	// Dicabut terakhir supaya sesi lama tidak hilang kalau sesi baru gagal dibuat. Token dalam masa
+	// tenggang sudah dicabut; tidak diulang supaya tenggangnya tidak diperpanjang.
+	if session.RevokedAt == nil {
+		if err := s.sessionRepo.RevokeByID(session.ID, "rotated"); err != nil {
+			return nil, err
+		}
+	}
 
 	return &RefreshResult{
 		AccessToken:  newAccessToken,

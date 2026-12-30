@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/Kal-el21/backend/configs"
@@ -51,7 +52,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	ipAddress := c.ClientIP()
 	deviceInfo := c.GetHeader("User-Agent")
 
-	initResp, err := h.service.InitLogin(req, ipAddress, deviceInfo)
+	loginResult, err := h.service.Login(req, ipAddress, deviceInfo)
 	if err != nil {
 		h.auditSvc.Log(auditservice.LogParams{
 			Module:    "auth",
@@ -63,11 +64,11 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	if initResp.TwoFARequired {
+	if loginResult.OTPSessionToken != "" {
 		// Step 1 selesai, tunggu OTP dari email
 		response.Success(c, http.StatusOK, dto.LoginInitResponse{
 			TwoFARequired:   true,
-			OTPSessionToken: initResp.OTPSessionToken,
+			OTPSessionToken: loginResult.OTPSessionToken,
 		}, "otp sent to your registered email")
 		return
 	}
@@ -76,17 +77,6 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	csrfToken, err := middleware.GenerateCSRFToken()
 	if err != nil {
 		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to generate csrf token"))
-		return
-	}
-
-	// Ambil token dari LoginResult yang sudah dieksekusi di service
-	// (karena InitLogin untuk non-2FA sudah jalankan createSessionAndTokens)
-	// Catatan: untuk non-2FA, kita perlu token. Ini di-handle via
-	// pendekatan: service Login lama (yang return *LoginResult) dipanggil
-	// kembali sebagai helper. Lihat catatan di bawah.
-	loginResult, err := h.service.Login(req, ipAddress, deviceInfo)
-	if err != nil {
-		response.Error(c, err)
 		return
 	}
 
@@ -176,9 +166,11 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 
 	result, err := h.service.RefreshToken(dto.RefreshTokenRequest{RefreshToken: refreshTokenFromCookie})
 	if err != nil {
-		// Refresh gagal (expired/revoked) -> bersihkan cookie agar frontend
-		// tahu harus redirect ke login, bukan terus retry dengan cookie basi.
-		cookie.ClearAuthCookies(c, h.cookieConfig())
+		// Cookie dihapus hanya kalau sesinya memang tidak sah; saat server terganggu sesi masih bisa dipakai.
+		var appErr *apperrors.AppError
+		if errors.As(err, &appErr) && appErr.Code == apperrors.ErrUnauthorized {
+			cookie.ClearAuthCookies(c, h.cookieConfig())
+		}
 		response.Error(c, err)
 		return
 	}

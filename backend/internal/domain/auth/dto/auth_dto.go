@@ -48,9 +48,6 @@ type LoginInitResponse struct {
 	// frontend kirim kembali saat verify OTP, untuk membuktikan sudah selesai
 	// step 1 dari flow ini. Disimpan di server juga via sesi pendek.
 	OTPSessionToken string `json:"otp_session_token,omitempty"`
-	// Jika TwoFARequired=false, langsung isi user + csrf (sama seperti login lama):
-	User      *UserSummary `json:"user,omitempty"`
-	CSRFToken string       `json:"csrf_token,omitempty"`
 }
 
 type VerifyOTPRequest struct {
