@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/Kal-el21/backend/configs"
 	auditservice "github.com/Kal-el21/backend/internal/domain/audit/service"
@@ -44,7 +45,7 @@ func (h *AuthHandler) cookieConfig() cookie.Config {
 // sekarang bisa return {two_fa_required: true} alih-alih langsung set cookie.
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req dto.LoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
 		response.Error(c, apperrors.FromBind(err))
 		return
 	}
@@ -142,9 +143,23 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 	}, "login successful")
 }
 
+// LoginEmail dan ResendOTPSession dipakai rate limiter. Body dibaca dengan cara yang sama persis seperti
+// handler-nya, supaya limiter dan handler tidak bisa melihat nilai yang berbeda.
+func LoginEmail(c *gin.Context) string {
+	var req dto.LoginRequest
+	_ = c.ShouldBindBodyWithJSON(&req) // error dilaporkan handler
+	return strings.ToLower(req.Email)
+}
+
+func ResendOTPSession(c *gin.Context) string {
+	var req dto.ResendOTPRequest
+	_ = c.ShouldBindBodyWithJSON(&req)
+	return req.OTPSessionToken
+}
+
 func (h *AuthHandler) ResendOTP(c *gin.Context) {
 	var req dto.ResendOTPRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
 		response.Error(c, apperrors.FromBind(err))
 		return
 	}

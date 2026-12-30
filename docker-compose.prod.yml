@@ -1,4 +1,12 @@
 services:
+  # Hanya frontend yang boleh diakses dari jaringan. Tanpa !reset dan !override, port di
+  # docker-compose.yml ikut terbuka karena daftar port digabung, bukan diganti.
+  postgres:
+    ports: !reset []
+
+  minio:
+    ports: !reset []
+
   backend:
     build:
       context: ./backend
@@ -17,5 +25,5 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
-    ports:
+    ports: !override
       - "127.0.0.1:8080:8080"

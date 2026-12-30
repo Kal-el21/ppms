@@ -18,6 +18,8 @@ type Config struct {
 
 	FrontendURL        string
 	CORSAllowedOrigins []string
+	// TrustedProxies: alamat proxy yang header X-Forwarded-For-nya dipercaya.
+	TrustedProxies []string
 
 	DBHost     string
 	DBPort     string
@@ -74,7 +76,9 @@ func Load() *Config {
 		AppName:     getEnv("APP_NAME", "ppms-backend"),
 
 		FrontendURL:        getEnv("FRONTEND_URL", "http://localhost:5174"),
-		CORSAllowedOrigins: splitCORS(getEnv("CORS_ALLOWED_ORIGINS", "")),
+		CORSAllowedOrigins: splitCSV(getEnv("CORS_ALLOWED_ORIGINS", "")),
+		// Bawaannya cocok untuk nginx di jaringan Docker compose.
+		TrustedProxies: splitCSV(getEnv("TRUSTED_PROXIES", "127.0.0.1,::1,172.16.0.0/12")),
 
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "5432"),
@@ -154,7 +158,7 @@ func getEnv(key, fallback string) string {
 	return fallback
 }
 
-func splitCORS(raw string) []string {
+func splitCSV(raw string) []string {
 	if strings.TrimSpace(raw) == "" {
 		return []string{}
 	}

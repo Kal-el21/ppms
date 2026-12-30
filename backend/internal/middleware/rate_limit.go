@@ -63,6 +63,14 @@ func (rl *rateLimiter) LimitByIP() gin.HandlerFunc {
 	}
 }
 
+// LimitByIPAnd membatasi per pasangan IP dan nilai dari request, mis. email, supaya orang yang berbagi
+// satu IP tidak saling menghabiskan jatah.
+func (rl *rateLimiter) LimitByIPAnd(value func(c *gin.Context) string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		rl.check(c, c.ClientIP()+"|"+value(c))
+	}
+}
+
 // LimitByUser membatasi percobaan per user_id (dipanggil setelah AuthMiddleware,
 // sehingga user_id sudah ada di context).
 func (rl *rateLimiter) LimitByUser() gin.HandlerFunc {
