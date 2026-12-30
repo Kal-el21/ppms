@@ -6,16 +6,20 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import axiosInstance from "../../../api/axiosInstance";
-import type { User } from "../../../types";
+import axiosInstance, { SESSION_ENDED_EVENT } from "../../../api/axiosInstance";
+import { queryClient } from "../../../lib/queryClient";
+import type { ApiResponse, User } from "../../../types";
 
 interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  // login sekarang hanya menerima User — token dikelola server via httpOnly cookie,
-  // tidak ada yang perlu disimpan di frontend.
-  login: (user: User) => void;
+  // Terisi kalau profil gagal dimuat karena gangguan, bukan karena sesi berakhir.
+  loadError: string | null;
+  // Memuat profil dari backend; dipakai saat aplikasi dibuka dan untuk tombol coba lagi.
+  loadUser: () => Promise<void>;
+  // Dipanggil setelah backend menerima login dan memasang cookie sesi.
+  login: () => Promise<void>;
   // updateUser untuk update partial user data di context (setelah edit profile dll)
   // tanpa harus re-fetch dari API.
   updateUser: (partial: Partial<User>) => void;
@@ -28,48 +32,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    const cachedUser = sessionStorage.getItem("ppms_user");
-    if (cachedUser) {
-      try {
-        setUser(JSON.parse(cachedUser));
-      } catch {
-        sessionStorage.removeItem("ppms_user");
-      }
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadUser = useCallback(async () => {
+    try {
+      const res = await axiosInstance.get<ApiResponse<User>>("/me");
+      setUser(res.data.data);
+      setLoadError(null);
+    } catch (error: any) {
+      setUser(null);
+      setLoadError(
+        error.response?.status === 401
+          ? null
+          : error.friendlyMessage || "Server tidak bisa dihubungi. Periksa koneksi Anda."
+      );
+    } finally {
+      setIsLoading(false);
     }
-
-    const restoreSession = async () => {
-      try {
-        await axiosInstance.post("/auth/refresh");
-      } catch {
-        setUser(null);
-        sessionStorage.removeItem("ppms_user");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    restoreSession();
   }, []);
 
-  const login = useCallback((userData: User) => {
-    setUser(userData);
-    sessionStorage.setItem("ppms_user", JSON.stringify(userData));
-  }, []);
+  useEffect(() => {
+    loadUser();
+
+    const endSession = () => setUser(null);
+    window.addEventListener(SESSION_ENDED_EVENT, endSession);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, endSession);
+  }, [loadUser]);
+
+  const login = useCallback(async () => {
+    // Data akun sebelumnya di tab ini tidak boleh terlihat oleh akun yang baru masuk.
+    queryClient.clear();
+    await loadUser();
+  }, [loadUser]);
 
   const updateUser = useCallback((partial: Partial<User>) => {
-    setUser((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev, ...partial };
-      sessionStorage.setItem("ppms_user", JSON.stringify(updated));
-      return updated;
-    });
+    setUser((prev) => (prev ? { ...prev, ...partial } : prev));
   }, []);
 
-  const logout = useCallback(() => {
-    setUser(null);
-    sessionStorage.removeItem("ppms_user");
-  }, []);
+  // Muat ulang penuh, supaya semua data akun ini hilang dari memori tab.
+  const logout = useCallback(() => window.location.assign("/login"), []);
 
   return (
     <AuthContext.Provider
@@ -77,6 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isAuthenticated: !!user,
         isLoading,
+        loadError,
+        loadUser,
         login,
         updateUser,
         logout,

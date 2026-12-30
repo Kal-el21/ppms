@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useAuth } from "../../auth/context/AuthContext";
-import { useNavigate } from "react-router-dom";
 import { useToggle2FA, useChangePassword } from "../hooks/useSettings";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -23,7 +22,6 @@ function Toggle({ checked, onChange, disabled }: { checked: boolean; onChange: (
 
 export default function SecuritySettings() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
   const toast = useToast();
   const { mutate: toggle2FA, isPending: toggling2FA } = useToggle2FA();
   const { mutate: changePassword } = useChangePassword();
@@ -50,10 +48,7 @@ export default function SecuritySettings() {
       { oldPassword: passwords.old, newPassword: passwords.new },
       {
         onSuccess: () => {
-          setTimeout(() => {
-            logout();
-            navigate("/login");
-          }, 1200);
+          setTimeout(logout, 1200);
         },
         onSettled: () => setChangingPassword(false),
       }

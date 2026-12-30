@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../../../lib/theme";
 import { useLogin, useVerifyOTP, useResendOTP } from "../hooks/useAuthActions";
 import { Button } from "../../../components/ui/button";
@@ -26,6 +26,8 @@ type OTPFormValues = z.infer<typeof otpSchema>;
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  // Halaman yang tadinya dibuka sebelum diminta login.
+  const returnTo = useLocation().state?.from ?? "/dashboard";
   const { theme, toggleTheme } = useTheme();
 
   const [step, setStep] = useState<"credentials" | "otp">("credentials");
@@ -45,8 +47,8 @@ export default function LoginPage() {
       const data = await doLogin(values);
 
       if ("user" in data) {
-        login(data.user);
-        navigate("/dashboard");
+        await login();
+        navigate(returnTo, { replace: true });
       } else {
         setOtpSessionToken(data.otp_session_token);
         setStep("otp");
@@ -64,9 +66,9 @@ export default function LoginPage() {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const data = await doVerify({ otp_session_token: otpSessionToken, otp_code: values.otp_code });
-      login(data.user);
-      navigate("/dashboard");
+      await doVerify({ otp_session_token: otpSessionToken, otp_code: values.otp_code });
+      await login();
+      navigate(returnTo, { replace: true });
     } catch (err: any) {
       setErrorMsg(getErrorMessage(err?.response?.data?.code, err?.response?.data?.message));
     } finally {

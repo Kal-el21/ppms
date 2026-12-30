@@ -3,12 +3,14 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { useTheme } from "../../lib/theme";
 import { Avatar } from "../ui/avatar";
+import { useToast } from "../ui/toast";
 import { authApi } from "../../features/auth/api/authApi";
 
 export default function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -21,9 +23,14 @@ export default function UserMenu({ collapsed = false }: { collapsed?: boolean })
   }, []);
 
   const handleLogout = async () => {
-    try { await authApi.logout(); } catch { /* ignore */ }
+    try {
+      await authApi.logout();
+    } catch (error: any) {
+      // Sesinya masih hidup, jadi jangan tampilkan seolah sudah keluar.
+      toast.error("Gagal logout", error?.friendlyMessage || "Server tidak bisa dihubungi. Coba lagi.");
+      return;
+    }
     logout();
-    navigate("/login");
   };
 
   if (!user) return null;
