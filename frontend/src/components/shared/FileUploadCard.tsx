@@ -112,7 +112,7 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
                   >
                     Versions
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => handleDownload(a.id)}>
+                  <Button variant="ghost" size="sm" onClick={() => handleDownload(a.id, a.original_name)}>
                     Download
                   </Button>
                   {canDelete(a) && (
@@ -145,7 +145,7 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
                         {formatSize(version.file_size)} &middot; {new Date(version.created_at).toLocaleString("id-ID")}
                       </p>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={() => handleDownload(version.id)}>
+                    <Button variant="ghost" size="sm" onClick={() => handleDownload(version.id, version.original_name)}>
                       Download
                     </Button>
                   </div>

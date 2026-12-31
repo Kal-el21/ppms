@@ -24,11 +24,16 @@ func unggah(t *testing.T, u userUji, tipe string, id uint64) *httptest.ResponseR
 
 func unggahIsi(t *testing.T, u userUji, tipe string, id uint64, berkas string) *httptest.ResponseRecorder {
 	t.Helper()
+	return unggahBerkas(t, u, tipe, id, "uji", berkas)
+}
+
+func unggahBerkas(t *testing.T, u userUji, tipe string, id uint64, nama, berkas string) *httptest.ResponseRecorder {
+	t.Helper()
 	var isi bytes.Buffer
 	form := multipart.NewWriter(&isi)
 	form.WriteField("entity_type", tipe)
 	form.WriteField("entity_id", fmt.Sprint(id))
-	f, err := form.CreateFormFile("file", "uji")
+	f, err := form.CreateFormFile("file", nama)
 	if err != nil {
 		t.Fatal(err)
 	}

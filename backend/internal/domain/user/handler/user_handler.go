@@ -10,7 +10,7 @@ import (
 	"github.com/Kal-el21/backend/internal/domain/user/dto"
 	"github.com/Kal-el21/backend/internal/domain/user/entity"
 	"github.com/Kal-el21/backend/internal/domain/user/service"
-	"github.com/Kal-el21/backend/internal/infrastructure/minio"
+	"github.com/Kal-el21/backend/internal/infrastructure/storage"
 	apperrors "github.com/Kal-el21/backend/internal/shared/errors"
 	"github.com/Kal-el21/backend/internal/shared/response"
 	"github.com/gin-gonic/gin"
@@ -18,14 +18,14 @@ import (
 )
 
 type UserHandler struct {
-	service     service.UserService
-	cfg         *configs.Config
-	auditSvc    auditservice.AuditService
-	minioClient *minio.Client
+	service       service.UserService
+	cfg           *configs.Config
+	auditSvc      auditservice.AuditService
+	storageClient *storage.Client
 }
 
-func NewUserHandler(service service.UserService, cfg *configs.Config, auditSvc auditservice.AuditService, minioClient *minio.Client) *UserHandler {
-	return &UserHandler{service: service, cfg: cfg, auditSvc: auditSvc, minioClient: minioClient}
+func NewUserHandler(service service.UserService, cfg *configs.Config, auditSvc auditservice.AuditService, storageClient *storage.Client) *UserHandler {
+	return &UserHandler{service: service, cfg: cfg, auditSvc: auditSvc, storageClient: storageClient}
 }
 
 var allowedProfilePhotoTypes = map[string]string{
@@ -283,12 +283,12 @@ func (h *UserHandler) UploadProfilePhoto(c *gin.Context) {
 	defer src.Close()
 
 	objectName := fmt.Sprintf("profile-photos/%d/%s%s", userID, uuid.NewString(), ext)
-	if err := h.minioClient.Upload(c.Request.Context(), objectName, src, file.Size, contentType); err != nil {
+	if err := h.storageClient.Upload(c.Request.Context(), objectName, src, file.Size, contentType); err != nil {
 		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to upload photo; please verify object storage is available"))
 		return
 	}
 
-	photoURL, err := h.minioClient.GetPresignedDownloadURL(c.Request.Context(), objectName)
+	photoURL, err := h.storageClient.GetPresignedDownloadURL(c.Request.Context(), objectName)
 	if err != nil {
 		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to get photo url"))
 		return

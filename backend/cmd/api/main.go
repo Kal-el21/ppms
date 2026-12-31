@@ -11,7 +11,7 @@ import (
 	"github.com/Kal-el21/backend/internal/database"
 	"github.com/Kal-el21/backend/internal/events"
 	"github.com/Kal-el21/backend/internal/infrastructure/membership"
-	minioclient "github.com/Kal-el21/backend/internal/infrastructure/minio"
+	"github.com/Kal-el21/backend/internal/infrastructure/storage"
 	"github.com/Kal-el21/backend/internal/middleware"
 	"github.com/Kal-el21/backend/internal/shared/logger"
 	"github.com/gin-gonic/gin"
@@ -122,14 +122,14 @@ func main() {
 	}
 
 	// =========================================================================
-	// 3. MINIO CLIENT
+	// 3. PENYIMPANAN BERKAS (S3)
 	// =========================================================================
-	minioClient, err := minioclient.NewClient(cfg)
+	storageClient, err := storage.NewClient(cfg)
 	if err != nil {
-		logger.Log.Fatal().Err(err).Msg("failed to initialize minio client")
+		logger.Log.Fatal().Err(err).Msg("failed to initialize storage client")
 	}
 
-	router := NewRouter(cfg, db, minioClient)
+	router := NewRouter(cfg, db, storageClient)
 
 	// =========================================================================
 	// 4. START SERVER
@@ -145,7 +145,7 @@ func main() {
 // NewRouter menyusun repository, service, handler, event subscriber, dan
 // seluruh route. Dipisah dari main() supaya tes API bisa membuat router yang
 // sama persis dengan server sungguhan.
-func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client) *gin.Engine {
+func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) *gin.Engine {
 	// Gin hanya membaca tag `binding`, sedangkan semua DTO memakai tag `validate`.
 	// Tanpa baris ini tidak ada aturan DTO yang dijalankan.
 	validate := binding.Validator.Engine().(*validator.Validate)
@@ -275,7 +275,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 
 	// Attachment (Phase 7: now includes ownership resolver & request checker)
 	attachmentSvc := attachmentservice.NewAttachmentService(
-		attachmentRepository, minioClient, ownershipResolver, requestOwnershipAdapter,
+		attachmentRepository, storageClient, ownershipResolver, requestOwnershipAdapter,
 	)
 	approvalWorkflowSvc := approvalservice.NewApprovalWorkflowService(approvalWorkflowRepository)
 	approvalLevelSvc := approvalservice.NewApprovalLevelService(approvalLevelRepository)
@@ -309,7 +309,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 	// =========================================================================
 
 	authHdl := authhandler.NewAuthHandler(authSvc, auditSvc, cfg)
-	userHdl := userhandler.NewUserHandler(userSvc, cfg, auditSvc, minioClient)
+	userHdl := userhandler.NewUserHandler(userSvc, cfg, auditSvc, storageClient)
 	divisionHdl := divisionhandler.NewDivisionHandler(divisionSvc, auditSvc)
 	requestHdl := requesthandler.NewRequestHandler(requestSvc, auditSvc)
 	projectHdl := projecthandler.NewProjectHandler(projectSvc, provisioningSvc, auditSvc)
@@ -667,7 +667,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 		{
 			attachments.POST("", attachmentHdl.Upload)
 			attachments.GET("", attachmentHdl.GetByEntity)
-			attachments.GET("/:id/download", attachmentHdl.GetDownloadURL)
+			attachments.GET("/:id/download", attachmentHdl.Download)
 			attachments.GET("/:id/versions", attachmentHdl.GetVersionHistory)
 			attachments.DELETE("/:id", attachmentHdl.Delete)
 		}
@@ -702,36 +702,36 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, minioClient *minioclient.Client
 			approvalWorkflows.POST("/:id/levels", approvalHdl.CreateLevel)
 		}
 
-	// ── Portfolio Budget Years (ADMIN only) ─────────────────────────────
-	budgetYears := protected.Group("/admin/budget-years")
-	budgetYears.Use(middleware.RequireSystemRole("ADMIN"))
-	{
-		budgetYears.GET("", portfolioBudgetYearHdl.GetAll)
-		budgetYears.GET("/:id", portfolioBudgetYearHdl.GetByID)
-		budgetYears.POST("", portfolioBudgetYearHdl.Create)
-		budgetYears.PUT("/:id", portfolioBudgetYearHdl.Update)
-		budgetYears.DELETE("/:id", portfolioBudgetYearHdl.Delete)
-	}
+		// ── Portfolio Budget Years (ADMIN only) ─────────────────────────────
+		budgetYears := protected.Group("/admin/budget-years")
+		budgetYears.Use(middleware.RequireSystemRole("ADMIN"))
+		{
+			budgetYears.GET("", portfolioBudgetYearHdl.GetAll)
+			budgetYears.GET("/:id", portfolioBudgetYearHdl.GetByID)
+			budgetYears.POST("", portfolioBudgetYearHdl.Create)
+			budgetYears.PUT("/:id", portfolioBudgetYearHdl.Update)
+			budgetYears.DELETE("/:id", portfolioBudgetYearHdl.Delete)
+		}
 
-	// ── Admin Direct Create Project (ADMIN only) ──────────────────────
-	adminProjects := protected.Group("/admin/projects")
-	adminProjects.Use(middleware.RequireSystemRole("ADMIN"))
-	{
-		adminProjects.POST("", projectHdl.CreateDirect)
-	}
+		// ── Admin Direct Create Project (ADMIN only) ──────────────────────
+		adminProjects := protected.Group("/admin/projects")
+		adminProjects.Use(middleware.RequireSystemRole("ADMIN"))
+		{
+			adminProjects.POST("", projectHdl.CreateDirect)
+		}
 
-	// ── Import / Export Full Backup (ADMIN only) ──────────────────────
-	adminData := protected.Group("/admin")
-	adminData.Use(middleware.RequireSystemRole("ADMIN"))
-	{
-		adminData.GET("/export", importExportHdl.Export)
-		adminData.POST("/import", importExportHdl.Import)
-	}
+		// ── Import / Export Full Backup (ADMIN only) ──────────────────────
+		adminData := protected.Group("/admin")
+		adminData.Use(middleware.RequireSystemRole("ADMIN"))
+		{
+			adminData.GET("/export", importExportHdl.Export)
+			adminData.POST("/import", importExportHdl.Import)
+		}
 
-	protected.POST("/reports/generate",
-		middleware.RequireSystemRole("ADMIN"),
-		reportingHdl.Generate,
-	)
+		protected.POST("/reports/generate",
+			middleware.RequireSystemRole("ADMIN"),
+			reportingHdl.Generate,
+		)
 
 		// ── Global Search ─────────────────────────────────────────────────────
 		protected.GET("/search", searchHdl.Search)

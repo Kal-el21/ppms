@@ -39,10 +39,12 @@ export function useAttachmentVersions(id: number) {
   });
 }
 
-export async function handleDownload(id: number) {
-  const { download_url, file_name } = await attachmentApi.getDownloadUrl(id);
+export async function handleDownload(id: number, fileName: string) {
+  const url = URL.createObjectURL(await attachmentApi.download(id));
   const link = document.createElement("a");
-  link.href = download_url;
-  link.download = file_name;
+  link.href = url;
+  link.download = fileName;
   link.click();
+  // Ditunda supaya browser sempat mulai menyimpan berkasnya.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

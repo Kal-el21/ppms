@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"mime"
 	"net/http"
 	"strconv"
 
@@ -87,7 +88,7 @@ func (h *AttachmentHandler) GetByEntity(c *gin.Context) {
 	response.Success(c, http.StatusOK, attachments, "")
 }
 
-func (h *AttachmentHandler) GetDownloadURL(c *gin.Context) {
+func (h *AttachmentHandler) Download(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		response.Error(c, apperrors.New(apperrors.ErrValidation, "invalid attachment id"))
@@ -96,11 +97,14 @@ func (h *AttachmentHandler) GetDownloadURL(c *gin.Context) {
 
 	userID := c.GetUint64("user_id")
 
-	url, attachment, err := h.service.GetDownloadURL(c.Request.Context(), id, userID, isAdminCtx(c))
+	download, err := h.service.Download(c.Request.Context(), id, userID, isAdminCtx(c))
 	if err != nil {
 		response.Error(c, err)
 		return
 	}
+
+	defer download.File.Close()
+	attachment := download.Attachment
 
 	h.auditSvc.Log(auditservice.LogParams{
 		UserID:     &userID,
@@ -111,11 +115,13 @@ func (h *AttachmentHandler) GetDownloadURL(c *gin.Context) {
 		NewData:    map[string]uint64{"attachment_id": id},
 	})
 
-	response.Success(c, http.StatusOK, gin.H{
-		"download_url": url,
-		"file_name":    attachment.OriginalName,
-		"mime_type":    attachment.MimeType,
-	}, "")
+	// Selalu diunduh, tidak pernah ditampilkan, supaya berkas dari pengguna tidak
+	// dijalankan browser di alamat aplikasi.
+	c.DataFromReader(http.StatusOK, download.Size, attachment.MimeType, download.File, map[string]string{
+		"Content-Disposition":    mime.FormatMediaType("attachment", map[string]string{"filename": attachment.OriginalName}),
+		"X-Content-Type-Options": "nosniff",
+		"Cache-Control":          "private, no-store",
+	})
 }
 
 func (h *AttachmentHandler) GetVersionHistory(c *gin.Context) {

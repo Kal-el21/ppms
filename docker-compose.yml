@@ -21,10 +21,12 @@ services:
       retries: 10
       start_period: 10s
 
+  # S3 tiruan, hanya untuk development. Production memakai S3 sungguhan.
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
     container_name: ppms-minio
     restart: unless-stopped
+    user: "0:0"  # volume Docker dimiliki root
     command: server /data --console-address ":9001"
     env_file:
       - .env
@@ -33,27 +35,6 @@ services:
       - "${MINIO_CONSOLE_PORT:-9003}:9001"
     volumes:
       - minio_data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  minio-init:
-    image: minio/mc:latest
-    container_name: ppms-minio-init
-    depends_on:
-      minio:
-        condition: service_healthy
-    env_file:
-      - .env
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set ppms-minio http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}";
-      mc mb --ignore-existing ppms-minio/"$${MINIO_BUCKET}";
-      mc anonymous set none ppms-minio/"$${MINIO_BUCKET}";
-      exit 0;
-      "
 
   backend:
     build:
@@ -64,14 +45,15 @@ services:
       - .env
     environment:
       DB_HOST: postgres
-      MINIO_ENDPOINT: minio:9000
+      S3_ENDPOINT: minio:9000
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_USE_SSL: "false"
     depends_on:
       postgres:
         condition: service_healthy
       minio:
-        condition: service_healthy
-      minio-init:
-        condition: service_completed_successfully
+        condition: service_started
     ports:
       - "${BACKEND_PORT:-8080}:8080"
 

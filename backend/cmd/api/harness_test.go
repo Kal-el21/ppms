@@ -18,7 +18,10 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
 	"os"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -40,7 +43,7 @@ import (
 	projectentity "github.com/Kal-el21/backend/internal/domain/project/entity"
 	taskentity "github.com/Kal-el21/backend/internal/domain/task/entity"
 	userentity "github.com/Kal-el21/backend/internal/domain/user/entity"
-	minioclient "github.com/Kal-el21/backend/internal/infrastructure/minio"
+	"github.com/Kal-el21/backend/internal/infrastructure/storage"
 	"github.com/Kal-el21/backend/internal/shared/cookie"
 	"github.com/Kal-el21/backend/internal/shared/logger"
 )
@@ -137,25 +140,52 @@ func siapkan() error {
 	}
 	dbTes = db
 
-	// MinIO tiruan yang menerima semua permintaan tanpa menyimpan apa pun.
-	tiruan := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodDelete {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		io.WriteString(w, "<LocationConstraint></LocationConstraint>")
-	}))
-	cfg.MinioEndpoint, cfg.MinioUseSSL = tiruan.Listener.Addr().String(), false
-	minio, err := minioclient.NewClient(cfg)
+	tiruan := httptest.NewServer(http.HandlerFunc(s3Tiruan))
+	cfg.S3Endpoint, cfg.S3UseSSL = tiruan.Listener.Addr().String(), false
+	berkas, err := storage.NewClient(cfg)
 	if err != nil {
 		return err
 	}
-	routerTes = NewRouter(cfg, db, minio)
+	routerTes = NewRouter(cfg, db, berkas)
 
 	if err := buatDataUji(); err != nil {
 		return fmt.Errorf("membuat data uji: %w", err)
 	}
 	return nil
+}
+
+// berkasS3 berisi objek di S3 tiruan, dengan kunci /bucket/nama-objek.
+var berkasS3 sync.Map
+
+// s3Tiruan menyimpan berkas di memori dan melayani unggah, unduh, dan hapus.
+func s3Tiruan(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodPut:
+		body := io.Reader(r.Body)
+		// Tanpa TLS, klien S3 mengirim isi dalam potongan bertanda tangan.
+		if strings.HasPrefix(r.Header.Get("X-Amz-Content-Sha256"), "STREAMING-") {
+			body = httputil.NewChunkedReader(r.Body)
+		}
+		isi, err := io.ReadAll(body)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		berkasS3.Store(r.URL.Path, isi)
+		w.Header().Set("ETag", `"uji"`)
+	case http.MethodDelete:
+		berkasS3.Delete(r.URL.Path)
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		isi, ada := berkasS3.Load(r.URL.Path)
+		if !ada {
+			w.WriteHeader(http.StatusNotFound)
+			io.WriteString(w, "<Error><Code>NoSuchKey</Code></Error>")
+			return
+		}
+		w.Header().Set("ETag", `"uji"`)
+		http.ServeContent(w, r, "", time.Now(), bytes.NewReader(isi.([]byte)))
+	}
 }
 
 func envAtau(kunci, bawaan string) string {
