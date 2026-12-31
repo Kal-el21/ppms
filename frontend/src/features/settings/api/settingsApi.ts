@@ -11,7 +11,9 @@ export const settingsApi = {
     const formData = new FormData();
     formData.append("photo", file);
 
-    const res = await axiosInstance.post<ApiResponse<{ photo_url: string }>>("/me/photo", formData);
+    const res = await axiosInstance.post<ApiResponse<{ photo_url: string }>>("/me/photo", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
     return res.data.data;
   },
 

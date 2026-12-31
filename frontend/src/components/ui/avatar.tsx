@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import axiosInstance from "../../api/axiosInstance";
 
 interface AvatarProps {
   name: string;
@@ -32,7 +33,7 @@ export function Avatar({ name, size = "md" }: AvatarProps) {
   );
 }
 
-// Foto profil; menampilkan fallback kalau belum ada foto atau fotonya gagal dimuat.
+// Foto profil dari backend (src relatif terhadap alamat API); menampilkan fallback kalau belum ada foto atau fotonya gagal dimuat.
 export function ProfilePhoto({ src, alt, className, fallback }: {
   src?: string | null;
   alt: string;
@@ -41,7 +42,7 @@ export function ProfilePhoto({ src, alt, className, fallback }: {
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (!src || src === failedSrc) return fallback;
-  return <img src={src} alt={alt} className={className} onError={() => setFailedSrc(src)} />;
+  return <img src={`${axiosInstance.defaults.baseURL}${src}`} alt={alt} className={className} onError={() => setFailedSrc(src)} />;
 }
 
 export function AvatarStack({ names, max = 3 }: { names: string[]; max?: number }) {

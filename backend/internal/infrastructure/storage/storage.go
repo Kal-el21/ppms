@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"time"
 
 	"github.com/Kal-el21/backend/configs"
 	"github.com/minio/minio-go/v7"
@@ -87,16 +86,6 @@ func (c *Client) Open(ctx context.Context, objectName string) (io.ReadCloser, in
 		return nil, 0, err
 	}
 	return obj, info.Size, nil
-}
-
-// GetPresignedDownloadURL menghasilkan URL sementara (default 15 menit) untuk download
-// langsung dari penyimpanan, menghindari proxy file besar lewat backend Go.
-func (c *Client) GetPresignedDownloadURL(ctx context.Context, objectName string) (string, error) {
-	url, err := c.client.PresignedGetObject(ctx, c.bucketName, objectName, 15*time.Minute, nil)
-	if err != nil {
-		return "", err
-	}
-	return url.String(), nil
 }
 
 func (c *Client) Delete(ctx context.Context, objectName string) error {
