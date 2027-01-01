@@ -493,7 +493,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 
 		// ── Projects: list (system-role scoped) ──────────────────────────────
 		projects := protected.Group("/projects")
-		projects.Use(middleware.RequireSystemRole("USER"))
+		projects.Use(middleware.RequireSystemRole("USER", "VIEWER"))
 		{
 			projects.GET("", projectHdl.GetList)
 			projects.GET("/deadline", projectHdl.GetDeadlineProjects)
@@ -666,11 +666,12 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 		// ── Attachments (generic, ownership validated in service layer) ───────
 		attachments := protected.Group("/attachments")
 		{
-			attachments.POST("", attachmentHdl.Upload)
+			// VIEWER hanya membaca, termasuk lampiran request miliknya.
+			attachments.POST("", middleware.RequireSystemRole("USER"), attachmentHdl.Upload)
 			attachments.GET("", attachmentHdl.GetByEntity)
 			attachments.GET("/:id/download", attachmentHdl.Download)
 			attachments.GET("/:id/versions", attachmentHdl.GetVersionHistory)
-			attachments.DELETE("/:id", attachmentHdl.Delete)
+			attachments.DELETE("/:id", middleware.RequireSystemRole("USER"), attachmentHdl.Delete)
 		}
 
 		// ── Notifications ─────────────────────────────────────────────────────
