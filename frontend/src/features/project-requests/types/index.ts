@@ -96,8 +96,10 @@ export interface ReviewPayload {
   action: "APPROVED" | "REJECTED" | "REQUEST_REVISION";
   comment: string;
   project_manager_id?: number;
+  version: number;
 }
 
 export interface RevisePayload extends CreateDraftPayload {
   revision_reason: string;
+  version: number;
 }

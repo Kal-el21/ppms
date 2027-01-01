@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, useIsMutating } from "@tanstack/react-query";
 import { attachmentApi } from "../api/attachmentApi";
 import type { Attachment, EntityType } from "../types";
 import { useToast } from "../../../components/ui/toast";
@@ -7,14 +7,21 @@ export function useAttachments(entityType: EntityType, entityId: number) {
   return useQuery({
     queryKey: ["attachments", entityType, entityId],
     queryFn: () => attachmentApi.getByEntity(entityType, entityId),
+    staleTime: 0, // admin memutuskan request berdasarkan daftar ini, jadi selalu ambil yang terbaru
     enabled: !!entityId,
   });
+}
+
+/** Bernilai true selama ada lampiran yang sedang diunggah atau dihapus. */
+export function useAttachmentsBusy() {
+  return useIsMutating({ mutationKey: ["attachments"] }) > 0;
 }
 
 export function useUploadAttachment(entityType: EntityType, entityId: number) {
   const queryClient = useQueryClient();
   const toast = useToast();
   return useMutation({
+    mutationKey: ["attachments"],
     mutationFn: (file: File) => attachmentApi.upload(file, entityType, entityId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["attachments"] }),
     onError: (error: { friendlyMessage?: string }) => toast.error("Gagal mengupload file", error.friendlyMessage),
@@ -25,6 +32,7 @@ export function useDeleteAttachment() {
   const queryClient = useQueryClient();
   const toast = useToast();
   return useMutation({
+    mutationKey: ["attachments"],
     mutationFn: (id: number) => attachmentApi.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["attachments"] }),
     onError: (error: { friendlyMessage?: string }) => toast.error("Gagal menghapus file", error.friendlyMessage),

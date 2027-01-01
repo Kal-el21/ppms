@@ -10,6 +10,7 @@ import {
   useReviseRequest,
   useDeleteDraft,
 } from "../hooks/useRequests";
+import { useAttachmentsBusy } from "../../attachments/hooks/useAttachments";
 import { useAuth } from "../../auth/context/AuthContext";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge";
@@ -20,6 +21,7 @@ import { Select } from "../../../components/ui/select";
 import { Textarea } from "../../../components/ui/textarea";
 import { PageHeader } from "../../../components/shared/PageHeader";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import FileUploadCard from "../../../components/shared/FileUploadCard";
 import type { ProjectRequest, RequestRevision } from "../types";
 
 const initiationOptions = [
@@ -154,10 +156,15 @@ export default function RequestDetailPage() {
   const { mutate: reviseRequest, isPending: revising } = useReviseRequest(requestId);
   const { mutate: deleteDraft, isPending: deletingDraft } = useDeleteDraft();
 
+  // Mengirim request mengunci lampirannya, jadi tunggu unggahan yang masih berjalan.
+  const attachmentsBusy = useAttachmentsBusy();
+
   const [comment, setComment] = useState("");
   const [projectManagerId, setProjectManagerId] = useState("");
   const [showReviseForm, setShowReviseForm] = useState(false);
   const [revisionReason, setRevisionReason] = useState("");
+  // Versi saat form dibuka, supaya perubahan dari tab lain terdeteksi saat disimpan.
+  const [reviseVersion, setReviseVersion] = useState(0);
   const [reviseForm, setReviseForm] = useState<ReviseFormState>(emptyReviseForm);
   const [deleteDraftOpen, setDeleteDraftOpen] = useState(false);
 
@@ -166,7 +173,8 @@ export default function RequestDetailPage() {
   const isOwner = user?.id === request.requester_id;
   const latestApproval = approvals?.[approvals.length - 1];
   const canSubmit = isOwner && (request.status === "DRAFT" || request.status === "REVISED");
-  const canDeleteDraft = isOwner && request.status === "DRAFT";
+  const canChangeDraft = isOwner && request.status === "DRAFT";
+  const canChangeFiles = (isOwner || isAdmin) && (request.status === "DRAFT" || request.status === "REVISION_REQUESTED");
   const canRevise =
     isOwner &&
     (request.status === "REVISION_REQUESTED" ||
@@ -196,6 +204,7 @@ export default function RequestDetailPage() {
   const openReviseForm = () => {
     setReviseForm(buildReviseForm(request));
     setRevisionReason("");
+    setReviseVersion(request.version);
     setShowReviseForm(true);
   };
 
@@ -216,6 +225,7 @@ export default function RequestDetailPage() {
         estimated_budget: Number(reviseForm.estimated_budget || 0),
         notes: reviseForm.notes,
         revision_reason: revisionReason,
+        version: reviseVersion,
       },
       {
         onSuccess: () => setShowReviseForm(false),
@@ -240,6 +250,7 @@ export default function RequestDetailPage() {
         action,
         comment,
         project_manager_id: action === "APPROVED" ? Number(projectManagerId) : undefined,
+        version: request.version,
       },
       {
         onSuccess: () => {
@@ -292,10 +303,17 @@ export default function RequestDetailPage() {
         </CardContent>
       </Card>
 
-      {(canSubmit || canDeleteDraft || canRevise) && (
+      <FileUploadCard
+        entityType="PROJECT_REQUEST"
+        entityId={requestId}
+        canUpload={canChangeFiles}
+        canDelete={(a) => canChangeFiles && (isAdmin || a.uploaded_by === user?.id)}
+      />
+
+      {(canSubmit || canChangeDraft || canRevise) && (
         <div className="flex flex-wrap gap-2">
           {canSubmit && (
-            <Button onClick={() => submitRequest(requestId)} disabled={submitting}>
+            <Button onClick={() => submitRequest(requestId)} disabled={submitting || attachmentsBusy}>
               {submitting ? "Submitting..." : request.status === "REVISED" ? "Submit Revision" : "Submit for Review"}
             </Button>
           )}
@@ -304,7 +322,12 @@ export default function RequestDetailPage() {
               Revise Request
             </Button>
           )}
-          {canDeleteDraft && (
+          {canChangeDraft && (
+            <Button variant="outline" onClick={() => navigate(`/project-requests/${requestId}/edit`)}>
+              Edit Draft
+            </Button>
+          )}
+          {canChangeDraft && (
             <Button variant="danger" onClick={handleDeleteDraft} disabled={deletingDraft}>
               {deletingDraft ? "Deleting..." : "Delete Draft"}
             </Button>
@@ -428,8 +451,13 @@ export default function RequestDetailPage() {
                 <Textarea value={revisionReason} onChange={(e) => setRevisionReason(e.target.value)} />
               </div>
             </div>
+            {canChangeFiles && (
+              <p className="text-[12.5px] text-ink-secondary">
+                Perbarui lampiran sebelum menyimpan revisi. Sesudahnya lampiran terkunci selama direview.
+              </p>
+            )}
             <div className="flex gap-2">
-              <Button variant="primary" onClick={handleRevise} disabled={revising || !revisionReady}>
+              <Button variant="primary" onClick={handleRevise} disabled={revising || attachmentsBusy || !revisionReady}>
                 {revising ? "Saving..." : "Save Revision"}
               </Button>
               <Button variant="outline" onClick={() => setShowReviseForm(false)} disabled={revising}>

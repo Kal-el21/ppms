@@ -117,7 +117,7 @@ export default function RequestFormPage() {
   const isEdit = !!id;
   const navigate = useNavigate();
 
-  const { data: existing } = useRequestDetail(Number(id));
+  const { data: existing, isError } = useRequestDetail(Number(id));
   const { mutate: create, isPending: creating } = useCreateDraft();
   const { mutate: update, isPending: updating } = useUpdateDraft(Number(id));
 
@@ -142,6 +142,14 @@ export default function RequestFormPage() {
       });
     }
   };
+
+  if (isEdit && !existing) {
+    return (
+      <div className="text-ink-secondary text-sm">
+        {isError ? "Draft tidak bisa dimuat. Muat ulang halaman ini." : "Memuat draft…"}
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-5xl">

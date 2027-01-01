@@ -36,6 +36,7 @@ type ReviewRequest struct {
 	Action           string  `json:"action" validate:"required,oneof=APPROVED REJECTED REQUEST_REVISION"`
 	Comment          string  `json:"comment" validate:"max=1000"`
 	ProjectManagerID *uint64 `json:"project_manager_id,omitempty"`
+	Version          int     `json:"version" validate:"required"`
 }
 
 type ReviseRequest struct {
@@ -45,6 +46,7 @@ type ReviseRequest struct {
 	ExpectedOutcome string  `json:"expected_outcome" validate:"max=1000"`
 	EstimatedBudget float64 `json:"estimated_budget" validate:"min=0"`
 	RevisionReason  string  `json:"revision_reason" validate:"required,min=5,max=1000"`
+	Version         int     `json:"version" validate:"required"`
 	ProjectRequestMetadata
 }
 

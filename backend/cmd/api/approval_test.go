@@ -24,7 +24,7 @@ func requestUji(t *testing.T, status requestentity.RequestStatus) uint64 {
 
 func setujui(t *testing.T, token string, id uint64) *httptest.ResponseRecorder {
 	return panggil(t, token, http.MethodPost, fmt.Sprintf("/api/v1/project-requests/%d/review", id),
-		map[string]any{"action": "APPROVED", "project_manager_id": uji.A.PM.ID})
+		map[string]any{"action": "APPROVED", "version": versiRequest(id), "project_manager_id": uji.A.PM.ID})
 }
 
 func statusRequest(id uint64) (status string) {

@@ -60,6 +60,8 @@ export function useUpdateDraft(id: number) {
       toast.success("Draft berhasil disimpan");
     },
     onError: (error: any) => {
+      // Dimuat ulang saat form dibuka lagi, supaya isian yang sedang diketik tidak hilang.
+      queryClient.invalidateQueries({ queryKey: ["project-requests", id], refetchType: "none" });
       toast.error("Gagal menyimpan draft", error?.friendlyMessage);
     },
   });
@@ -94,7 +96,13 @@ export function useReviewRequest(id: number) {
       toast.success(`Request berhasil ${label}`);
     },
     onError: (error: any) => {
-      toast.error("Gagal submit review", error?.friendlyMessage);
+      queryClient.invalidateQueries({ queryKey: ["project-requests", id] });
+      queryClient.invalidateQueries({ queryKey: ["attachments", "PROJECT_REQUEST", id] });
+      const berubah = error?.response?.data?.code === "CONFLICT";
+      toast.error(
+        "Gagal submit review",
+        berubah ? "Isi request baru saja berubah. Baca isi terbarunya sebelum memutuskan." : error?.friendlyMessage
+      );
     },
   });
 }
@@ -111,6 +119,7 @@ export function useReviseRequest(id: number) {
       toast.success("Revisi berhasil dikirim");
     },
     onError: (error: any) => {
+      queryClient.invalidateQueries({ queryKey: ["project-requests", id] });
       toast.error("Gagal mengirim revisi", error?.friendlyMessage);
     },
   });
