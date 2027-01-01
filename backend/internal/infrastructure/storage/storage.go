@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/Kal-el21/backend/configs"
 	"github.com/minio/minio-go/v7"
@@ -86,6 +87,29 @@ func (c *Client) Open(ctx context.Context, objectName string) (io.ReadCloser, in
 		return nil, 0, err
 	}
 	return obj, info.Size, nil
+}
+
+type Object struct {
+	Name         string
+	Size         int64
+	LastModified time.Time
+}
+
+// List mengembalikan semua berkas yang namanya diawali prefix.
+func (c *Client) List(ctx context.Context, prefix string) ([]Object, error) {
+	if c.buatBucket {
+		if err := c.ensureBucket(ctx); err != nil {
+			return nil, err
+		}
+	}
+	var objects []Object
+	for o := range c.client.ListObjects(ctx, c.bucketName, minio.ListObjectsOptions{Prefix: prefix}) {
+		if o.Err != nil {
+			return nil, o.Err
+		}
+		objects = append(objects, Object{Name: o.Key, Size: o.Size, LastModified: o.LastModified})
+	}
+	return objects, nil
 }
 
 func (c *Client) Delete(ctx context.Context, objectName string) error {

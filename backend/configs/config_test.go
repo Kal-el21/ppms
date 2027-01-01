@@ -53,6 +53,9 @@ func TestCekRahasiaProduction(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), k.harap) {
 				t.Fatalf("harap ditolak karena %s, dapat: %v", k.harap, err)
 			}
+			if ditolak := c.CekRahasiaS3() != nil; ditolak != strings.HasPrefix(k.harap, "S3_") {
+				t.Fatalf("CekRahasiaS3 menolak = %v untuk %s", ditolak, k.harap)
+			}
 			if strings.Contains(err.Error(), c.JWTAccessSecret) && c.JWTAccessSecret != "" {
 				t.Fatalf("pesan error membocorkan nilai secret: %v", err)
 			}

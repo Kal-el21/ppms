@@ -29,3 +29,26 @@ services:
         condition: service_healthy
     ports: !override
       - "127.0.0.1:8080:8080"
+
+  # Menyalin database ke bucket S3 khusus backup. Kuncinya ada di .env.backup, berkas yang
+  # tidak dibaca service lain, supaya backup tetap aman kalau kunci aplikasi bocor.
+  backup:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["./backup"]
+    restart: unless-stopped
+    env_file:
+      - .env.backup
+    environment:
+      APP_ENV: production
+      DB_HOST: postgres
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER:?isi DB_USER di .env}
+      DB_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di .env}
+      DB_NAME: ${DB_NAME:?isi DB_NAME di .env}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      S3_USE_SSL: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
