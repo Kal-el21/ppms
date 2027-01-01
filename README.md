@@ -392,7 +392,7 @@ Akses:
 
 **Budget Transaction Immutability:** `budget_transactions` tidak memiliki repository method Update/Delete. Kesalahan dikoreksi via transaksi `ADJUSTMENT` baru.
 
-**Polymorphic Attachment:** Tabel `attachments` menggunakan `(entity_type, entity_id)` untuk menghubungkan ke berbagai entitas. Composite index `idx_attachments_entity` memastikan query tetap performant. Lampiran project request terkunci setelah request disetujui atau ditolak, juga untuk ADMIN (`INVALID_STATE_TRANSITION`).
+**Polymorphic Attachment:** Tabel `attachments` menggunakan `(entity_type, entity_id)` untuk menghubungkan ke berbagai entitas. Composite index `idx_attachments_entity` memastikan query tetap performant. Lampiran project request hanya bisa diubah saat `DRAFT` atau `REVISION_REQUESTED`; sejak dikirim lampirannya terkunci, juga untuk ADMIN (`INVALID_STATE_TRANSITION`).
 
 **Akses per project:** Semua route `/projects/:id/...` melewati `ProjectContextMiddleware`. Project yang tidak ada atau sudah dihapus dibalas 404, termasuk untuk ADMIN. Untuk route dengan ID objek (`/milestones/:milestoneId`, `/tasks/:taskId`, `/budget/:budgetId`, `/handovers/:handoverId`, `/members/:memberId`), `ObjekMilikProject` memastikan objek itu milik project `:id`; objek milik project lain, termasuk yang sudah dihapus, dibalas 404. Route baru dengan pola ini cukup dipasang di grup yang sama.
 
@@ -646,9 +646,12 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 {
   "action": "APPROVED",
   "comment": "Approved for execution",
-  "project_manager_id": 12
+  "project_manager_id": 12,
+  "version": 3
 }
 ```
+
+`version` adalah versi request yang sedang dilihat ADMIN. Kalau request sudah berubah sejak itu, keputusan ditolak (409 `CONFLICT`) supaya isi yang belum dibaca tidak ikut disetujui. `POST /project-requests/:id/revise` juga wajib membawa `version`, dan riwayat revisi hanya tersimpan kalau revisinya berhasil.
 
 `project_manager_id` wajib saat `action = APPROVED` dan harus menunjuk user aktif dengan system role `USER` atau `ADMIN`. `REQUEST_REVISION` mengubah request menjadi `REVISION_REQUESTED`, bukan `REJECTED`, sehingga revisi dan penolakan permanen tidak tertukar. Persetujuan dan project-nya disimpan dalam satu transaksi: kalau project gagal dibuat, request tetap `UNDER_REVIEW`. Setelah user mengirim revisi, request berstatus `REVISED` bisa direview ulang oleh ADMIN untuk disetujui, ditolak, atau diminta revisi lagi.
 
@@ -713,7 +716,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 #### Attachment
 | Method | Path | Catatan |
 |---|---|---|
-| POST | `/attachments` | multipart/form-data. ADMIN, PM, dan MEMBER project, atau pemilik request. OBSERVER dan akun VIEWER ditolak |
+| POST | `/attachments` | multipart/form-data. ADMIN, PM, dan MEMBER project, atau pemilik request. OBSERVER dan akun VIEWER ditolak. Lampiran request hanya bisa diubah saat `DRAFT` atau `REVISION_REQUESTED` |
 | GET | `/attachments?entity_type=X&entity_id=Y` | Ownership divalidasi di service; data yang sudah dihapus atau project terhapus dibalas 404 |
 | GET | `/attachments/:id/download` | Mengirim berkasnya dengan nama asli, selalu sebagai unduhan |
 | GET | `/attachments/:id/versions` | Riwayat versi file dengan nama sama, tanpa versi yang sudah dihapus |
@@ -846,7 +849,7 @@ Frontend → POST /attachments (multipart/form-data)
          → AttachmentHandler
          → AttachmentService:
              1. Validasi entity_type
-             2. Validasi hak ubah (role project / pemilik request yang belum diputuskan)
+             2. Validasi hak ubah (role project / pemilik request yang masih draft atau diminta revisi)
              3. Validasi ukuran file (max 25MB)
              4. Deteksi MIME via magic bytes (512 byte pertama)
              5. Upload ke S3
