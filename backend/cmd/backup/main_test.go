@@ -237,3 +237,58 @@ func TestDaftarBackupTerbaruDiAtas(t *testing.T) {
 		t.Errorf("daftar:\n%s", keluar.String())
 	}
 }
+
+func TestEmailGagalPalingBanyakSekaliSehari(t *testing.T) {
+	var terkirim []string
+	var smtpMati error
+	p := &pengabar{kirim: func(_, isi string) error {
+		if smtpMati == nil {
+			terkirim = append(terkirim, isi)
+		}
+		return smtpMati
+	}}
+	gagal, mulai := errors.New("pg_dump: <ditolak>"), time.Date(2027, 1, 1, 6, 0, 0, 0, time.UTC)
+	for _, k := range []struct {
+		skenario string
+		setelah  time.Duration
+		err      error
+		smtp     error
+		jumlah   int
+	}{
+		{"berhasil", 0, nil, nil, 0},
+		{"SMTP mati", 1 * time.Hour, gagal, errors.New("smtp"), 0},
+		{"SMTP hidup lagi, dicoba ulang", 2 * time.Hour, gagal, nil, 1},
+		{"masalah sama, belum sehari", 25 * time.Hour, gagal, nil, 1},
+		{"masalah sama, sudah sehari", 26 * time.Hour, gagal, nil, 2},
+		{"pulih", 27 * time.Hour, nil, nil, 2},
+		{"gagal lagi setelah pulih", 28 * time.Hour, gagal, nil, 3},
+	} {
+		smtpMati = k.smtp
+		p.lapor(k.err, mulai.Add(k.setelah))
+		if len(terkirim) != k.jumlah {
+			t.Fatalf("%s: %d email, harap %d", k.skenario, len(terkirim), k.jumlah)
+		}
+	}
+	if !strings.Contains(terkirim[0], "pg_dump: &lt;ditolak&gt;") {
+		t.Errorf("penyebab tidak ada atau tidak di-escape: %s", terkirim[0])
+	}
+}
+
+func TestSehatHanyaKalauBackupMasihBaru(t *testing.T) {
+	umur := func(d time.Duration) *bucketUji {
+		return &bucketUji{daftar: []storage.Object{{LastModified: time.Now().Add(-d)}}}
+	}
+	for nama, k := range map[string]struct {
+		b     *bucketUji
+		sehat bool
+	}{
+		"11 jam":               {umur(11 * time.Hour), true},
+		"13 jam":               {umur(13 * time.Hour), false},
+		"belum ada":            {&bucketUji{}, false},
+		"bucket tidak terbuka": {&bucketUji{gagalList: errors.New("ditolak")}, false},
+	} {
+		if err := periksaSehat(context.Background(), &configs.Config{DBName: "ppms"}, k.b); (err == nil) != k.sehat {
+			t.Errorf("%s: err=%v, harap sehat=%v", nama, err, k.sehat)
+		}
+	}
+}

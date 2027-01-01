@@ -2,6 +2,7 @@
 //
 //	./backup            # terjadwal: buat backup baru kalau yang terakhir lebih dari 6 jam
 //	./backup sekarang   # buat satu backup lalu selesai, mis. sebelum migrasi
+//	./backup sehat      # kode 1 kalau sudah 12 jam tanpa backup (dipakai healthcheck)
 //	./backup daftar     # tampilkan semua backup, terbaru di atas
 //	./backup pulihkan <berkas> <database-baru>
 //
@@ -16,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"os"
 	"os/exec"
@@ -25,6 +27,7 @@ import (
 	"time"
 
 	"github.com/Kal-el21/backend/configs"
+	"github.com/Kal-el21/backend/internal/infrastructure/email"
 	"github.com/Kal-el21/backend/internal/infrastructure/storage"
 	"github.com/Kal-el21/backend/internal/shared/logger"
 )
@@ -34,6 +37,9 @@ const (
 	jarakPeriksa = 15 * time.Minute
 	// batasWaktu mencegah satu backup yang macet menghentikan jadwal selamanya.
 	batasWaktu = 30 * time.Minute
+	// batasSehat memberi ruang untuk satu backup yang gagal sebelum container ditandai tidak sehat.
+	batasSehat = 2 * jarakBackup
+	jarakEmail = 24 * time.Hour
 )
 
 type penyimpanan interface {
@@ -59,10 +65,12 @@ func main() {
 	}
 	switch perintah {
 	case "jadwal":
+		if cfg.BackupAlertEmail == "" || cfg.SMTPUser == "" || cfg.SMTPPassword == "" {
+			logger.Log.Warn().Msg("backup: failure emails are off; set BACKUP_ALERT_EMAIL, SMTP_USER and SMTP_PASSWORD")
+		}
+		p := &pengabar{kirim: kirimEmail(cfg)}
 		for {
-			if err := periksaJadwal(cfg, store); err != nil {
-				logger.Log.Error().Err(err).Msg("backup: failed, will retry")
-			}
+			p.lapor(periksaJadwal(cfg, store), time.Now())
 			time.Sleep(jarakPeriksa)
 		}
 	case "sekarang":
@@ -70,6 +78,12 @@ func main() {
 		defer batal()
 		if err := buatBackup(ctx, cfg, store); err != nil {
 			logger.Log.Fatal().Err(err).Msg("backup: failed")
+		}
+	case "sehat":
+		ctx, batal := context.WithTimeout(context.Background(), 20*time.Second)
+		defer batal()
+		if err := periksaSehat(ctx, cfg, store); err != nil {
+			logger.Log.Fatal().Err(err).Msg("backup: unhealthy")
 		}
 	case "daftar":
 		if err := tampilkanDaftar(context.Background(), store, os.Stdout); err != nil {
@@ -83,7 +97,7 @@ func main() {
 			logger.Log.Fatal().Err(err).Msg("backup: restore failed")
 		}
 	default:
-		logger.Log.Fatal().Str("command", perintah).Msg("backup: unknown command (expected jadwal, sekarang, daftar or pulihkan)")
+		logger.Log.Fatal().Str("command", perintah).Msg("backup: unknown command (expected jadwal, sekarang, sehat, daftar or pulihkan)")
 	}
 }
 
@@ -100,6 +114,62 @@ func periksaJadwal(cfg *configs.Config, store penyimpanan) error {
 		return nil
 	}
 	return buatBackup(ctx, cfg, store)
+}
+
+func periksaSehat(ctx context.Context, cfg *configs.Config, store penyimpanan) error {
+	daftar, err := store.List(ctx, awalan(cfg))
+	if err != nil {
+		return fmt.Errorf("list backups: %w", err)
+	}
+	if t := terakhir(daftar); t.IsZero() {
+		return errors.New("no backup yet")
+	} else if time.Since(t) > batasSehat {
+		return fmt.Errorf("last backup was at %s", t.UTC().Format(time.RFC3339))
+	}
+	return nil
+}
+
+// pengabar mengirim email saat backup gagal, paling banyak sekali per jarakEmail selama
+// masalahnya belum selesai. Email yang gagal terkirim dicoba lagi di pemeriksaan berikutnya.
+type pengabar struct {
+	kirim    func(subjek, isi string) error
+	terakhir time.Time
+}
+
+func (p *pengabar) lapor(err error, sekarang time.Time) {
+	if err == nil {
+		p.terakhir = time.Time{}
+		return
+	}
+	logger.Log.Error().Err(err).Msg("backup: failed, will retry")
+	if sekarang.Sub(p.terakhir) < jarakEmail {
+		return
+	}
+	isi := "<p>Backup database PPMS gagal dan akan dicoba lagi setiap 15 menit.</p>" +
+		"<p>Penyebab:</p><pre>" + html.EscapeString(err.Error()) + "</pre>" +
+		"<p>Periksa log container backup. Selama masalah ini belum selesai, email dikirim paling banyak sekali sehari.</p>"
+	if errKirim := p.kirim("Backup database PPMS gagal", isi); errKirim != nil {
+		logger.Log.Error().Err(errKirim).Msg("backup: failed to send failure email")
+		return
+	}
+	p.terakhir = sekarang
+}
+
+// kirimEmail membatasi waktu kirim, karena server SMTP yang macet akan menghentikan jadwal backup.
+func kirimEmail(cfg *configs.Config) func(subjek, isi string) error {
+	return func(subjek, isi string) error {
+		if cfg.BackupAlertEmail == "" {
+			return errors.New("BACKUP_ALERT_EMAIL is empty")
+		}
+		hasil := make(chan error, 1)
+		go func() { hasil <- email.NewEmailService(cfg).SendNotification(cfg.BackupAlertEmail, subjek, isi) }()
+		select {
+		case err := <-hasil:
+			return err
+		case <-time.After(time.Minute):
+			return errors.New("SMTP server did not respond within 1 minute")
+		}
+	}
 }
 
 func awalan(cfg *configs.Config) string { return cfg.DBName + "-" }

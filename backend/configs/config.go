@@ -50,6 +50,9 @@ type Config struct {
 	SMTPPassword string
 	SMTPFrom     string
 
+	// BackupAlertEmail menerima email kalau backup gagal; hanya dipakai cmd/backup.
+	BackupAlertEmail string
+
 	BcryptCost int
 
 	// appEnvDiset false kalau APP_ENV tidak diisi sama sekali; CekRahasia lalu
@@ -108,6 +111,8 @@ func Load() *Config {
 		SMTPUser:     getEnv("SMTP_USER", ""),
 		SMTPPassword: getEnv("SMTP_PASSWORD", ""),
 		SMTPFrom:     getEnv("SMTP_FROM", ""),
+
+		BackupAlertEmail: strings.TrimSpace(getEnv("BACKUP_ALERT_EMAIL", "")),
 
 		BcryptCost: bcryptCost,
 	}
