@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -78,4 +81,84 @@ func TestViewerTidakMengubahLampiranRequest(t *testing.T) {
 	}
 	harapKode(t, unggah(t, v, "PROJECT_REQUEST", id), http.StatusForbidden, "mengunggah")
 	harapKode(t, hapusLampiran(t, v, lampiranUji(t, "PROJECT_REQUEST", id, v.ID)), http.StatusForbidden, "menghapus")
+}
+
+// VIEWER hanya bisa dijadikan OBSERVER, baik saat ditambahkan maupun saat role-nya diubah.
+func TestViewerHanyaBisaMenjadiObserver(t *testing.T) {
+	_, v := userBaru(t, "viewer-calon-anggota", userentity.RoleViewer)
+	t.Cleanup(func() { dbTes.Exec("DELETE FROM project_members WHERE user_id = ?", v.ID) })
+	for _, role := range []string{"PROJECT_MANAGER", "MEMBER"} {
+		if kode, isi := tambahAnggota(t, uji.Admin, uji.A.ID, v.ID, role); kode != http.StatusBadRequest || !strings.Contains(isi, "viewer_role") {
+			t.Errorf("tambah VIEWER sebagai %s = %d, harap 400 viewer_role; body: %s", role, kode, isi)
+		}
+	}
+	if kode, isi := tambahAnggota(t, uji.A.PM, uji.A.ID, v.ID, "OBSERVER"); kode != http.StatusCreated {
+		t.Fatalf("tambah VIEWER sebagai OBSERVER = %d; body: %s", kode, isi)
+	}
+	for _, role := range []string{"PROJECT_MANAGER", "MEMBER"} {
+		harapIsi(t, ubahRole(t, uji.Admin, uji.A.ID, v.ID, role), http.StatusBadRequest, "viewer_role", "ubah VIEWER menjadi "+role)
+	}
+}
+
+func ubahRole(t *testing.T, aktor userUji, projectID, userID uint64, role string) *httptest.ResponseRecorder {
+	t.Helper()
+	var id uint64
+	dbTes.Raw("SELECT id FROM project_members WHERE project_id = ? AND user_id = ?", projectID, userID).Scan(&id)
+	return panggil(t, tokenUntuk(t, aktor), http.MethodPatch, fmt.Sprintf("/api/v1/projects/%d/members/%d/role", projectID, id),
+		map[string]string{"project_role": role})
+}
+
+// PM yang akunnya menjadi VIEWER tidak lagi bisa mengelola project, jadi tidak
+// dihitung sebagai PM dan tampil sebagai OBSERVER.
+func TestPMYangMenjadiViewerTidakDihitung(t *testing.T) {
+	v := viewerDiProject(t, "PROJECT_MANAGER")
+
+	harapIsi(t, ubahRole(t, uji.Admin, uji.A.ID, uji.A.PM.ID, "MEMBER"), http.StatusConflict, "LAST_PM_PROTECTION", "menurunkan satu-satunya PM yang efektif")
+
+	daftar := panggil(t, tokenUntuk(t, uji.Admin), http.MethodGet, fmt.Sprintf("/api/v1/projects/%d/members", uji.A.ID), nil)
+	var isi struct {
+		Data []struct {
+			UserID      uint64 `json:"user_id"`
+			ProjectRole string `json:"project_role"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(daftar.Body.Bytes(), &isi); err != nil {
+		t.Fatal(err)
+	}
+	ada := false
+	for _, m := range isi.Data {
+		if m.UserID == v.ID {
+			ada = true
+			if m.ProjectRole != "OBSERVER" {
+				t.Errorf("VIEWER tampil sebagai %s, harap OBSERVER", m.ProjectRole)
+			}
+		}
+	}
+	if !ada {
+		t.Errorf("VIEWER tidak ada di daftar anggota: %s", daftar.Body.String())
+	}
+
+	// PM efektif masih ada, jadi PM yang sudah VIEWER boleh diturunkan.
+	harapKode(t, ubahRole(t, uji.Admin, uji.A.ID, v.ID, "OBSERVER"), http.StatusOK, "menurunkan PM yang sudah VIEWER")
+}
+
+func TestViewerTidakBisaDitugaskan(t *testing.T) {
+	v := viewerDiProject(t, "MEMBER")
+	harapKode(t, panggil(t, tokenUntuk(t, uji.A.PM), http.MethodPost, fmt.Sprintf("/api/v1/projects/%d/tasks/%d/assignees", uji.A.ID, uji.A.TaskID),
+		map[string]any{"user_ids": []uint64{v.ID}}), http.StatusBadRequest, "menugaskan VIEWER")
+}
+
+func TestImportViewerMenjadiObserver(t *testing.T) {
+	_, v := userBaru(t, "viewer-impor", userentity.RoleViewer)
+	berkas := fmt.Sprintf(`{"projects":[{"name":"Impor viewer","members":[{"user_id":%d,"project_role":"PROJECT_MANAGER","status":"ACTIVE"}]}]}`, v.ID)
+	harapKode(t, kirimBerkas(t, uji.Admin, "/api/v1/admin/import", nil, "data.json", berkas), http.StatusOK, "import")
+
+	var roles []string
+	dbTes.Raw(`SELECT m.user_id || ' ' || m.project_role FROM project_members m JOIN projects p ON p.id = m.project_id
+		WHERE p.name = 'Impor viewer' ORDER BY 1`).Scan(&roles)
+	harap := []string{fmt.Sprintf("%d OBSERVER", v.ID), fmt.Sprintf("%d PROJECT_MANAGER", uji.Admin.ID)}
+	slices.Sort(harap)
+	if !slices.Equal(roles, harap) {
+		t.Errorf("anggota hasil import = %v, harap %v", roles, harap)
+	}
 }

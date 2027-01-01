@@ -113,7 +113,7 @@ func (h *MemberHandler) Remove(c *gin.Context) {
 	projectRole, _ := c.Get("project_role")
 	actorUserID := c.GetUint64("user_id")
 
-	if err := h.service.RemoveMember(memberID, isAdmin, projectRole.(string), actorUserID, actorUserID); err != nil {
+	if err := h.service.RemoveMember(memberID, isAdmin, projectRole.(string), actorUserID); err != nil {
 		response.Error(c, err)
 		return
 	}

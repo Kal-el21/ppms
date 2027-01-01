@@ -29,10 +29,16 @@ func unggahIsi(t *testing.T, u userUji, tipe string, id uint64, berkas string) *
 
 func unggahBerkas(t *testing.T, u userUji, tipe string, id uint64, nama, berkas string) *httptest.ResponseRecorder {
 	t.Helper()
+	return kirimBerkas(t, u, "/api/v1/attachments", map[string]string{"entity_type": tipe, "entity_id": fmt.Sprint(id)}, nama, berkas)
+}
+
+func kirimBerkas(t *testing.T, u userUji, path string, kolom map[string]string, nama, berkas string) *httptest.ResponseRecorder {
+	t.Helper()
 	var isi bytes.Buffer
 	form := multipart.NewWriter(&isi)
-	form.WriteField("entity_type", tipe)
-	form.WriteField("entity_id", fmt.Sprint(id))
+	for k, v := range kolom {
+		form.WriteField(k, v)
+	}
 	f, err := form.CreateFormFile("file", nama)
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +46,7 @@ func unggahBerkas(t *testing.T, u userUji, tipe string, id uint64, nama, berkas 
 	io.WriteString(f, berkas)
 	form.Close()
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/attachments", &isi)
+	req := httptest.NewRequest(http.MethodPost, path, &isi)
 	req.Header.Set("Content-Type", form.FormDataContentType())
 	req.Header.Set("Authorization", "Bearer "+tokenUntuk(t, u))
 	req.AddCookie(&http.Cookie{Name: cookie.CSRFTokenCookie, Value: csrfUji})

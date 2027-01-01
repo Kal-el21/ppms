@@ -49,10 +49,12 @@ func (r *assigneeRepository) Ubah(taskID, actorID uint64, tambah, lepas []uint64
 	return baru, err
 }
 
-// BisaDitugaskan memastikan semua user itu PM atau MEMBER aktif di project.
+// BisaDitugaskan memastikan semua user itu PM atau MEMBER aktif di project, dan
+// bukan VIEWER karena hanya bisa membaca.
 func (r *assigneeRepository) BisaDitugaskan(projectID uint64, userIDs []uint64) (bool, error) {
 	var n int64
 	err := r.db.Table("project_members").
+		Joins("JOIN users ON users.id = project_members.user_id AND users.system_role <> 'VIEWER'").
 		Where("project_id = ? AND user_id IN ? AND status = 'ACTIVE' AND project_role <> 'OBSERVER'", projectID, userIDs).
 		Count(&n).Error
 	return n == int64(len(userIDs)), err

@@ -324,10 +324,15 @@ func (s *importExportService) importSingleProject(pe entity.ProjectExport, actor
 		// Members — hanya user yang benar-benar ada yang dibuat.
 		hasActivePM := false
 		for _, m := range pe.Members {
-			if m.UserID == 0 || !userExists(tx, m.UserID) {
+			peran := peranUser(tx, m.UserID)
+			if peran == "" {
 				continue
 			}
 			role := normalizeMemberRole(m.ProjectRole)
+			// VIEWER hanya membaca, jadi tidak bisa menjadi PM atau MEMBER.
+			if peran == "VIEWER" {
+				role = projectentity.RoleObserver
+			}
 			status := normalizeMemberStatus(m.Status)
 			member := &projectentity.ProjectMember{
 				ProjectID:   project.ID,
@@ -379,12 +384,10 @@ func (s *importExportService) importSingleProject(pe entity.ProjectExport, actor
 // HELPERS
 // =========================================================================
 
-func userExists(tx *gorm.DB, userID uint64) bool {
-	var count int64
-	if err := tx.Table("users").Where("id = ? AND deleted_at IS NULL", userID).Count(&count).Error; err != nil {
-		return false
-	}
-	return count > 0
+// peranUser mengembalikan peran sistem user; kosong kalau user tidak ada.
+func peranUser(tx *gorm.DB, userID uint64) (peran string) {
+	tx.Table("users").Select("system_role").Where("id = ? AND deleted_at IS NULL", userID).Scan(&peran)
+	return peran
 }
 
 func transactionDate(t time.Time) time.Time {
