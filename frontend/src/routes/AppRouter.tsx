@@ -35,18 +35,21 @@ function AppRouter() {
           <Route element={<DashboardLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/divisions" element={<DivisionsPage />} />
-            <Route path="/project-requests" element={<RequestListPage />} />
-            <Route path="/project-requests/new" element={<RequestFormPage />} />
-            <Route path="/project-requests/:id" element={<RequestDetailPage />} />
-            <Route path="/project-requests/:id/edit" element={<RequestFormPage />} />
             <Route path="/projects" element={<ProjectListPage />} />
             <Route path="/projects/:id" element={<ProjectDetailPage />} />
             <Route path="/projects/deadline" element={<DeadlinePage />} />
             <Route path="/projects/:projectId/tasks/:taskId" element={<TaskDetailPage />} />
             <Route path="/projects/:projectId/milestones/:milestoneId" element={<MilestoneDetailPage />} />
-            <Route path="/reporting" element={<ReportingPage />} />
             <Route path="/notification-preferences" element={<NotificationPreferencesPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+
+            <Route element={<ProtectedRoute allowedRoles={["ADMIN", "USER"]} />}>
+              <Route path="/project-requests" element={<RequestListPage />} />
+              <Route path="/project-requests/new" element={<RequestFormPage />} />
+              <Route path="/project-requests/:id" element={<RequestDetailPage />} />
+              <Route path="/project-requests/:id/edit" element={<RequestFormPage />} />
+              <Route path="/reporting" element={<ReportingPage />} />
+            </Route>
 
             <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
               <Route path="/users" element={<UsersPage />} />

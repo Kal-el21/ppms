@@ -6,6 +6,7 @@ import { Input } from "../../../components/ui/input";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { EmptyState } from "../../../components/shared/EmptyState";
+import { useProjectAccess } from "@/features/projects/hooks/useProjectAccess";
 import type { Budget } from "../types";
 
 interface BudgetSectionProps {
@@ -16,6 +17,7 @@ const formatCurrency = (value: number) =>
   `Rp ${Math.round(value || 0).toLocaleString("id-ID")}`;
 
 export default function BudgetSection({ projectId }: BudgetSectionProps) {
+  const { canManage } = useProjectAccess(projectId);
   const { data: budget } = useBudget(projectId);
   const { mutate: createBudget } = useCreateBudget(projectId);
   const { mutate: updateBudget, isPending: updating } = useUpdateBudget(projectId, budget?.id ?? 0);
@@ -51,8 +53,8 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
               </svg>
             }
             title="Belum ada budget"
-            description="Tetapkan alokasi anggaran untuk mulai melacak pengeluaran project ini."
-            action={
+            description={canManage ? "Tetapkan alokasi anggaran untuk mulai melacak pengeluaran project ini." : undefined}
+            action={canManage && (
               <div className="flex flex-col gap-2 w-full max-w-xs">
                 <Select
                   value={budgetType}
@@ -86,7 +88,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
                   Set
                 </Button>
               </div>
-            }
+            )}
           />
         </CardContent>
       </Card>
@@ -172,6 +174,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
           <p className="text-[12.5px] text-ink-secondary mb-4">Nama budget: {budget.budget_name}</p>
         )}
 
+        {canManage && (<>
         <fieldset disabled={updating} className="min-w-0 flex flex-wrap items-end gap-2 border-t border-border pt-4 mb-4">
           <div className="flex-1 min-w-[140px]">
             <p className="text-[11.5px] text-ink-tertiary mb-1">Tipe</p>
@@ -237,6 +240,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
             Catat transaksi
           </Button>
         </div>
+        </>)}
 
         <div className="space-y-2 border-t border-border pt-5">
           <p className="text-[13px] font-semibold mb-2">Riwayat transaksi</p>

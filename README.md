@@ -103,12 +103,12 @@ Setiap domain (`auth`, `user`, `project`, `task`, dst.) bersifat **mandiri** dal
 **Layer 1 — System Role** (level aplikasi):
 - `ADMIN` — akses penuh ke semua resource
 - `USER` — bisa membuat request, berpartisipasi di project
-- `VIEWER` — read-only terbatas
+- `VIEWER` — hanya membaca project yang diikutinya. Di dalam project selalu diperlakukan sebagai `OBSERVER`, apa pun role yang tersimpan; role itu berlaku lagi kalau akunnya kembali menjadi `USER`
 
 **Layer 2 — Project Role** (level per-project):
 - `PROJECT_MANAGER` — kelola project, member, milestone, task, budget, handover
 - `MEMBER` — update task yang di-assign ke dirinya
-- `OBSERVER` — read-only di dalam project
+- `OBSERVER` — read-only di dalam project, kecuali mengonfirmasi serah terima yang ditujukan kepadanya
 
 **Urutan Evaluasi Permission:**
 1. ADMIN Override → selalu lolos
@@ -396,6 +396,8 @@ Akses:
 
 **Akses per project:** Semua route `/projects/:id/...` melewati `ProjectContextMiddleware`. Project yang tidak ada atau sudah dihapus dibalas 404, termasuk untuk ADMIN. Untuk route dengan ID objek (`/milestones/:milestoneId`, `/tasks/:taskId`, `/budget/:budgetId`, `/handovers/:handoverId`, `/members/:memberId`), `ObjekMilikProject` memastikan objek itu milik project `:id`; objek milik project lain, termasuk yang sudah dihapus, dibalas 404. Route baru dengan pola ini cukup dipasang di grup yang sama.
 
+Di frontend, tombol ubah di halaman project, task, milestone, budget, dan serah terima mengikuti hook `useProjectAccess` (`frontend/src/features/projects/hooks/`). Aturannya harus tetap sama dengan role di `cmd/api/main.go`.
+
 Menghapus project (`DELETE /projects/:id`) ikut menandai milestone, task, budget, dan handover di dalamnya sebagai terhapus dalam satu transaksi, jadi dashboard, laporan, lampiran, dan pencarian tidak lagi menampilkan isinya.
 
 **Idempotency:** Kolom `budget_transactions.idempotency_key` (UNIQUE) mencegah transaksi duplikat akibat retry atau double-click. Jika key sudah ada di budget yang sama, service mengembalikan transaksi yang ada tanpa insert baru. Key milik budget lain ditolak dengan `DUPLICATE_ENTRY`.
@@ -494,7 +496,7 @@ Setelah Project Context Middleware (hanya route `/projects/:id/*`):
 | Key | Type | Deskripsi |
 |---|---|---|
 | `project_id` | `uint64` | ID project dari URL param |
-| `project_role` | `string` | `PROJECT_MANAGER`, `MEMBER`, `OBSERVER`, atau `ADMIN_OVERRIDE` |
+| `project_role` | `string` | `PROJECT_MANAGER`, `MEMBER`, `OBSERVER` (selalu untuk `VIEWER`), atau `ADMIN_OVERRIDE` |
 | `project_member_id` | `uint64` | ID record di tabel project_members |
 
 ---
@@ -653,7 +655,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 #### Project
 | Method | Path | Role |
 |---|---|---|
-| GET | `/projects` | USER (own projects), ADMIN (all) |
+| GET | `/projects` | USER dan VIEWER (project yang diikuti), ADMIN (semua) |
 | GET | `/projects/:id` | Member / ADMIN |
 | PUT | `/projects/:id` | PROJECT_MANAGER / ADMIN |
 | PATCH | `/projects/:id/status` | PROJECT_MANAGER / ADMIN |
@@ -662,10 +664,10 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 #### Member Management
 | Method | Path | Role |
 |---|---|---|
-| GET | `/projects/:id/members` | Member / ADMIN |
+| GET | `/projects/:id/members` | Member / ADMIN. Akun VIEWER tampil sebagai OBSERVER |
 | GET | `/projects/:id/member-candidates` | PROJECT_MANAGER / ADMIN. ID dan nama user aktif yang belum menjadi anggota |
-| POST | `/projects/:id/members` | PROJECT_MANAGER / ADMIN. Hanya ADMIN yang bisa menambah PROJECT_MANAGER, dan akun VIEWER tidak bisa menjadi PROJECT_MANAGER. Anggota yang pernah dikeluarkan diaktifkan lagi dengan role baru |
-| PATCH | `/projects/:id/members/:memberId/role` | PROJECT_MANAGER / ADMIN. Hanya ADMIN yang bisa mengangkat atau menurunkan PROJECT_MANAGER |
+| POST | `/projects/:id/members` | PROJECT_MANAGER / ADMIN. Hanya ADMIN yang bisa menambah PROJECT_MANAGER, dan akun VIEWER hanya bisa menjadi OBSERVER. Anggota yang pernah dikeluarkan diaktifkan lagi dengan role baru |
+| PATCH | `/projects/:id/members/:memberId/role` | PROJECT_MANAGER / ADMIN. Hanya ADMIN yang bisa mengangkat atau menurunkan PROJECT_MANAGER, dan akun VIEWER hanya bisa menjadi OBSERVER |
 | DELETE | `/projects/:id/members/:memberId` | PROJECT_MANAGER / ADMIN |
 
 #### Milestone
@@ -686,7 +688,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | PUT | `/projects/:id/tasks/:taskId` | PROJECT_MANAGER / ADMIN |
 | PATCH | `/projects/:id/tasks/:taskId/status` | PM / MEMBER (assigned only) |
 | PATCH | `/projects/:id/tasks/:taskId/progress` | PM / MEMBER (assigned only) |
-| POST | `/projects/:id/tasks/:taskId/assignees` | PROJECT_MANAGER / ADMIN. `user_ids` ditambahkan (harus PROJECT_MANAGER atau MEMBER aktif di project), `remove_user_ids` dilepas |
+| POST | `/projects/:id/tasks/:taskId/assignees` | PROJECT_MANAGER / ADMIN. `user_ids` ditambahkan (harus PROJECT_MANAGER atau MEMBER aktif di project, bukan akun VIEWER), `remove_user_ids` dilepas |
 | DELETE | `/projects/:id/tasks/:taskId` | PROJECT_MANAGER / ADMIN |
 | GET | `/projects/:id/tasks/:taskId/comments` | Member / ADMIN |
 | POST | `/projects/:id/tasks/:taskId/comments` | PM / MEMBER |
@@ -711,11 +713,11 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 #### Attachment
 | Method | Path | Catatan |
 |---|---|---|
-| POST | `/attachments` | multipart/form-data. ADMIN, PM, dan MEMBER project, atau pemilik request. OBSERVER ditolak |
+| POST | `/attachments` | multipart/form-data. ADMIN, PM, dan MEMBER project, atau pemilik request. OBSERVER dan akun VIEWER ditolak |
 | GET | `/attachments?entity_type=X&entity_id=Y` | Ownership divalidasi di service; data yang sudah dihapus atau project terhapus dibalas 404 |
 | GET | `/attachments/:id/download` | Mengirim berkasnya dengan nama asli, selalu sebagai unduhan |
 | GET | `/attachments/:id/versions` | Riwayat versi file dengan nama sama, tanpa versi yang sudah dihapus |
-| DELETE | `/attachments/:id` | Pengunggah (selama bukan OBSERVER), PM project, atau ADMIN. Soft delete DB, lalu hapus dari S3 |
+| DELETE | `/attachments/:id` | Pengunggah (selama bukan OBSERVER atau akun VIEWER), PM project, atau ADMIN. Soft delete DB, lalu hapus dari S3 |
 
 #### Notification
 | Method | Path | Catatan |
@@ -754,7 +756,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | PUT | `/admin/budget-years/:id` | Update pagu tahunan (optimistic locking) |
 | DELETE | `/admin/budget-years/:id` | Hapus pagu tahunan |
 | GET | `/admin/export` | Download backup JSON seluruh project + relasi (members, milestones, tasks, budget, transactions). Audit `EXPORT_DATA`. |
-| POST | `/admin/import` | Upload backup JSON (multipart `file`) untuk restore. Tiap project dibuat ulang sebagai project baru dengan kode baru. Audit `IMPORT_DATA`. |
+| POST | `/admin/import` | Upload backup JSON (multipart `file`) untuk restore. Tiap project dibuat ulang sebagai project baru dengan kode baru. Akun VIEWER masuk sebagai OBSERVER, dan ADMIN yang mengimpor menjadi PROJECT_MANAGER kalau tidak ada PM aktif. Audit `IMPORT_DATA`. |
 
 #### Deadline / Portfolio (Semua authenticated, scope per role)
 | Method | Path | Deskripsi |

@@ -78,6 +78,7 @@ const ruleMessages: Record<string, (param: string) => string> = {
   gte: (p) => `minimal ${p}`,
   gt: (p) => `harus lebih dari ${p}`,
   unique: () => "sudah terdaftar",
+  viewer_role: () => "memakai akun Viewer, jadi hanya bisa menjadi Observer",
   email: () => "bukan alamat email yang benar",
 };
 

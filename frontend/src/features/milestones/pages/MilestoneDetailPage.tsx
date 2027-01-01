@@ -9,6 +9,7 @@ import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge
 import { EmptyState } from "../../../components/shared/EmptyState";
 import { CardSkeleton } from "../../../components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { useProjectAccess } from "@/features/projects/hooks/useProjectAccess";
 import type { Milestone } from "../types";
 
 const notFoundIcon = (
@@ -23,6 +24,7 @@ export default function MilestoneDetailPage() {
   const mId = Number(milestoneId);
   const navigate = useNavigate();
 
+  const { canManage } = useProjectAccess(pId);
   const { data: milestones, isLoading } = useMilestones(pId);
   const milestone = useMemo(() => milestones?.find((m: any) => m.id === mId), [milestones, mId]);
 
@@ -127,10 +129,12 @@ export default function MilestoneDetailPage() {
             </fieldset>
           )}
 
-          <div className="mt-4 flex gap-2">
-            <Button onClick={() => (editing ? setEditing(null) : startEdit())}>{editing ? "Close" : "Edit Milestone"}</Button>
-            <Button variant="danger" onClick={handleDelete}>Delete</Button>
-          </div>
+          {canManage && (
+            <div className="mt-4 flex gap-2">
+              <Button onClick={() => (editing ? setEditing(null) : startEdit())}>{editing ? "Close" : "Edit Milestone"}</Button>
+              <Button variant="danger" onClick={handleDelete}>Delete</Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 

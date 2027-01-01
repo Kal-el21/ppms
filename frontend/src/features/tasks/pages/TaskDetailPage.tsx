@@ -10,6 +10,7 @@ import { EmptyState } from "../../../components/shared/EmptyState";
 import { CardSkeleton } from "../../../components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { useProjectMembers } from "@/features/projects/hooks/useProjects";
+import { useProjectAccess } from "@/features/projects/hooks/useProjectAccess";
 import { AssigneePicker } from "../components/AssigneePicker";
 import { assigneeName } from "../assigneeName";
 import type { Task } from "../types";
@@ -31,6 +32,7 @@ export default function TaskDetailPage() {
   const { mutate: deleteTask, isPending: deleting } = useDeleteTask(pId);
   const { mutate: assignUsers, isPending: assigning } = useAssignTaskUsers(pId);
   const { data: members } = useProjectMembers(pId);
+  const { canManage, canContribute } = useProjectAccess(pId);
   const { mutate: addComment, isPending: addingComment } = useAddTaskComment(pId, tId);
   const { data: comments } = useTaskComments(pId, tId);
 
@@ -134,10 +136,12 @@ export default function TaskDetailPage() {
             </fieldset>
           )}
 
-          <div className="mt-4 flex gap-2">
-            <Button onClick={() => (editing ? setEditing(null) : startEdit())}>{editing ? "Close" : "Edit Task"}</Button>
-            <Button variant="danger" onClick={handleDelete} disabled={deleting}>Delete</Button>
-          </div>
+          {canManage && (
+            <div className="mt-4 flex gap-2">
+              <Button onClick={() => (editing ? setEditing(null) : startEdit())}>{editing ? "Close" : "Edit Task"}</Button>
+              <Button variant="danger" onClick={handleDelete} disabled={deleting}>Delete</Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -157,7 +161,7 @@ export default function TaskDetailPage() {
               <p className="text-[13.5px] text-ink-primary m-0">
                 {task.assignee_ids.length ? task.assignee_ids.map((id) => assigneeName(members, id)).join(", ") : "Belum ada assignee"}
               </p>
-              <Button variant="outline" onClick={() => setEditingAssignees(true)}>Ubah assignee</Button>
+              {canManage && <Button variant="outline" onClick={() => setEditingAssignees(true)}>Ubah assignee</Button>}
             </div>
           )}
         </CardContent>
@@ -176,10 +180,12 @@ export default function TaskDetailPage() {
               </div>
             ))}
 
-            <div className="mt-3">
-              <Input placeholder="Add comment..." value={newComment} onChange={(e) => setNewComment(e.target.value)} />
-              <div className="mt-2"><Button onClick={handleAddComment} disabled={addingComment}>Add Comment</Button></div>
-            </div>
+            {canContribute && (
+              <div className="mt-3">
+                <Input placeholder="Add comment..." value={newComment} onChange={(e) => setNewComment(e.target.value)} />
+                <div className="mt-2"><Button onClick={handleAddComment} disabled={addingComment}>Add Comment</Button></div>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

@@ -5,12 +5,15 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge";
 import { EmptyState } from "../../../components/shared/EmptyState";
+import { useProjectAccess } from "@/features/projects/hooks/useProjectAccess";
+import type { Handover } from "../types";
 
 interface HandoverSectionProps {
   projectId: number;
 }
 
 export default function HandoverSection({ projectId }: HandoverSectionProps) {
+  const { userId, role, isAdmin, canManage } = useProjectAccess(projectId);
   const { data: handovers } = useHandovers(projectId);
   const { mutate: createHandover, isPending: creating } = useCreateHandover(projectId);
   const { mutate: markReceived } = useMarkReceived(projectId);
@@ -19,6 +22,12 @@ export default function HandoverSection({ projectId }: HandoverSectionProps) {
   const [description, setDescription] = useState("");
   const [returningId, setReturningId] = useState<number | null>(null);
   const [returnReason, setReturnReason] = useState("");
+
+  // Serah terima tanpa penerima boleh diambil anggota selain observer; yang punya
+  // penerima hanya dikonfirmasi penerimanya. Pengirim tidak pernah mengonfirmasi miliknya.
+  const canReceive = (h: Handover) =>
+    h.sender_id !== userId &&
+    (h.receiver_id ? h.receiver_id === userId : !!role && (isAdmin || role !== "OBSERVER"));
 
   const handleReturn = (handoverId: number, version: number) => {
     if (!returnReason.trim()) return;
@@ -39,7 +48,7 @@ export default function HandoverSection({ projectId }: HandoverSectionProps) {
         <CardTitle>Handovers</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="flex gap-2 mb-5">
+        {canManage && <div className="flex gap-2 mb-5">
           <Input
             placeholder="Deskripsi pengiriman dokumen..."
             value={description}
@@ -56,7 +65,7 @@ export default function HandoverSection({ projectId }: HandoverSectionProps) {
           >
             Kirim
           </Button>
-        </div>
+        </div>}
 
         {!handovers || handovers.length === 0 ? (
           <EmptyState
@@ -82,12 +91,16 @@ export default function HandoverSection({ projectId }: HandoverSectionProps) {
                     <StatusBadge color={getStatusColor(h.status)}>{h.status}</StatusBadge>
                     {h.status === "PENDING" && (
                       <>
-                        <Button size="sm" variant="ghost" onClick={() => markReceived({ handoverId: h.id, version: h.version })}>
-                          Tandai diterima
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => setReturningId(h.id)}>
-                          Return
-                        </Button>
+                        {canReceive(h) && (
+                          <Button size="sm" variant="ghost" onClick={() => markReceived({ handoverId: h.id, version: h.version })}>
+                            Tandai diterima
+                          </Button>
+                        )}
+                        {canManage && (
+                          <Button size="sm" variant="outline" onClick={() => setReturningId(h.id)}>
+                            Return
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>

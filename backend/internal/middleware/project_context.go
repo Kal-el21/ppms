@@ -60,7 +60,14 @@ func ProjectContextMiddleware(db *gorm.DB, memberRepo projectrepo.MemberReposito
 			return
 		}
 
-		c.Set("project_role", string(member.ProjectRole))
+		// VIEWER hanya membaca, apa pun role-nya di project. Role aslinya tetap
+		// tersimpan, jadi haknya kembali kalau akunnya menjadi USER lagi.
+		projectRole := string(member.ProjectRole)
+		if systemRole == "VIEWER" {
+			projectRole = "OBSERVER"
+		}
+
+		c.Set("project_role", projectRole)
 		c.Set("project_member_id", member.ID)
 
 		c.Next()

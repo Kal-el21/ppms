@@ -324,10 +324,15 @@ func (s *importExportService) importSingleProject(pe entity.ProjectExport, actor
 		// Members — hanya user yang benar-benar ada yang dibuat.
 		hasActivePM := false
 		for _, m := range pe.Members {
-			if m.UserID == 0 || !userExists(tx, m.UserID) {
+			peran := peranUser(tx, m.UserID)
+			if peran == "" {
 				continue
 			}
 			role := normalizeMemberRole(m.ProjectRole)
+			// VIEWER hanya membaca, jadi tidak bisa menjadi PM atau MEMBER.
+			if peran == "VIEWER" {
+				role = projectentity.RoleObserver
+			}
 			status := normalizeMemberStatus(m.Status)
 			member := &projectentity.ProjectMember{
 				ProjectID:   project.ID,
@@ -344,25 +349,13 @@ func (s *importExportService) importSingleProject(pe entity.ProjectExport, actor
 			}
 		}
 
-		// Pastikan selalu ada minimal satu PROJECT_MANAGER aktif: fallback ke actor.
+		// Pastikan selalu ada minimal satu PROJECT_MANAGER aktif: fallback ke actor,
+		// juga kalau actor sudah ada di berkas dengan role atau status lain.
 		if !hasActivePM {
-			var existing int64
-			if err := tx.Model(&projectentity.ProjectMember{}).
-				Where("project_id = ? AND user_id = ?", project.ID, actorID).
-				Count(&existing).Error; err != nil {
+			if err := tx.Exec(`INSERT INTO project_members (project_id, user_id, project_role) VALUES (?, ?, 'PROJECT_MANAGER')
+				ON CONFLICT (project_id, user_id) DO UPDATE SET project_role = EXCLUDED.project_role, status = 'ACTIVE', left_at = NULL`,
+				project.ID, actorID).Error; err != nil {
 				return err
-			}
-			if existing == 0 {
-				fallbackPM := &projectentity.ProjectMember{
-					ProjectID:   project.ID,
-					UserID:      actorID,
-					ProjectRole: projectentity.RoleProjectManager,
-					Status:      projectentity.MemberActive,
-					JoinedAt:    time.Now(),
-				}
-				if err := tx.Create(fallbackPM).Error; err != nil {
-					return err
-				}
 			}
 		}
 
@@ -379,12 +372,10 @@ func (s *importExportService) importSingleProject(pe entity.ProjectExport, actor
 // HELPERS
 // =========================================================================
 
-func userExists(tx *gorm.DB, userID uint64) bool {
-	var count int64
-	if err := tx.Table("users").Where("id = ? AND deleted_at IS NULL", userID).Count(&count).Error; err != nil {
-		return false
-	}
-	return count > 0
+// peranUser mengembalikan peran sistem user; kosong kalau user tidak ada.
+func peranUser(tx *gorm.DB, userID uint64) (peran string) {
+	tx.Table("users").Select("system_role").Where("id = ? AND deleted_at IS NULL", userID).Scan(&peran)
+	return peran
 }
 
 func transactionDate(t time.Time) time.Time {

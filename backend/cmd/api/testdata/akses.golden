@@ -2,7 +2,7 @@
 # PM dan MEMBER adalah anggota project A; USER bukan anggota project mana pun.
 # Dibuat oleh: go test ./cmd/api -run TestFotoHakAkses -update
 DELETE /api/v1/admin/budget-years/:id: ADMIN
-DELETE /api/v1/attachments/:id: ADMIN USER VIEWER PM MEMBER
+DELETE /api/v1/attachments/:id: ADMIN USER PM MEMBER
 DELETE /api/v1/divisions/:id: ADMIN
 DELETE /api/v1/project-requests/:id: ADMIN USER PM MEMBER
 DELETE /api/v1/projects/:id: ADMIN
@@ -31,7 +31,7 @@ GET /api/v1/project-requests: ADMIN USER PM MEMBER
 GET /api/v1/project-requests/:id: ADMIN USER PM MEMBER
 GET /api/v1/project-requests/:id/approvals: ADMIN USER PM MEMBER
 GET /api/v1/project-requests/:id/revisions: ADMIN USER PM MEMBER
-GET /api/v1/projects: ADMIN USER PM MEMBER
+GET /api/v1/projects: ADMIN USER VIEWER PM MEMBER
 GET /api/v1/projects/:id: ADMIN PM MEMBER
 GET /api/v1/projects/:id/budget: ADMIN PM MEMBER
 GET /api/v1/projects/:id/budget/:budgetId/transactions: ADMIN PM MEMBER
@@ -42,7 +42,7 @@ GET /api/v1/projects/:id/milestones: ADMIN PM MEMBER
 GET /api/v1/projects/:id/tasks: ADMIN PM MEMBER
 GET /api/v1/projects/:id/tasks/:taskId: ADMIN PM MEMBER
 GET /api/v1/projects/:id/tasks/:taskId/comments: ADMIN PM MEMBER
-GET /api/v1/projects/deadline: ADMIN USER PM MEMBER
+GET /api/v1/projects/deadline: ADMIN USER VIEWER PM MEMBER
 GET /api/v1/search: ADMIN USER VIEWER PM MEMBER
 GET /api/v1/users: ADMIN
 GET /api/v1/users/:id: ADMIN
@@ -62,7 +62,7 @@ POST /api/v1/admin/import: ADMIN
 POST /api/v1/admin/projects: ADMIN
 POST /api/v1/approval-workflows: ADMIN
 POST /api/v1/approval-workflows/:id/levels: ADMIN
-POST /api/v1/attachments: ADMIN USER VIEWER PM MEMBER
+POST /api/v1/attachments: ADMIN USER PM MEMBER
 POST /api/v1/auth/change-password: ADMIN USER VIEWER PM MEMBER
 POST /api/v1/auth/revoke-sessions: ADMIN USER VIEWER PM MEMBER
 POST /api/v1/divisions: ADMIN

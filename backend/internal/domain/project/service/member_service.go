@@ -13,7 +13,7 @@ import (
 type MemberService interface {
 	AddMember(projectID uint64, actorIsAdmin bool, actorID uint64, req dto.AddMemberRequest) (*entity.ProjectMember, error)
 	ChangeMemberRole(memberID uint64, actorIsAdmin bool, actorProjectRole string, req dto.ChangeMemberRoleRequest) error
-	RemoveMember(memberID uint64, actorIsAdmin bool, actorProjectRole string, actorUserID uint64, removedBy uint64) error
+	RemoveMember(memberID uint64, actorIsAdmin bool, actorProjectRole string, removedBy uint64) error
 	GetActiveMembers(projectID uint64) ([]entity.ProjectMember, error)
 	GetCandidates(projectID uint64) ([]dto.MemberCandidate, error)
 	GetMemberRole(projectID, userID uint64) (entity.ProjectRole, error)
@@ -33,12 +33,15 @@ func (s *memberService) AddMember(projectID uint64, actorIsAdmin bool, actorID u
 		return nil, domainerrors.ErrCannotAppointPM
 	}
 
-	cocok, err := s.repo.UserCocok(req.UserID, role)
+	peran, err := s.repo.PeranUserAktif(req.UserID)
 	if err != nil {
 		return nil, err
 	}
-	if !cocok {
+	if peran == "" {
 		return nil, domainerrors.ErrUserNotAvailable
+	}
+	if peran == "VIEWER" && role != entity.RoleObserver {
+		return nil, domainerrors.ErrViewerObserverOnly
 	}
 
 	member, err := s.repo.Tambah(projectID, req.UserID, role, actorID)
@@ -78,22 +81,25 @@ func (s *memberService) ChangeMemberRole(memberID uint64, actorIsAdmin bool, act
 
 	// Last-PM protection: jika member yang diubah adalah satu-satunya PM aktif, tolak
 	if member.ProjectRole == entity.RoleProjectManager {
-		count, err := s.repo.CountActiveProjectManagers(member.ProjectID)
+		ada, err := s.repo.AdaPMLain(member.ProjectID, member.ID)
 		if err != nil {
 			return err
 		}
-		if count <= 1 {
+		if !ada {
 			return domainerrors.ErrLastPMProtection
 		}
 	}
 
 	role := entity.ProjectRole(req.ProjectRole)
-	if role == entity.RoleProjectManager {
-		cocok, err := s.repo.UserCocok(member.UserID, role)
+	if role != entity.RoleObserver {
+		peran, err := s.repo.PeranUserAktif(member.UserID)
 		if err != nil {
 			return err
 		}
-		if !cocok {
+		if peran == "VIEWER" {
+			return domainerrors.ErrViewerObserverOnly
+		}
+		if peran == "" && role == entity.RoleProjectManager {
 			return domainerrors.ErrUserNotAvailable
 		}
 	}
@@ -102,7 +108,7 @@ func (s *memberService) ChangeMemberRole(memberID uint64, actorIsAdmin bool, act
 }
 
 // RemoveMember menerapkan last-PM protection (FR-05.04) + special rules PM.
-func (s *memberService) RemoveMember(memberID uint64, actorIsAdmin bool, actorProjectRole string, actorUserID uint64, removedBy uint64) error {
+func (s *memberService) RemoveMember(memberID uint64, actorIsAdmin bool, actorProjectRole string, removedBy uint64) error {
 	member, err := s.repo.FindByID(memberID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -112,30 +118,19 @@ func (s *memberService) RemoveMember(memberID uint64, actorIsAdmin bool, actorPr
 	}
 
 	if member.ProjectRole == entity.RoleProjectManager {
-		count, err := s.repo.CountActiveProjectManagers(member.ProjectID)
+		ada, err := s.repo.AdaPMLain(member.ProjectID, member.ID)
 		if err != nil {
 			return err
 		}
 
 		// Prevent removal of last PROJECT_MANAGER (FR-05.04)
-		if count <= 1 {
+		if !ada {
 			return domainerrors.ErrLastPMProtection
 		}
 
 		// PROJECT_MANAGER tidak boleh menghapus PROJECT_MANAGER lain (hanya ADMIN boleh)
 		if !actorIsAdmin {
 			return domainerrors.ErrCannotModifyPM
-		}
-	}
-
-	// Prevent self-removal if user is last PROJECT_MANAGER (FR-05.04)
-	if member.UserID == actorUserID && member.ProjectRole == entity.RoleProjectManager {
-		count, err := s.repo.CountActiveProjectManagers(member.ProjectID)
-		if err != nil {
-			return err
-		}
-		if count <= 1 {
-			return domainerrors.ErrLastPMProtection
 		}
 	}
 
