@@ -434,6 +434,10 @@ func (s *requestService) Revise(id uint64, requesterID uint64, req dto.ReviseReq
 		return nil, err
 	}
 
+	if req.Version != request.Version {
+		return nil, domainerrors.ErrVersionMismatch
+	}
+
 	transitionFrom := request.Status
 	if request.Status == entity.StatusRejected {
 		isLegacyRevisionRequest, err := s.isLegacyRevisionRequest(id)
@@ -449,15 +453,9 @@ func (s *requestService) Revise(id uint64, requesterID uint64, req dto.ReviseReq
 		return nil, err
 	}
 
-	// Simpan snapshot versi LAMA ke revision history sebelum overwrite (FR-04.04)
-	revisionCount, err := s.revisionRepo.CountByRequestID(id)
-	if err != nil {
-		return nil, err
-	}
-
+	// Snapshot versi LAMA untuk revision history, diambil sebelum overwrite (FR-04.04)
 	revision := &entity.ProjectRequestRevision{
 		ProjectRequestID:  id,
-		RevisionNumber:    int(revisionCount) + 1,
 		Title:             request.Title,
 		Description:       request.Description,
 		BusinessGoal:      request.BusinessGoal,
@@ -475,10 +473,6 @@ func (s *requestService) Revise(id uint64, requesterID uint64, req dto.ReviseReq
 		RevisedBy:         requesterID,
 	}
 
-	if err := s.revisionRepo.Create(revision); err != nil {
-		return nil, err
-	}
-
 	// Update request dengan data baru + transisi status ke REVISED
 	request.Title = req.Title
 	request.Description = req.Description
@@ -493,12 +487,26 @@ func (s *requestService) Revise(id uint64, requesterID uint64, req dto.ReviseReq
 	request.CurrentRevision = request.CurrentRevision + 1
 	request.Status = entity.StatusRevised
 
-	rows, err := s.requestRepo.UpdateWithVersionCheck(request, request.Version)
+	// Request diperbarui lebih dulu supaya barisnya terkunci: revisi lain yang bersamaan
+	// menunggu, lalu ditolak karena versinya sudah berubah.
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		rows, err := repository.NewRequestRepository(tx).UpdateWithVersionCheck(request, req.Version)
+		if err != nil {
+			return err
+		}
+		if rows == 0 {
+			return domainerrors.ErrVersionMismatch
+		}
+		revisionRepo := repository.NewRevisionRepository(tx)
+		revisionCount, err := revisionRepo.CountByRequestID(id)
+		if err != nil {
+			return err
+		}
+		revision.RevisionNumber = int(revisionCount) + 1
+		return revisionRepo.Create(revision)
+	})
 	if err != nil {
 		return nil, err
-	}
-	if rows == 0 {
-		return nil, domainerrors.ErrVersionMismatch
 	}
 
 	s.eventBus.Publish(events.Event{

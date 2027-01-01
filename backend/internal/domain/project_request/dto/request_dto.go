@@ -45,6 +45,7 @@ type ReviseRequest struct {
 	ExpectedOutcome string  `json:"expected_outcome" validate:"max=1000"`
 	EstimatedBudget float64 `json:"estimated_budget" validate:"min=0"`
 	RevisionReason  string  `json:"revision_reason" validate:"required,min=5,max=1000"`
+	Version         int     `json:"version" validate:"required"`
 	ProjectRequestMetadata
 }
 

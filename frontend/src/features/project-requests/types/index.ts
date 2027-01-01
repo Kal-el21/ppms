@@ -100,4 +100,5 @@ export interface ReviewPayload {
 
 export interface RevisePayload extends CreateDraftPayload {
   revision_reason: string;
+  version: number;
 }

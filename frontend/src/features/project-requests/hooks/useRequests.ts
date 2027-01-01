@@ -111,6 +111,7 @@ export function useReviseRequest(id: number) {
       toast.success("Revisi berhasil dikirim");
     },
     onError: (error: any) => {
+      queryClient.invalidateQueries({ queryKey: ["project-requests", id] });
       toast.error("Gagal mengirim revisi", error?.friendlyMessage);
     },
   });

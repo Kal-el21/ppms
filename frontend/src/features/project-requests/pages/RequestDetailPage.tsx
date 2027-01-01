@@ -158,6 +158,8 @@ export default function RequestDetailPage() {
   const [projectManagerId, setProjectManagerId] = useState("");
   const [showReviseForm, setShowReviseForm] = useState(false);
   const [revisionReason, setRevisionReason] = useState("");
+  // Versi saat form dibuka, supaya perubahan dari tab lain terdeteksi saat disimpan.
+  const [reviseVersion, setReviseVersion] = useState(0);
   const [reviseForm, setReviseForm] = useState<ReviseFormState>(emptyReviseForm);
   const [deleteDraftOpen, setDeleteDraftOpen] = useState(false);
 
@@ -196,6 +198,7 @@ export default function RequestDetailPage() {
   const openReviseForm = () => {
     setReviseForm(buildReviseForm(request));
     setRevisionReason("");
+    setReviseVersion(request.version);
     setShowReviseForm(true);
   };
 
@@ -216,6 +219,7 @@ export default function RequestDetailPage() {
         estimated_budget: Number(reviseForm.estimated_budget || 0),
         notes: reviseForm.notes,
         revision_reason: revisionReason,
+        version: reviseVersion,
       },
       {
         onSuccess: () => setShowReviseForm(false),
