@@ -7,7 +7,7 @@ import {
   useUploadAttachment,
   useDeleteAttachment,
   useAttachmentVersions,
-  handleDownload,
+  useDownloadAttachment,
 } from "../../features/attachments/hooks/useAttachments";
 import type { Attachment, EntityType } from "../../features/attachments/types";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
@@ -25,7 +25,8 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
   const { data: attachments, isLoading } = useAttachments(entityType, entityId);
   const { data: versions, isLoading: versionsLoading } = useAttachmentVersions(versionAttachmentId ?? 0);
   const { mutate: upload, isPending } = useUploadAttachment(entityType, entityId);
-  const deleteFileMutation = useDeleteAttachment(entityType, entityId);
+  const deleteFileMutation = useDeleteAttachment();
+  const { mutate: download, isPending: isDownloading } = useDownloadAttachment();
   const [deleteFileId, setDeleteFileId] = useState<number | null>(null);
   const [deleteFileOpen, setDeleteFileOpen] = useState(false);
 
@@ -46,6 +47,7 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
   const confirmDeleteFile = () => {
     if (deleteFileId == null) return;
     deleteFileMutation.mutate(deleteFileId);
+    if (versionAttachmentId === deleteFileId) setVersionAttachmentId(null);
     setDeleteFileId(null);
     setDeleteFileOpen(false);
   };
@@ -112,7 +114,7 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
                   >
                     Versions
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => handleDownload(a.id, a.original_name)}>
+                  <Button variant="ghost" size="sm" onClick={() => download(a)} disabled={isDownloading}>
                     Download
                   </Button>
                   {canDelete(a) && (
@@ -145,7 +147,7 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
                         {formatSize(version.file_size)} &middot; {new Date(version.created_at).toLocaleString("id-ID")}
                       </p>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={() => handleDownload(version.id, version.original_name)}>
+                    <Button variant="ghost" size="sm" onClick={() => download(version)} disabled={isDownloading}>
                       Download
                     </Button>
                   </div>

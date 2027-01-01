@@ -122,7 +122,7 @@ func (s *attachmentService) Upload(ctx context.Context, file *multipart.FileHead
 	// Magic-bytes validation (item Phase 7 #2) — baca 512 byte pertama
 	// untuk deteksi MIME type aktual, bukan hanya percaya Content-Type header
 	// yang bisa dipalsukan client.
-	detectedMime, err := validator.DetectAndValidateMimeType(src)
+	detectedMime, err := validator.DetectAndValidateMimeType(src, file.Filename)
 	if err != nil {
 		return nil, err
 	}
@@ -133,10 +133,10 @@ func (s *attachmentService) Upload(ctx context.Context, file *multipart.FileHead
 		return nil, fmt.Errorf("failed to reset file reader: %w", err)
 	}
 
-	existingVersions, _ := s.repo.FindVersionHistory(
-		entity.EntityType(entityTypeStr), entityID, file.Filename,
-	)
-	newVersion := len(existingVersions) + 1
+	newVersion, err := s.repo.NextVersion(entity.EntityType(entityTypeStr), entityID, file.Filename)
+	if err != nil {
+		return nil, err
+	}
 
 	// Nama asli hanya disimpan di database; nama objek acak.
 	objectName := fmt.Sprintf("%s/%d/%s", entityTypeStr, entityID, uuid.New().String())

@@ -11,6 +11,7 @@ type AttachmentRepository interface {
 	FindByID(id uint64) (*entity.Attachment, error)
 	FindByEntity(entityType entity.EntityType, entityID uint64) ([]entity.Attachment, error)
 	FindVersionHistory(entityType entity.EntityType, entityID uint64, fileName string) ([]entity.Attachment, error)
+	NextVersion(entityType entity.EntityType, entityID uint64, fileName string) (int, error)
 	Delete(attachment *entity.Attachment, deletedBy uint64) error
 }
 
@@ -67,10 +68,19 @@ func (r *attachmentRepository) FindByEntity(entityType entity.EntityType, entity
 
 func (r *attachmentRepository) FindVersionHistory(entityType entity.EntityType, entityID uint64, fileName string) ([]entity.Attachment, error) {
 	var attachments []entity.Attachment
-	err := r.db.Where("entity_type = ? AND entity_id = ? AND original_name = ?", entityType, entityID, fileName).
+	err := r.db.Where("entity_type = ? AND entity_id = ? AND original_name = ? AND deleted_at IS NULL", entityType, entityID, fileName).
 		Order("version DESC").
 		Find(&attachments).Error
 	return attachments, err
+}
+
+// NextVersion ikut menghitung versi yang sudah dihapus supaya nomornya tidak dipakai ulang.
+func (r *attachmentRepository) NextVersion(entityType entity.EntityType, entityID uint64, fileName string) (int, error) {
+	var next int
+	err := r.db.Model(&entity.Attachment{}).
+		Where("entity_type = ? AND entity_id = ? AND original_name = ?", entityType, entityID, fileName).
+		Select("COALESCE(MAX(version), 0) + 1").Scan(&next).Error
+	return next, err
 }
 
 func (r *attachmentRepository) Delete(attachment *entity.Attachment, deletedBy uint64) error {

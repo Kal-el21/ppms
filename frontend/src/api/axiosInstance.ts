@@ -64,6 +64,11 @@ axiosInstance.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
+    // Permintaan berkas (responseType blob) menerima error JSON sebagai Blob juga.
+    if (error.response?.data instanceof Blob) {
+      error.response.data = await error.response.data.text().then(JSON.parse).catch(() => null);
+    }
+
     addFriendlyMessage(error);
 
     if (error.response?.data?.code === "PASSWORD_CHANGE_REQUIRED") {
