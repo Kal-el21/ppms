@@ -306,6 +306,10 @@ func (s *requestService) Review(id uint64, reviewerID uint64, req dto.ReviewRequ
 	if request.Status != entity.StatusUnderReview && request.Status != entity.StatusRevised {
 		return nil, apperrors.New(apperrors.ErrInvalidStateTransition, "only requests under review or revised requests can be reviewed")
 	}
+	// Keputusan hanya berlaku untuk isi yang dilihat admin, bukan isi yang berubah sesudahnya.
+	if req.Version != request.Version {
+		return nil, domainerrors.ErrVersionMismatch
+	}
 
 	var newStatus entity.RequestStatus
 	var eventName string
@@ -356,7 +360,7 @@ func (s *requestService) Review(id uint64, reviewerID uint64, req dto.ReviewRequ
 	var createdProject *projectentity.Project
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		requestRepo := repository.NewRequestRepository(tx)
-		rows, err := requestRepo.UpdateWithVersionCheck(request, request.Version)
+		rows, err := requestRepo.UpdateWithVersionCheck(request, req.Version)
 		if err != nil {
 			return err
 		}

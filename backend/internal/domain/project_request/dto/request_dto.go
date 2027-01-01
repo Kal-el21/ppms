@@ -36,6 +36,7 @@ type ReviewRequest struct {
 	Action           string  `json:"action" validate:"required,oneof=APPROVED REJECTED REQUEST_REVISION"`
 	Comment          string  `json:"comment" validate:"max=1000"`
 	ProjectManagerID *uint64 `json:"project_manager_id,omitempty"`
+	Version          int     `json:"version" validate:"required"`
 }
 
 type ReviseRequest struct {

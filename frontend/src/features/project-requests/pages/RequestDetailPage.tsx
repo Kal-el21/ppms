@@ -244,6 +244,7 @@ export default function RequestDetailPage() {
         action,
         comment,
         project_manager_id: action === "APPROVED" ? Number(projectManagerId) : undefined,
+        version: request.version,
       },
       {
         onSuccess: () => {

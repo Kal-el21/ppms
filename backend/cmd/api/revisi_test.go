@@ -70,3 +70,23 @@ func TestRevisiBersamaanHanyaSatuYangTersimpan(t *testing.T) {
 		}
 	}
 }
+
+// Admin yang masih melihat isi lama tidak bisa memutuskan request yang sudah direvisi.
+func TestKeputusanDariHalamanLamaDitolak(t *testing.T) {
+	id := requestUji(t, requestentity.StatusRevisionRequested)
+	lama := versiRequest(id)
+	harapKode(t, revisi(t, id, lama, "Isi setelah revisi", "2027-01-10", "2027-02-10"), 200, "revisi")
+
+	putuskan := func(versi int, aksi string) *httptest.ResponseRecorder {
+		return panggil(t, tokenUntuk(t, uji.Admin), http.MethodPost, fmt.Sprintf("/api/v1/project-requests/%d/review", id),
+			map[string]any{"action": aksi, "version": versi, "project_manager_id": uji.A.PM.ID})
+	}
+	for _, aksi := range []string{"APPROVED", "REJECTED", "REQUEST_REVISION"} {
+		harapKode(t, putuskan(lama, aksi), 409, aksi+" dari halaman lama")
+		harapKode(t, putuskan(0, aksi), 400, aksi+" tanpa versi")
+	}
+	if s := statusRequest(id); s != "REVISED" {
+		t.Errorf("status request %s, harap tetap REVISED", s)
+	}
+	harapKode(t, putuskan(versiRequest(id), "APPROVED"), 200, "setujui isi terbaru")
+}

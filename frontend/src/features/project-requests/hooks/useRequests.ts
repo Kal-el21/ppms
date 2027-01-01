@@ -94,7 +94,12 @@ export function useReviewRequest(id: number) {
       toast.success(`Request berhasil ${label}`);
     },
     onError: (error: any) => {
-      toast.error("Gagal submit review", error?.friendlyMessage);
+      queryClient.invalidateQueries({ queryKey: ["project-requests", id] });
+      const berubah = error?.response?.data?.code === "CONFLICT";
+      toast.error(
+        "Gagal submit review",
+        berubah ? "Isi request baru saja berubah. Baca isi terbarunya sebelum memutuskan." : error?.friendlyMessage
+      );
     },
   });
 }
