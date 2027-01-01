@@ -1,6 +1,7 @@
 services:
   postgres:
-    image: postgres:16.1
+    # Tetap di bookworm: ganti versi Debian mengubah urutan teks dan bisa merusak index.
+    image: postgres:16-bookworm
     container_name: ppms-postgres
     restart: unless-stopped
     command: postgres -c max_connections=150 -c shared_buffers=256MB
