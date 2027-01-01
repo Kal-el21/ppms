@@ -59,9 +59,17 @@ func (r *memberRepository) CalonAnggota(projectID uint64) ([]dto.MemberCandidate
 	return calon, err
 }
 
+// anggotaDenganRoleBerlaku membaca anggota dengan role yang berlaku: VIEWER selalu
+// OBSERVER, sama seperti di ProjectContextMiddleware.
+func (r *memberRepository) anggotaDenganRoleBerlaku() *gorm.DB {
+	return r.db.Select(`project_members.*, users.full_name AS user_name,
+		CASE WHEN users.system_role = 'VIEWER' THEN 'OBSERVER' ELSE project_members.project_role END AS project_role`).
+		Joins("JOIN users ON users.id = project_members.user_id")
+}
+
 func (r *memberRepository) FindByID(id uint64) (*entity.ProjectMember, error) {
 	var member entity.ProjectMember
-	err := r.db.Where("id = ?", id).First(&member).Error
+	err := r.anggotaDenganRoleBerlaku().Where("project_members.id = ?", id).First(&member).Error
 	if err != nil {
 		return nil, err
 	}
@@ -78,13 +86,9 @@ func (r *memberRepository) FindByProjectAndUser(projectID, userID uint64) (*enti
 	return &member, nil
 }
 
-// FindActiveByProject mengembalikan anggota dengan role yang berlaku: VIEWER
-// selalu OBSERVER, sama seperti di ProjectContextMiddleware.
 func (r *memberRepository) FindActiveByProject(projectID uint64) ([]entity.ProjectMember, error) {
 	var members []entity.ProjectMember
-	err := r.db.Select(`project_members.*, users.full_name AS user_name,
-		CASE WHEN users.system_role = 'VIEWER' THEN 'OBSERVER' ELSE project_members.project_role END AS project_role`).
-		Joins("JOIN users ON users.id = project_members.user_id").
+	err := r.anggotaDenganRoleBerlaku().
 		Where("project_members.project_id = ? AND project_members.status = 'ACTIVE'", projectID).
 		Order("project_members.joined_at ASC, project_members.id ASC").
 		Find(&members).Error

@@ -150,15 +150,38 @@ func TestViewerTidakBisaDitugaskan(t *testing.T) {
 
 func TestImportViewerMenjadiObserver(t *testing.T) {
 	_, v := userBaru(t, "viewer-impor", userentity.RoleViewer)
-	berkas := fmt.Sprintf(`{"projects":[{"name":"Impor viewer","members":[{"user_id":%d,"project_role":"PROJECT_MANAGER","status":"ACTIVE"}]}]}`, v.ID)
+	// Pengimpor sudah ada di berkas sebagai MEMBER, lalu menjadi PM karena tidak ada PM lain.
+	berkas := fmt.Sprintf(`{"projects":[{"name":"Impor viewer","members":[{"user_id":%d,"project_role":"PROJECT_MANAGER","status":"ACTIVE"},
+		{"user_id":%d,"project_role":"MEMBER","status":"REMOVED"}]}]}`, v.ID, uji.Admin.ID)
 	harapKode(t, kirimBerkas(t, uji.Admin, "/api/v1/admin/import", nil, "data.json", berkas), http.StatusOK, "import")
 
 	var roles []string
 	dbTes.Raw(`SELECT m.user_id || ' ' || m.project_role FROM project_members m JOIN projects p ON p.id = m.project_id
-		WHERE p.name = 'Impor viewer' ORDER BY 1`).Scan(&roles)
+		WHERE p.name = 'Impor viewer' AND m.status = 'ACTIVE' ORDER BY 1`).Scan(&roles)
 	harap := []string{fmt.Sprintf("%d OBSERVER", v.ID), fmt.Sprintf("%d PROJECT_MANAGER", uji.Admin.ID)}
 	slices.Sort(harap)
 	if !slices.Equal(roles, harap) {
 		t.Errorf("anggota hasil import = %v, harap %v", roles, harap)
 	}
+}
+
+// PM yang sudah VIEWER tampil sebagai OBSERVER, jadi bisa dikeluarkan seperti
+// OBSERVER lain: oleh PM, dan walaupun project sudah tidak punya PM.
+func TestPMYangMenjadiViewerBisaDikeluarkan(t *testing.T) {
+	keluarkan := func(aktor userUji, projectID, userID uint64) *httptest.ResponseRecorder {
+		var id uint64
+		dbTes.Raw("SELECT id FROM project_members WHERE project_id = ? AND user_id = ?", projectID, userID).Scan(&id)
+		return panggil(t, tokenUntuk(t, aktor), http.MethodDelete, fmt.Sprintf("/api/v1/projects/%d/members/%d", projectID, id), nil)
+	}
+	harapKode(t, keluarkan(uji.A.PM, uji.A.ID, viewerDiProject(t, "PROJECT_MANAGER").ID), http.StatusOK, "dikeluarkan oleh PM")
+
+	var tanpaPM uint64
+	if err := dbTes.Raw(`INSERT INTO projects (project_code, name, created_by) VALUES ('UJI-TANPA-PM', 'Uji tanpa PM', ?) RETURNING id`, uji.Admin.ID).Scan(&tanpaPM).Error; err != nil {
+		t.Fatal(err)
+	}
+	_, v := userBaru(t, "viewer-pm-tunggal", userentity.RoleViewer)
+	if err := dbTes.Exec(`INSERT INTO project_members (project_id, user_id, project_role, status) VALUES (?, ?, 'PROJECT_MANAGER', 'ACTIVE')`, tanpaPM, v.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	harapKode(t, keluarkan(uji.Admin, tanpaPM, v.ID), http.StatusOK, "dikeluarkan dari project tanpa PM")
 }
