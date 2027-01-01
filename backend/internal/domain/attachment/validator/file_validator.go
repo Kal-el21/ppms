@@ -1,8 +1,11 @@
 package validator
 
 import (
+	"bytes"
 	"io"
 	"net/http"
+	"path/filepath"
+	"strings"
 
 	domainerrors "github.com/Kal-el21/backend/internal/domain/attachment/errors"
 )
@@ -29,6 +32,15 @@ var allowedMimeTypes = map[string]bool{
 	"application/zip": true,
 }
 
+// oleSignature adalah tanda awal berkas Office lama. Format lain (mis. .msi dan .ppt)
+// memakai tanda yang sama, jadi ekstensinya ikut menentukan.
+var oleSignature = []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}
+
+var oleMimeTypes = map[string]string{
+	".doc": "application/msword",
+	".xls": "application/vnd.ms-excel",
+}
+
 func ValidateFileSize(size int64) error {
 	if size > maxFileSize {
 		return domainerrors.ErrFileTooLarge
@@ -41,12 +53,19 @@ func ValidateFileSize(size int64) error {
 // sebenarnya berdasarkan magic bytes, lalu memvalidasi terhadap whitelist.
 // Mengembalikan MIME type yang TERDETEKSI (bukan yang diklaim client) agar
 // disimpan ke database — mencegah penyimpanan metadata yang menyesatkan.
-func DetectAndValidateMimeType(reader io.ReadSeeker) (string, error) {
+func DetectAndValidateMimeType(reader io.ReadSeeker, fileName string) (string, error) {
 	buffer := make([]byte, 512)
 
 	n, err := reader.Read(buffer)
 	if err != nil && err != io.EOF {
 		return "", err
+	}
+
+	if bytes.HasPrefix(buffer[:n], oleSignature) {
+		if mimeType, ok := oleMimeTypes[strings.ToLower(filepath.Ext(fileName))]; ok {
+			return mimeType, nil
+		}
+		return "", domainerrors.ErrUnsupportedMime
 	}
 
 	detectedMime := http.DetectContentType(buffer[:n])

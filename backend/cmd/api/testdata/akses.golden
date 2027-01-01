@@ -24,6 +24,7 @@ GET /api/v1/dashboard: ADMIN USER VIEWER PM MEMBER
 GET /api/v1/divisions: ADMIN USER VIEWER PM MEMBER
 GET /api/v1/divisions/:id: ADMIN USER VIEWER PM MEMBER
 GET /api/v1/me: ADMIN USER VIEWER PM MEMBER
+GET /api/v1/me/photo: ADMIN USER VIEWER PM MEMBER
 GET /api/v1/notifications: ADMIN USER VIEWER PM MEMBER
 GET /api/v1/notifications/preferences: ADMIN USER VIEWER PM MEMBER
 GET /api/v1/project-requests: ADMIN USER PM MEMBER

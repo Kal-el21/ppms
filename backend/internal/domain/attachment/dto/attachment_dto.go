@@ -12,9 +12,3 @@ type UploadAttachmentResponse struct {
 	Version      int       `json:"version"`
 	CreatedAt    time.Time `json:"created_at"`
 }
-
-type AttachmentDownloadResponse struct {
-	DownloadURL string `json:"download_url"`
-	FileName    string `json:"file_name"`
-	MimeType    string `json:"mime_type"`
-}

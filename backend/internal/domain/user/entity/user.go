@@ -31,6 +31,7 @@ type User struct {
 	Version int `gorm:"default:1" json:"version"`
 
 	// Tambahkan ke struct User:
+	// Berisi nama objek di penyimpanan, bukan URL.
 	ProfilePhotoURL          *string `json:"profile_photo_url,omitempty"`
 	TwoFAEnabled             bool    `gorm:"default:false" json:"two_fa_enabled"`
 	EmailNotificationEnabled bool    `gorm:"default:true" json:"email_notification_enabled"`

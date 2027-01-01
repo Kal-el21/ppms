@@ -25,7 +25,7 @@ type UserService interface {
 	Deactivate(id uint64, deletedBy uint64) error
 	Restore(id uint64) error
 	UpdateProfile(id uint64, req dto.UpdateProfileRequest) (*entity.User, error)
-	UpdateProfilePhoto(id uint64, photoURL string) error
+	UpdateProfilePhoto(id uint64, objectName string) error
 	Toggle2FA(id uint64, enabled bool) error
 	ToggleEmailNotification(id uint64, enabled bool) error
 }
@@ -201,8 +201,8 @@ func (s *userService) UpdateProfile(id uint64, req dto.UpdateProfileRequest) (*e
 	return s.GetByID(id)
 }
 
-func (s *userService) UpdateProfilePhoto(id uint64, photoURL string) error {
-	if err := s.repo.UpdateField(id, "profile_photo_url", photoURL); err != nil {
+func (s *userService) UpdateProfilePhoto(id uint64, objectName string) error {
+	if err := s.repo.UpdateField(id, "profile_photo_url", objectName); err != nil {
 		return mapUserPersistenceError(err)
 	}
 	return nil

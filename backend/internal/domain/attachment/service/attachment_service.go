@@ -2,14 +2,16 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"mime/multipart"
 
 	"github.com/Kal-el21/backend/internal/domain/attachment/entity"
 	domainerrors "github.com/Kal-el21/backend/internal/domain/attachment/errors"
 	"github.com/Kal-el21/backend/internal/domain/attachment/repository"
 	"github.com/Kal-el21/backend/internal/domain/attachment/validator"
-	"github.com/Kal-el21/backend/internal/infrastructure/minio"
+	"github.com/Kal-el21/backend/internal/infrastructure/storage"
 	apperrors "github.com/Kal-el21/backend/internal/shared/errors"
 	"github.com/google/uuid"
 )
@@ -17,14 +19,21 @@ import (
 type AttachmentService interface {
 	Upload(ctx context.Context, file *multipart.FileHeader, entityType string, entityID uint64, uploadedBy uint64, isAdmin bool) (*entity.Attachment, error)
 	GetByEntity(entityType string, entityID uint64, userID uint64, isAdmin bool) ([]entity.Attachment, error)
-	GetDownloadURL(ctx context.Context, id uint64, userID uint64, isAdmin bool) (string, *entity.Attachment, error)
+	Download(ctx context.Context, id uint64, userID uint64, isAdmin bool) (*Download, error)
 	GetVersionHistory(id uint64, userID uint64, isAdmin bool) ([]entity.Attachment, error)
 	Delete(id uint64, deletedBy uint64, isAdmin bool) error
 }
 
+// Download adalah lampiran beserta isi berkasnya.
+type Download struct {
+	Attachment *entity.Attachment
+	File       io.ReadCloser
+	Size       int64
+}
+
 type attachmentService struct {
 	repo           repository.AttachmentRepository
-	minioClient    *minio.Client
+	storageClient  *storage.Client
 	resolver       OwnershipResolver
 	requestChecker RequestOwnershipChecker
 }
@@ -39,11 +48,11 @@ type RequestOwnershipChecker interface {
 
 func NewAttachmentService(
 	repo repository.AttachmentRepository,
-	minioClient *minio.Client,
+	storageClient *storage.Client,
 	resolver OwnershipResolver,
 	requestChecker RequestOwnershipChecker,
 ) AttachmentService {
-	return &attachmentService{repo: repo, minioClient: minioClient, resolver: resolver, requestChecker: requestChecker}
+	return &attachmentService{repo: repo, storageClient: storageClient, resolver: resolver, requestChecker: requestChecker}
 }
 
 // checkAccess memvalidasi akses, dengan exception untuk PROJECT_REQUEST
@@ -113,7 +122,7 @@ func (s *attachmentService) Upload(ctx context.Context, file *multipart.FileHead
 	// Magic-bytes validation (item Phase 7 #2) — baca 512 byte pertama
 	// untuk deteksi MIME type aktual, bukan hanya percaya Content-Type header
 	// yang bisa dipalsukan client.
-	detectedMime, err := validator.DetectAndValidateMimeType(src)
+	detectedMime, err := validator.DetectAndValidateMimeType(src, file.Filename)
 	if err != nil {
 		return nil, err
 	}
@@ -124,14 +133,15 @@ func (s *attachmentService) Upload(ctx context.Context, file *multipart.FileHead
 		return nil, fmt.Errorf("failed to reset file reader: %w", err)
 	}
 
-	existingVersions, _ := s.repo.FindVersionHistory(
-		entity.EntityType(entityTypeStr), entityID, file.Filename,
-	)
-	newVersion := len(existingVersions) + 1
+	newVersion, err := s.repo.NextVersion(entity.EntityType(entityTypeStr), entityID, file.Filename)
+	if err != nil {
+		return nil, err
+	}
 
-	objectName := fmt.Sprintf("%s/%d/%s_%s", entityTypeStr, entityID, uuid.New().String(), file.Filename)
+	// Nama asli hanya disimpan di database; nama objek acak.
+	objectName := fmt.Sprintf("%s/%d/%s", entityTypeStr, entityID, uuid.New().String())
 
-	if err := s.minioClient.Upload(ctx, objectName, src, file.Size, detectedMime); err != nil {
+	if err := s.storageClient.Upload(ctx, objectName, src, file.Size, detectedMime); err != nil {
 		return nil, err
 	}
 
@@ -148,7 +158,7 @@ func (s *attachmentService) Upload(ctx context.Context, file *multipart.FileHead
 	}
 
 	if err := s.repo.Create(attachment); err != nil {
-		_ = s.minioClient.Delete(context.WithoutCancel(ctx), objectName)
+		_ = s.storageClient.Delete(context.WithoutCancel(ctx), objectName)
 		return nil, err
 	}
 
@@ -167,22 +177,26 @@ func (s *attachmentService) GetByEntity(entityTypeStr string, entityID uint64, u
 	return s.repo.FindByEntity(entity.EntityType(entityTypeStr), entityID)
 }
 
-func (s *attachmentService) GetDownloadURL(ctx context.Context, id uint64, userID uint64, isAdmin bool) (string, *entity.Attachment, error) {
+// Download memeriksa akses lalu membuka berkasnya. Pemanggil wajib menutup File.
+func (s *attachmentService) Download(ctx context.Context, id uint64, userID uint64, isAdmin bool) (*Download, error) {
 	attachment, err := s.repo.FindByID(id)
 	if err != nil {
-		return "", nil, domainerrors.ErrAttachmentNotFound
+		return nil, domainerrors.ErrAttachmentNotFound
 	}
 
 	if _, err := s.checkAccess(string(attachment.EntityType), attachment.EntityID, userID, isAdmin); err != nil {
-		return "", nil, err
+		return nil, err
 	}
 
-	url, err := s.minioClient.GetPresignedDownloadURL(ctx, attachment.FilePath)
+	file, size, err := s.storageClient.Open(ctx, attachment.FilePath)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, domainerrors.ErrFileMissing
+	}
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 
-	return url, attachment, nil
+	return &Download{Attachment: attachment, File: file, Size: size}, nil
 }
 
 func (s *attachmentService) GetVersionHistory(id uint64, userID uint64, isAdmin bool) ([]entity.Attachment, error) {
@@ -217,6 +231,6 @@ func (s *attachmentService) Delete(id uint64, deletedBy uint64, isAdmin bool) er
 	if err := s.repo.Delete(attachment, deletedBy); err != nil {
 		return err
 	}
-	_ = s.minioClient.Delete(context.Background(), attachment.FilePath)
+	_ = s.storageClient.Delete(context.Background(), attachment.FilePath)
 	return nil
 }

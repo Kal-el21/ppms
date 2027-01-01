@@ -1,8 +1,12 @@
 package handler
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"path"
 	"strconv"
 
 	"github.com/Kal-el21/backend/configs"
@@ -10,7 +14,7 @@ import (
 	"github.com/Kal-el21/backend/internal/domain/user/dto"
 	"github.com/Kal-el21/backend/internal/domain/user/entity"
 	"github.com/Kal-el21/backend/internal/domain/user/service"
-	"github.com/Kal-el21/backend/internal/infrastructure/minio"
+	"github.com/Kal-el21/backend/internal/infrastructure/storage"
 	apperrors "github.com/Kal-el21/backend/internal/shared/errors"
 	"github.com/Kal-el21/backend/internal/shared/response"
 	"github.com/gin-gonic/gin"
@@ -18,14 +22,14 @@ import (
 )
 
 type UserHandler struct {
-	service     service.UserService
-	cfg         *configs.Config
-	auditSvc    auditservice.AuditService
-	minioClient *minio.Client
+	service       service.UserService
+	cfg           *configs.Config
+	auditSvc      auditservice.AuditService
+	storageClient *storage.Client
 }
 
-func NewUserHandler(service service.UserService, cfg *configs.Config, auditSvc auditservice.AuditService, minioClient *minio.Client) *UserHandler {
-	return &UserHandler{service: service, cfg: cfg, auditSvc: auditSvc, minioClient: minioClient}
+func NewUserHandler(service service.UserService, cfg *configs.Config, auditSvc auditservice.AuditService, storageClient *storage.Client) *UserHandler {
+	return &UserHandler{service: service, cfg: cfg, auditSvc: auditSvc, storageClient: storageClient}
 }
 
 var allowedProfilePhotoTypes = map[string]string{
@@ -229,12 +233,28 @@ func toUserResponse(u *entity.User) *dto.UserResponse {
 		SystemRole:               string(u.SystemRole),
 		DivisionID:               u.DivisionID,
 		IsActive:                 u.IsActive,
-		ProfilePhotoURL:          u.ProfilePhotoURL,
 		TwoFAEnabled:             u.TwoFAEnabled,
 		EmailNotificationEnabled: u.EmailNotificationEnabled,
 		MustChangePassword:       u.MustChangePassword,
 	}
 }
+
+// toMyResponse menambahkan alamat foto, yang hanya bisa dibuka pemiliknya.
+func toMyResponse(u *entity.User) *dto.UserResponse {
+	res := toUserResponse(u)
+	if u.ProfilePhotoURL != nil {
+		url := profilePhotoPath(*u.ProfilePhotoURL)
+		res.ProfilePhotoURL = &url
+	}
+	return res
+}
+
+// profilePhotoPath berganti setiap foto diganti, supaya browser tidak memakai foto lama
+// dari cache.
+func profilePhotoPath(objectName string) string {
+	return "/me/photo?v=" + path.Base(objectName)
+}
+
 func (h *UserHandler) UpdateProfile(c *gin.Context) {
 	userID := c.GetUint64("user_id")
 
@@ -250,7 +270,7 @@ func (h *UserHandler) UpdateProfile(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, http.StatusOK, toUserResponse(user), "profile updated successfully")
+	response.Success(c, http.StatusOK, toMyResponse(user), "profile updated successfully")
 }
 
 func (h *UserHandler) UploadProfilePhoto(c *gin.Context) {
@@ -268,13 +288,6 @@ func (h *UserHandler) UploadProfilePhoto(c *gin.Context) {
 		return
 	}
 
-	contentType := file.Header.Get("Content-Type")
-	ext, ok := allowedProfilePhotoTypes[contentType]
-	if !ok {
-		response.Error(c, apperrors.New(apperrors.ErrUnsupportedFile, "photo must be JPG, PNG, or WebP"))
-		return
-	}
-
 	src, err := file.Open()
 	if err != nil {
 		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to open file"))
@@ -282,24 +295,81 @@ func (h *UserHandler) UploadProfilePhoto(c *gin.Context) {
 	}
 	defer src.Close()
 
-	objectName := fmt.Sprintf("profile-photos/%d/%s%s", userID, uuid.NewString(), ext)
-	if err := h.minioClient.Upload(c.Request.Context(), objectName, src, file.Size, contentType); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to upload photo; please verify object storage is available"))
-		return
-	}
-
-	photoURL, err := h.minioClient.GetPresignedDownloadURL(c.Request.Context(), objectName)
+	// Jenisnya ditentukan dari isi berkas, bukan dari Content-Type kiriman browser.
+	head, err := io.ReadAll(io.LimitReader(src, 512))
 	if err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to get photo url"))
+		response.Error(c, err)
 		return
 	}
-
-	if err := h.service.UpdateProfilePhoto(userID, photoURL); err != nil {
+	contentType := http.DetectContentType(head)
+	ext, ok := allowedProfilePhotoTypes[contentType]
+	if !ok {
+		response.Error(c, apperrors.New(apperrors.ErrUnsupportedFile, "photo must be JPG, PNG, or WebP"))
+		return
+	}
+	if _, err := src.Seek(0, io.SeekStart); err != nil {
 		response.Error(c, err)
 		return
 	}
 
-	response.Success(c, http.StatusOK, gin.H{"photo_url": photoURL}, "profile photo updated")
+	user, err := h.service.GetByID(userID)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+
+	objectName := fmt.Sprintf("profile-photos/%d/%s%s", userID, uuid.NewString(), ext)
+	if err := h.storageClient.Upload(c.Request.Context(), objectName, src, file.Size, contentType); err != nil {
+		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to upload photo; please verify object storage is available"))
+		return
+	}
+
+	cleanupCtx := context.WithoutCancel(c.Request.Context())
+	if err := h.service.UpdateProfilePhoto(userID, objectName); err != nil {
+		_ = h.storageClient.Delete(cleanupCtx, objectName)
+		response.Error(c, err)
+		return
+	}
+	if user.ProfilePhotoURL != nil {
+		_ = h.storageClient.Delete(cleanupCtx, *user.ProfilePhotoURL)
+	}
+
+	response.Success(c, http.StatusOK, gin.H{"photo_url": profilePhotoPath(objectName)}, "profile photo updated")
+}
+
+// GetProfilePhoto mengirim foto milik user yang sedang login.
+func (h *UserHandler) GetProfilePhoto(c *gin.Context) {
+	user, err := h.service.GetByID(c.GetUint64("user_id"))
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	notFound := apperrors.New(apperrors.ErrNotFound, "profile photo not found")
+	if user.ProfilePhotoURL == nil {
+		response.Error(c, notFound)
+		return
+	}
+
+	file, size, err := h.storageClient.Open(c.Request.Context(), *user.ProfilePhotoURL)
+	if errors.Is(err, storage.ErrNotFound) {
+		err = notFound
+	}
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	defer file.Close()
+
+	contentType := "application/octet-stream"
+	for t, ext := range allowedProfilePhotoTypes {
+		if path.Ext(*user.ProfilePhotoURL) == ext {
+			contentType = t
+		}
+	}
+	c.DataFromReader(http.StatusOK, size, contentType, file, map[string]string{
+		"X-Content-Type-Options": "nosniff",
+		"Cache-Control":          "private, max-age=86400",
+	})
 }
 
 func (h *UserHandler) Toggle2FA(c *gin.Context) {
@@ -350,5 +420,5 @@ func (h *UserHandler) GetMe(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, http.StatusOK, toUserResponse(user), "")
+	response.Success(c, http.StatusOK, toMyResponse(user), "")
 }

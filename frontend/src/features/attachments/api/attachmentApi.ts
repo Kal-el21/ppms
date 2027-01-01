@@ -22,13 +22,10 @@ export const attachmentApi = {
     return res.data.data;
   },
 
-  getDownloadUrl: async (id: number) => {
-    const res = await axiosInstance.get<ApiResponse<{ download_url: string; file_name: string; mime_type: string }>>(
-      `/attachments/${id}/download`
-    );
-    return res.data.data;
+  download: async (id: number) => {
+    const res = await axiosInstance.get<Blob>(`/attachments/${id}/download`, { responseType: "blob" });
+    return res.data;
   },
-
 
   getVersions: async (id: number) => {
     const res = await axiosInstance.get<ApiResponse<Attachment[]>>(`/attachments/${id}/versions`);

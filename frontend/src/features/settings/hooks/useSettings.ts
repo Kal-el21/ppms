@@ -31,7 +31,8 @@ export function useUploadProfilePhoto() {
       toast.success("Foto profile berhasil diupdate");
     },
     onError: (error: any) => {
-      toast.error("Gagal upload foto", error?.friendlyMessage);
+      const tooLarge = error?.response?.data?.code === "FILE_TOO_LARGE";
+      toast.error("Gagal upload foto", tooLarge ? "Ukuran foto maksimal 5MB." : error?.friendlyMessage);
     },
   });
 }

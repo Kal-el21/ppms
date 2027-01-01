@@ -16,7 +16,7 @@
 7. [Authentication & Authorization](#7-authentication--authorization)
 8. [API Reference](#8-api-reference)
 9. [Event Bus](#9-event-bus)
-10. [File Storage (MinIO)](#10-file-storage-minio)
+10. [File Storage (S3)](#10-file-storage-s3)
 11. [Notification System](#11-notification-system)
 12. [Reporting](#12-reporting)
 13. [Audit Logging](#13-audit-logging)
@@ -34,7 +34,7 @@ PPMS adalah aplikasi internal perusahaan untuk mengelola siklus hidup proyek dar
 - **Project Request & Approval Workflow** — pengajuan, review, revisi, approval oleh ADMIN
 - **Project Management** — lifecycle project, anggota, milestone, task dengan progress tracking
 - **Budget Management** — alokasi anggaran, pencatatan transaksi immutable dengan idempotency
-- **File Management** — upload/download dokumen ke MinIO dengan version tracking
+- **File Management** — upload/download dokumen ke S3 dengan version tracking
 - **Handover Management** — pencatatan pengiriman dan penerimaan dokumen fisik
 - **Notification System** — notifikasi real-time berbasis event, dapat di-mute per tipe
 - **Dashboard & Reporting** — ringkasan metrik, laporan PDF/Excel, global search
@@ -54,7 +54,7 @@ PPMS adalah aplikasi internal perusahaan untuk mengelola siklus hidup proyek dar
 | Authentication | JWT (golang-jwt/jwt v5) |
 | Password Hashing | bcrypt (cost 12) |
 | Database | PostgreSQL 16 |
-| Object Storage | MinIO |
+| Object Storage | S3 (development memakai S3 tiruan, MinIO) |
 | PDF Generation | gofpdf (jung-kurt/gofpdf) |
 | Excel Generation | excelize v2 (xuri/excelize) |
 | Migration Tool | golang-migrate/migrate v4 |
@@ -82,7 +82,7 @@ Browser (React SPA)
   Gin Backend (:8080 internal)
        │
        ├── PostgreSQL (data persistence)
-       ├── MinIO (file storage)
+       ├── S3 (file storage)
        └── In-Memory Event Bus (cross-domain notifications)
 ```
 
@@ -150,7 +150,7 @@ ppms-backend/
 │   │   ├── bus.go                 ← in-memory pub/sub event bus
 │   │   └── notification_subscriber.go ← base subscribers (approved/rejected/assigned/sent)
 │   ├── infrastructure/
-│   │   ├── minio/minio.go         ← MinIO client (upload, presigned URL, delete)
+│   │   ├── storage/storage.go     ← klien S3 (simpan, buka, hapus berkas)
 │   │   └── membership/            ← MembershipChecker adapter (cross-domain, Phase 7)
 │   └── domain/
 │       ├── auth/                  ← login, logout, token rotation, session management
@@ -284,12 +284,17 @@ JWT_REFRESH_SECRET=change_me_refresh_secret  # WAJIB GANTI di production
 JWT_ACCESS_EXPIRY_MINUTES=15
 JWT_REFRESH_EXPIRY_DAYS=7
 
-# MinIO
-MINIO_ENDPOINT=minio:9000
-MINIO_ACCESS_KEY=minio_admin
-MINIO_SECRET_KEY=change_me_minio_secret
-MINIO_BUCKET=ppms-attachments
-MINIO_USE_SSL=false
+# S3 tiruan di Docker (development)
+MINIO_ROOT_USER=minio_admin
+MINIO_ROOT_PASSWORD=change_me_minio_secret
+
+# S3 (wajib di production, atau saat backend dijalankan tanpa Docker)
+S3_ENDPOINT=s3.ap-southeast-3.amazonaws.com   # tanpa https://
+S3_REGION=ap-southeast-3
+S3_BUCKET=ppms-attachments
+S3_ACCESS_KEY=
+S3_SECRET_KEY=
+S3_USE_SSL=true                               # false hanya untuk S3 tiruan
 
 # Bcrypt
 BCRYPT_COST=12
@@ -303,6 +308,8 @@ TRUSTED_PROXIES=127.0.0.1,::1,172.16.0.0/12
 
 `TRUSTED_PROXIES` boleh tidak diisi; nilai di atas adalah bawaannya dan cocok untuk nginx di jaringan Docker compose. Ubah kalau jaringan Docker memakai rentang lain.
 
+Dengan `docker compose up` biasa, `S3_*` tidak perlu diisi karena `docker-compose.yml` mengarahkan backend ke S3 tiruan. Kalau backend dijalankan dengan `go run`, isi `S3_ENDPOINT=localhost:9002`, `S3_USE_SSL=false`, serta `S3_ACCESS_KEY` dan `S3_SECRET_KEY` yang sama dengan `MINIO_ROOT_USER` dan `MINIO_ROOT_PASSWORD`. Variabel lama `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, dan `MINIO_USE_SSL` tidak dibaca lagi.
+
 Generate JWT secret yang aman untuk production:
 
 ```bash
@@ -311,7 +318,7 @@ openssl rand -base64 32
 
 Selain `APP_ENV=development` dan `APP_ENV=test`, backend menolak start kalau secret masih lemah. `APP_ENV` yang tidak diisi sama sekali ikut dicek seperti production. Pesan error-nya menyebut env mana yang perlu diganti:
 - `JWT_ACCESS_SECRET` dan `JWT_REFRESH_SECRET` minimal 32 karakter dan tidak boleh sama.
-- `MINIO_SECRET_KEY` minimal 16 karakter.
+- `S3_SECRET_KEY` minimal 16 karakter, dan `S3_USE_SSL` tidak boleh `false`.
 - Nilai bawaan kode (`secret`, `minioadmin`) dan nilai contoh dari `.env.example` (`change_me...`, `minio_admin`) ditolak.
 
 ### 5.3 Environment Variables (Frontend)
@@ -330,8 +337,8 @@ cd ppms
 cp ppms-backend/.env.example ppms-backend/.env
 echo "VITE_API_BASE_URL=http://localhost:8081/api/v1" > ppms-frontend/.env
 
-# 3. Jalankan infrastruktur (PostgreSQL + MinIO + auto-create bucket)
-docker compose up -d postgres minio minio-init
+# 3. Jalankan infrastruktur (PostgreSQL + S3 tiruan)
+docker compose up -d postgres minio
 
 # 4. Tunggu healthy, lalu jalankan semua migration (container sementara, backend belum perlu jalan)
 docker compose run --rm backend ./migrate -direction up
@@ -345,7 +352,7 @@ Akses:
 - **Backend API:** http://localhost:8081/api/v1
 - **Health Check:** http://localhost:8081/health
 - **Readiness:** http://localhost:8081/ready
-- **MinIO Console:** http://localhost:9001
+- **Konsol S3 tiruan:** http://localhost:9003
 
 ### 5.5 Default Admin Credentials
 
@@ -592,7 +599,8 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 |---|---|---|
 | GET | `/me` | Ambil profil user |
 | PUT | `/me` | Update profil user |
-| POST | `/me/photo` | Upload foto profil |
+| GET | `/me/photo` | Foto profil milik sendiri |
+| POST | `/me/photo` | Upload foto profil (JPG, PNG, atau WebP, maks 5 MB). Foto lama dihapus |
 | POST | `/me/toggle-2fa` | Toggle 2FA |
 | POST | `/me/toggle-email-notification` | Toggle email notification |
 
@@ -705,9 +713,9 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 |---|---|---|
 | POST | `/attachments` | multipart/form-data. ADMIN, PM, dan MEMBER project, atau pemilik request. OBSERVER ditolak |
 | GET | `/attachments?entity_type=X&entity_id=Y` | Ownership divalidasi di service; data yang sudah dihapus atau project terhapus dibalas 404 |
-| GET | `/attachments/:id/download` | Mengembalikan presigned URL (15 menit) |
-| GET | `/attachments/:id/versions` | Riwayat versi file dengan nama sama |
-| DELETE | `/attachments/:id` | Pengunggah (selama bukan OBSERVER), PM project, atau ADMIN. Soft delete DB, lalu delete dari MinIO |
+| GET | `/attachments/:id/download` | Mengirim berkasnya dengan nama asli, selalu sebagai unduhan |
+| GET | `/attachments/:id/versions` | Riwayat versi file dengan nama sama, tanpa versi yang sudah dihapus |
+| DELETE | `/attachments/:id` | Pengunggah (selama bukan OBSERVER), PM project, atau ADMIN. Soft delete DB, lalu hapus dari S3 |
 
 #### Notification
 | Method | Path | Catatan |
@@ -817,19 +825,17 @@ eventBus.Subscribe("entity.action_happened", func(e events.Event) {
 
 ---
 
-## 10. File Storage (MinIO)
+## 10. File Storage (S3)
 
 ### 10.1 Bucket Structure
 
-Satu bucket `ppms-attachments`, dengan object path:
+Satu bucket tertutup, dengan object path:
 ```
-{ENTITY_TYPE}/{ENTITY_ID}/{UUID}_{ORIGINAL_FILENAME}
+{ENTITY_TYPE}/{ENTITY_ID}/{UUID}
+profile-photos/{USER_ID}/{UUID}.{jpg|png|webp}
 ```
-Contoh:
-```
-TASK/15/a3f9c2d1-..._requirements.pdf
-PROJECT/3/7b8e1f0a-..._charter.docx
-```
+
+Nama asli lampiran hanya disimpan di tabel `attachments`. Di development bucket dibuat otomatis saat unggahan pertama. Di production bucket harus dibuat sendiri (lihat 15.2).
 
 ### 10.2 Upload Flow
 
@@ -841,7 +847,7 @@ Frontend → POST /attachments (multipart/form-data)
              2. Validasi hak ubah (role project / pemilik request yang belum diputuskan)
              3. Validasi ukuran file (max 25MB)
              4. Deteksi MIME via magic bytes (512 byte pertama)
-             5. Upload ke MinIO
+             5. Upload ke S3
              6. Simpan metadata ke tabel attachments (status request dicek lagi)
          → Response: attachment record
 ```
@@ -852,11 +858,11 @@ Frontend → POST /attachments (multipart/form-data)
 Frontend → GET /attachments/:id/download
          → AttachmentService:
              1. Validasi ownership
-             2. Generate presigned URL (15 menit)
-         → Frontend langsung redirect ke MinIO URL
+             2. Buka berkas dari S3
+         → Response: isi berkas (Content-Disposition: attachment)
 ```
 
-Presigned URL digunakan agar file besar tidak melewati backend Go (lebih efisien), dan URL expired otomatis setelah 15 menit sehingga tidak bisa dishare sembarangan.
+Berkas dikirim lewat backend supaya hak akses diperiksa di setiap unduhan dan bucket tidak perlu bisa diakses browser. Berkas yang hilang dari S3 dibalas 404.
 
 ### 10.4 Supported File Types
 
@@ -866,9 +872,9 @@ Presigned URL digunakan agar file besar tidak melewati backend Go (lebih efisien
 | `image/jpeg` | .jpg, .jpeg |
 | `image/png` | .png |
 | `image/webp` | .webp |
-| `application/msword` | .doc |
+| `application/msword` | .doc (tanda awal berkas dan ekstensinya harus cocok) |
 | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | .docx |
-| `application/vnd.ms-excel` | .xls |
+| `application/vnd.ms-excel` | .xls (sama seperti .doc) |
 | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | .xlsx |
 | `text/csv` | .csv |
 | `text/plain` | .txt |
@@ -1043,7 +1049,7 @@ Backend di container menjalankan binary yang dibuat saat build image, bukan sour
 Akses services:
 - Frontend (Vite dev server): http://localhost:5174
 - Backend: http://localhost:8081
-- MinIO Console: http://localhost:9001
+- Konsol S3 tiruan: http://localhost:9003
 
 ### 15.2 Production
 
@@ -1058,10 +1064,18 @@ docker compose exec backend ./migrate -direction up
 
 Perbedaan utama `docker-compose.prod.yml`:
 - `APP_ENV` diisi `production`, sehingga backend menolak start kalau secret di `.env` masih lemah (lihat 5.2)
-- Hanya port frontend yang terbuka ke jaringan. PostgreSQL dan MinIO tidak membuka port, dan backend hanya bisa diakses dari server itu sendiri (`127.0.0.1:8080`). Butuh Docker Compose 2.24.4 ke atas, karena memakai `!reset` dan `!override`
+- Hanya port frontend yang terbuka ke jaringan. PostgreSQL tidak membuka port, dan backend hanya bisa diakses dari server itu sendiri (`127.0.0.1:8080`). Butuh Docker Compose 2.24.4 ke atas, karena memakai `!reset` dan `!override`
+- S3 tiruan tidak dijalankan. Compose menolak start kalau `S3_*` belum diisi di `.env`
 - Frontend di-build static + served via nginx (bukan Vite dev server)
 
 Batas CPU/memori dan sidecar backup belum aktif. Service `backup` di `docker-compose.yml` masih berupa komentar, jadi backup perlu dijalankan atau dijadwalkan sendiri (lihat 15.3).
+
+**S3.** Sebelum menjalankan production:
+1. Buat bucket dengan semua akses publik diblokir, lalu aktifkan versioning supaya berkas yang terhapus karena salah masih bisa dipulihkan.
+2. Buat kunci khusus aplikasi dengan izin `s3:GetObject`, `s3:PutObject`, dan `s3:DeleteObject` di isi bucket, serta `s3:ListBucket` di bucket itu. Tanpa `s3:ListBucket`, AWS membalas 403 untuk berkas yang tidak ada, dan pengguna melihat error server alih-alih "tidak ditemukan".
+3. Isi `S3_*` di `.env`.
+
+Berkas di volume `minio_data` dari instalasi lama tidak dipindahkan otomatis. Salin dulu ke bucket baru dengan nama objek yang sama.
 
 **HTTPS.** Di production, cookie login hanya dikirim lewat HTTPS, jadi perlu proxy TLS di depan container frontend. Tanpa pengaturan tambahan, nginx melihat semua pengguna sebagai satu IP, yaitu IP proxy itu, sehingga batas percobaan per IP berlaku untuk semua orang bersama-sama. Tambahkan alamat proxy TLS ke blok `server` di `frontend/nginx.conf`:
 
@@ -1083,7 +1097,7 @@ docker exec ppms-postgres pg_dump -U ppms_user -d ppms_db | gzip > ppms_db_$(dat
 gunzip -c ppms_db_20260618_020000.sql.gz | docker exec -i ppms-postgres psql -U ppms_user -d ppms_db
 ```
 
-Kalau service `backup` di `docker-compose.yml` diaktifkan, backup berjalan setiap 24 jam dengan retensi 30 hari. File backup tersimpan di folder `./backups/` di Docker host. Berkas lampiran ada di volume MinIO dan tidak ikut backup ini.
+Kalau service `backup` di `docker-compose.yml` diaktifkan, backup berjalan setiap 24 jam dengan retensi 30 hari. File backup tersimpan di folder `./backups/` di Docker host. Berkas lampiran ada di S3 dan tidak ikut backup ini.
 
 ### 15.4 Health Monitoring
 

@@ -36,11 +36,12 @@ type Config struct {
 	CookieDomain string
 	CookieSecure bool
 
-	MinioEndpoint  string
-	MinioAccessKey string
-	MinioSecretKey string
-	MinioBucket    string
-	MinioUseSSL    bool
+	S3Endpoint  string
+	S3Region    string
+	S3Bucket    string
+	S3AccessKey string
+	S3SecretKey string
+	S3UseSSL    bool
 
 	// Tambahkan ke struct Config:
 	SMTPHost     string
@@ -64,7 +65,6 @@ func Load() *Config {
 	accessExpiry, _ := strconv.Atoi(getEnv("JWT_ACCESS_EXPIRY_MINUTES", "15"))
 	refreshExpiry, _ := strconv.Atoi(getEnv("JWT_REFRESH_EXPIRY_DAYS", "7"))
 	bcryptCost, _ := strconv.Atoi(getEnv("BCRYPT_COST", "12"))
-	minioSSL, _ := strconv.ParseBool(getEnv("MINIO_USE_SSL", "false"))
 	smtpPort, _ := strconv.Atoi(getEnv("SMTP_PORT", "587"))
 	_, appEnvDiset := os.LookupEnv("APP_ENV")
 	appEnv := getEnv("APP_ENV", "development")
@@ -95,11 +95,13 @@ func Load() *Config {
 		CookieDomain: getEnv("COOKIE_DOMAIN", ""),
 		CookieSecure: strings.ToLower(strings.TrimSpace(appEnv)) == "production",
 
-		MinioEndpoint:  getEnv("MINIO_ENDPOINT", "localhost:9000"),
-		MinioAccessKey: getEnv("MINIO_ACCESS_KEY", "minioadmin"),
-		MinioSecretKey: getEnv("MINIO_SECRET_KEY", "minioadmin"),
-		MinioBucket:    getEnv("MINIO_BUCKET", "ppms-attachments"),
-		MinioUseSSL:    minioSSL,
+		S3Endpoint:  getEnv("S3_ENDPOINT", "localhost:9002"),
+		S3Region:    getEnv("S3_REGION", "us-east-1"),
+		S3Bucket:    getEnv("S3_BUCKET", "ppms-attachments"),
+		S3AccessKey: getEnv("S3_ACCESS_KEY", "minioadmin"),
+		S3SecretKey: getEnv("S3_SECRET_KEY", "minioadmin"),
+		// Hanya "false" yang mematikan TLS, supaya salah ketik tetap aman.
+		S3UseSSL: !strings.EqualFold(strings.TrimSpace(getEnv("S3_USE_SSL", "true")), "false"),
 
 		SMTPHost:     getEnv("SMTP_HOST", "smtp.gmail.com"),
 		SMTPPort:     smtpPort,
@@ -111,15 +113,21 @@ func Load() *Config {
 	}
 }
 
+// Lokal bernilai true hanya kalau APP_ENV diisi development atau test.
+func (c Config) Lokal() bool {
+	switch strings.ToLower(strings.TrimSpace(c.AppEnv)) {
+	case "development", "test":
+		return c.appEnvDiset
+	}
+	return false
+}
+
 // CekRahasia menolak secret bawaan atau lemah kecuali APP_ENV development/test.
 // Nilai APP_ENV lain (production, staging, salah ketik) ikut dicek supaya
 // gagal aman. Pesan error hanya menyebut nama env, tidak pernah nilainya.
 func (c Config) CekRahasia() error {
-	if c.appEnvDiset {
-		switch strings.ToLower(strings.TrimSpace(c.AppEnv)) {
-		case "development", "test":
-			return nil
-		}
+	if c.Lokal() {
+		return nil
 	}
 	var salah []string
 	if lemah(c.JWTAccessSecret, 32) {
@@ -130,11 +138,14 @@ func (c Config) CekRahasia() error {
 	} else if c.JWTRefreshSecret == c.JWTAccessSecret {
 		salah = append(salah, "JWT_REFRESH_SECRET (harus berbeda dari JWT_ACCESS_SECRET)")
 	}
-	if lemah(c.MinioAccessKey, 1) {
-		salah = append(salah, "MINIO_ACCESS_KEY (bukan nilai bawaan atau contoh)")
+	if lemah(c.S3AccessKey, 1) {
+		salah = append(salah, "S3_ACCESS_KEY (bukan nilai bawaan atau contoh)")
 	}
-	if lemah(c.MinioSecretKey, 16) {
-		salah = append(salah, "MINIO_SECRET_KEY (minimal 16 karakter, bukan nilai bawaan atau contoh)")
+	if lemah(c.S3SecretKey, 16) {
+		salah = append(salah, "S3_SECRET_KEY (minimal 16 karakter, bukan nilai bawaan atau contoh)")
+	}
+	if !c.S3UseSSL {
+		salah = append(salah, "S3_USE_SSL (harus true)")
 	}
 	if len(salah) > 0 {
 		if !c.appEnvDiset {
