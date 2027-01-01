@@ -170,9 +170,11 @@ function ProjectListContent() {
                 Tambah Project
               </Button>
             )}
-            <Button variant="primary" size="sm" onClick={() => navigate("/project-requests/new")}>
-              Request Baru
-            </Button>
+            {user?.system_role !== "VIEWER" && (
+              <Button variant="primary" size="sm" onClick={() => navigate("/project-requests/new")}>
+                Request Baru
+              </Button>
+            )}
           </div>
         }
       />

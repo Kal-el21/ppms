@@ -47,12 +47,12 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { EmptyState } from "../../../components/shared/EmptyState";
 
+import { useProjectAccess } from "../hooks/useProjectAccess";
 import BudgetSection from "../../budgets/components/BudgetSection";
 import HandoverSection from "../../handovers/components/HandoverSection";
 import FileUploadCard from "../../../components/shared/FileUploadCard";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { useAuth } from "@/features/auth/context/AuthContext";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 
 const icon = (d: string, size = 22) => (
@@ -87,14 +87,11 @@ export default function ProjectDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const projectId = Number(id);
-  const { user } = useAuth();
+  const { userId, isAdmin, canManage, canContribute } = useProjectAccess(projectId);
 
   const { data: project, isLoading } = useProjectDetail(projectId);
   const { data: members } = useProjectMembers(projectId);
-  const isAdmin = user?.system_role === "ADMIN";
-  const currentProjectMember = members?.find((m) => m.user_id === user?.id);
-  const canManageMembers = isAdmin || currentProjectMember?.project_role === "PROJECT_MANAGER";
-  const { data: memberCandidates } = useMemberCandidates(projectId, canManageMembers);
+  const { data: memberCandidates } = useMemberCandidates(projectId, canManage);
   const { data: milestones } = useMilestones(projectId);
   const { data: tasks } = useTasks(projectId);
 
@@ -363,7 +360,6 @@ export default function ProjectDetailPage() {
 
   const atRisk = project.status === "ON_HOLD" || project.progress < 30;
   const pmMembers = members?.filter((m) => m.project_role === "PROJECT_MANAGER") ?? [];
-  const canUploadFile = canManageMembers || currentProjectMember?.project_role === "MEMBER";
 
   return (
     <div>
@@ -395,15 +391,17 @@ export default function ProjectDetailPage() {
             {project.notes && (
               <p className="text-[12px] text-ink-tertiary mt-2.5 m-0 whitespace-pre-wrap">{project.notes}</p>
             )}
-            <div className="mt-3">
-              <Button size="sm" variant="outline" onClick={startEditProject}>
-                Edit project
-              </Button>
-            </div>
+            {canManage && (
+              <div className="mt-3">
+                <Button size="sm" variant="outline" onClick={startEditProject}>
+                  Edit project
+                </Button>
+              </div>
+            )}
           </div>
         </div>
 
-        <select
+        {canManage && <select
           value={project.status}
           disabled={!!editingProject}
           title={editingProject ? "Simpan atau tutup form edit dulu" : undefined}
@@ -415,7 +413,7 @@ export default function ProjectDetailPage() {
           <option value="ON_HOLD">On hold</option>
           <option value="COMPLETED">Completed</option>
           <option value="CANCELLED">Cancelled</option>
-        </select>
+        </select>}
       </div>
 
       {editingProject && (
@@ -565,6 +563,7 @@ export default function ProjectDetailPage() {
                   <CardTitle>Milestones</CardTitle>
                 </CardHeader>
                 <CardContent>
+                  {canManage && (<>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
                     <div>
                       <Label>Nama milestone</Label>
@@ -586,6 +585,7 @@ export default function ProjectDetailPage() {
                   <Button variant="primary" onClick={handleCreateMilestone} disabled={creatingMilestone}>
                     Tambah milestone
                   </Button>
+                  </>)}
 
                   {!milestones || milestones.length === 0 ? (
                     <EmptyState
@@ -639,6 +639,7 @@ export default function ProjectDetailPage() {
                               <span className="text-[13px] font-semibold text-ink-secondary w-10 text-right flex-shrink-0">
                                 {m.progress.toFixed(0)}%
                               </span>
+                              {canManage && (<>
                               <select
                                 value={m.status}
                                 onChange={(e) => changeMilestoneStatus({ milestoneId: m.id, status: e.target.value, version: m.version })}
@@ -663,6 +664,7 @@ export default function ProjectDetailPage() {
                                   Hapus
                                 </Button>
                               </div>
+                              </>)}
                             </div>
                           )}
                         </div>
@@ -679,6 +681,7 @@ export default function ProjectDetailPage() {
                   <CardTitle>Tasks</CardTitle>
                 </CardHeader>
                 <CardContent>
+                  {canManage && (<>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
                     <div>
                       <Label>Judul task</Label>
@@ -709,6 +712,7 @@ export default function ProjectDetailPage() {
                   <Button variant="primary" onClick={handleCreateTask} disabled={creatingTask}>
                     Tambah task
                   </Button>
+                  </>)}
 
                   {!tasks || tasks.length === 0 ? (
                     <EmptyState
@@ -717,7 +721,9 @@ export default function ProjectDetailPage() {
                     />
                   ) : (
                     <div className="flex flex-col">
-                      {tasks.map((t) => (
+                      {tasks.map((t) => {
+                        const canWork = canManage || (canContribute && t.assignee_ids.includes(userId ?? 0));
+                        return (
                         <div key={t.id} className="py-3 border-b border-border last:border-b-0">
                           {editingTask?.id === t.id ? (
                             <fieldset disabled={savingTask} className="min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -787,7 +793,8 @@ export default function ProjectDetailPage() {
                                   min={0}
                                   max={100}
                                   value={t.progress}
-                                  disabled={t.status === "DONE" && t.progress === 100}
+                                  aria-label={`Progress ${t.title}`}
+                                  disabled={!canWork || (t.status === "DONE" && t.progress === 100)}
                                   onChange={(e) =>
                                     updateProgress({ taskId: t.id, progress: Number(e.target.value), version: t.version })
                                   }
@@ -798,7 +805,7 @@ export default function ProjectDetailPage() {
                                 {t.progress}%
                               </span>
 
-                              <select
+                              {canWork ? <select
                                 value={t.status}
                                 onChange={(e) => changeTaskStatus({ taskId: t.id, status: e.target.value, version: t.version })}
                                 className="h-7 px-2 rounded-md border border-border-strong bg-surface text-[11.5px] font-medium flex-shrink-0 cursor-pointer"
@@ -807,12 +814,13 @@ export default function ProjectDetailPage() {
                                 <option value="IN_PROGRESS">In progress</option>
                                 <option value="DONE">Done</option>
                                 <option value="CANCELLED">Cancelled</option>
-                              </select>
+                              </select> : <StatusBadge color={getStatusColor(t.status)}>{t.status}</StatusBadge>}
 
                               <div className="flex gap-1 flex-shrink-0">
                                 <Button size="sm" variant="ghost" onClick={() => setCommentingTaskId(commentingTaskId === t.id ? null : t.id)}>
                                   Komentar
                                 </Button>
+                                {canManage && (<>
                                 <Button size="sm" variant="outline" onClick={() => setAssigningTaskId(assigningTaskId === t.id ? null : t.id)}>
                                   Assign
                                 </Button>
@@ -822,6 +830,7 @@ export default function ProjectDetailPage() {
                                 <Button size="sm" variant="danger" onClick={() => handleDeleteTask(t.id)}>
                                   Hapus
                                 </Button>
+                                </>)}
                               </div>
                             </div>
                           )}
@@ -854,7 +863,7 @@ export default function ProjectDetailPage() {
                                   ))
                                 )}
                               </div>
-                              <div className="flex gap-2">
+                              {canContribute && <div className="flex gap-2">
                                 <Input
                                   value={commentInput}
                                   onChange={(e) => setCommentInput(e.target.value)}
@@ -863,11 +872,12 @@ export default function ProjectDetailPage() {
                                 <Button size="sm" variant="primary" onClick={() => saveTaskComment(t.id)} disabled={!commentInput.trim()}>
                                   Kirim
                                 </Button>
-                              </div>
+                              </div>}
                             </div>
                           )}
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </CardContent>
@@ -882,8 +892,8 @@ export default function ProjectDetailPage() {
               <FileUploadCard
                 entityType="PROJECT"
                 entityId={projectId}
-                canUpload={canUploadFile}
-                canDelete={(a) => canManageMembers || (canUploadFile && a.uploaded_by === user?.id)}
+                canUpload={canContribute}
+                canDelete={(a) => canManage || (canContribute && a.uploaded_by === userId)}
               />
             )}
 
@@ -893,7 +903,7 @@ export default function ProjectDetailPage() {
                   <CardTitle>Members</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {canManageMembers && (
+                  {canManage && (
                     <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px_auto] gap-2.5 mb-5">
                       <div>
                         <Label>User</Label>
@@ -947,7 +957,7 @@ export default function ProjectDetailPage() {
                               Bergabung {new Date(m.joined_at).toLocaleDateString("id-ID")}
                             </p>
                           </div>
-                          {isAdmin || (canManageMembers && m.project_role !== "PROJECT_MANAGER") ? (
+                          {isAdmin || (canManage && m.project_role !== "PROJECT_MANAGER") ? (
                             <>
                               <Select
                                 aria-label={`Role ${m.user_name}`}

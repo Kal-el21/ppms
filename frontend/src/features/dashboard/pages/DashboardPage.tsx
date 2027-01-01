@@ -98,11 +98,11 @@ export default function DashboardPage() {
       <PageHeader
         title={`Selamat datang, ${user?.full_name?.split(" ")[0] ?? ""}`}
         subtitle="Ringkasan portofolio proyek Anda"
-        actions={
+        actions={user?.system_role !== "VIEWER" && (
           <Button variant="primary" size="sm" onClick={() => navigate("/project-requests/new")}>
             Request baru
           </Button>
-        }
+        )}
       />
 
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-3.5 mb-7">
