@@ -59,7 +59,7 @@ func (h *ImportExportHandler) Export(c *gin.Context) {
 		},
 	})
 
-	filename := fmt.Sprintf("ppms-backup-%s.json", time.Now().Format("20060102-150405"))
+	filename := fmt.Sprintf("ppms-project-%s.json", time.Now().Format("20060102-150405"))
 	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
 	c.Data(http.StatusOK, "application/json", payload)
 }

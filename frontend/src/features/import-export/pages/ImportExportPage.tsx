@@ -94,26 +94,27 @@ export default function ImportExportPage() {
   return (
     <div className="max-w-4xl">
       <PageHeader
-        title="Import / Export Data"
-        subtitle="Backup seluruh data project ke file JSON atau restore dari file backup."
+        title="Import / Export Project"
+        subtitle="Salin project ke file JSON, atau buat project baru dari file itu."
       />
 
       {/* EXPORT */}
       <Card className="mb-5">
         <CardHeader>
-          <CardTitle>Export Backup</CardTitle>
+          <CardTitle>Export Project</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-[13px] text-ink-secondary mb-4">
             Unduh seluruh project yang dapat Anda akses beserta members, milestones, tasks,
-            budget, dan transaksi dalam satu file JSON.
+            budget, dan transaksi dalam satu file JSON. User, project request, lampiran, dan audit
+            log tidak ikut, jadi file ini bukan pengganti backup database.
           </p>
           <Button
             variant="primary"
             onClick={() => exportMutation.mutate()}
             disabled={exportMutation.isPending}
           >
-            {exportMutation.isPending ? "Menyiapkan..." : "Download Backup JSON"}
+            {exportMutation.isPending ? "Menyiapkan..." : "Download JSON Project"}
           </Button>
         </CardContent>
       </Card>
@@ -121,11 +122,11 @@ export default function ImportExportPage() {
       {/* IMPORT */}
       <Card className="mb-5">
         <CardHeader>
-          <CardTitle>Import Backup</CardTitle>
+          <CardTitle>Import Project</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-[13px] text-ink-secondary mb-4">
-            Upload file backup JSON untuk membuat ulang project. Setiap project akan dibuat
+            Upload file JSON hasil export untuk membuat ulang project. Setiap project akan dibuat
             sebagai project baru dengan kode project baru — data yang ada tidak akan ditimpa.
           </p>
 
