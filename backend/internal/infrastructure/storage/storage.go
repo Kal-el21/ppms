@@ -16,7 +16,7 @@ type Client struct {
 	client     *minio.Client
 	bucketName string
 	// buatBucket hanya aktif di development. Di production bucket dibuat manual supaya
-	// kunci aplikasi cukup punya izin baca, tulis, dan hapus.
+	// kunci aplikasi tidak perlu izin membuat bucket.
 	buatBucket bool
 }
 

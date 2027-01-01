@@ -296,13 +296,12 @@ func (h *UserHandler) UploadProfilePhoto(c *gin.Context) {
 	defer src.Close()
 
 	// Jenisnya ditentukan dari isi berkas, bukan dari Content-Type kiriman browser.
-	head := make([]byte, 512)
-	size, err := io.ReadFull(src, head)
-	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+	head, err := io.ReadAll(io.LimitReader(src, 512))
+	if err != nil {
 		response.Error(c, err)
 		return
 	}
-	contentType := http.DetectContentType(head[:size])
+	contentType := http.DetectContentType(head)
 	ext, ok := allowedProfilePhotoTypes[contentType]
 	if !ok {
 		response.Error(c, apperrors.New(apperrors.ErrUnsupportedFile, "photo must be JPG, PNG, or WebP"))
