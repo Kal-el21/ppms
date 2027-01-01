@@ -50,6 +50,9 @@ type Config struct {
 	SMTPPassword string
 	SMTPFrom     string
 
+	// BackupAlertEmail menerima email kalau backup gagal; hanya dipakai cmd/backup.
+	BackupAlertEmail string
+
 	BcryptCost int
 
 	// appEnvDiset false kalau APP_ENV tidak diisi sama sekali; CekRahasia lalu
@@ -109,6 +112,8 @@ func Load() *Config {
 		SMTPPassword: getEnv("SMTP_PASSWORD", ""),
 		SMTPFrom:     getEnv("SMTP_FROM", ""),
 
+		BackupAlertEmail: strings.TrimSpace(getEnv("BACKUP_ALERT_EMAIL", "")),
+
 		BcryptCost: bcryptCost,
 	}
 }
@@ -138,6 +143,19 @@ func (c Config) CekRahasia() error {
 	} else if c.JWTRefreshSecret == c.JWTAccessSecret {
 		salah = append(salah, "JWT_REFRESH_SECRET (harus berbeda dari JWT_ACCESS_SECRET)")
 	}
+	return c.tolak(append(salah, c.s3Lemah()...))
+}
+
+// CekRahasiaS3 sama dengan CekRahasia tetapi hanya untuk S3, dipakai perintah backup yang
+// tidak membutuhkan secret JWT.
+func (c Config) CekRahasiaS3() error {
+	if c.Lokal() {
+		return nil
+	}
+	return c.tolak(c.s3Lemah())
+}
+
+func (c Config) s3Lemah() (salah []string) {
 	if lemah(c.S3AccessKey, 1) {
 		salah = append(salah, "S3_ACCESS_KEY (bukan nilai bawaan atau contoh)")
 	}
@@ -147,6 +165,10 @@ func (c Config) CekRahasia() error {
 	if !c.S3UseSSL {
 		salah = append(salah, "S3_USE_SSL (harus true)")
 	}
+	return salah
+}
+
+func (c Config) tolak(salah []string) error {
 	if len(salah) > 0 {
 		if !c.appEnvDiset {
 			return fmt.Errorf("APP_ENV tidak diisi, jadi dicek seperti production; isi APP_ENV=development untuk lokal. Konfigurasi tidak aman: %s", strings.Join(salah, "; "))

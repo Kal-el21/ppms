@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { importExportApi, type ImportResult } from "../api/importExportApi";
 import { useToast } from "../../../components/ui/toast";
 
-// useExport men-download file backup JSON dan memicu unduhan otomatis di browser.
+// useExport men-download file JSON project dan memicu unduhan otomatis di browser.
 export function useExport() {
   const toast = useToast();
   return useMutation({
@@ -12,15 +12,15 @@ export function useExport() {
       const link = document.createElement("a");
       link.href = url;
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-      link.download = `ppms-backup-${stamp}.json`;
+      link.download = `ppms-project-${stamp}.json`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      toast.success("Backup berhasil diunduh");
+      toast.success("File project berhasil diunduh");
     },
     onError: (error: any) => {
-      toast.error("Gagal mengunduh backup", error?.friendlyMessage || error?.response?.data?.message);
+      toast.error("Gagal mengunduh file project", error?.friendlyMessage || error?.response?.data?.message);
     },
   });
 }

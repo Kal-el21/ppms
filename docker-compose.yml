@@ -1,6 +1,7 @@
 services:
   postgres:
-    image: postgres:16.1
+    # Tetap di bookworm: ganti versi Debian mengubah urutan teks dan bisa merusak index.
+    image: postgres:16-bookworm
     container_name: ppms-postgres
     restart: unless-stopped
     command: postgres -c max_connections=150 -c shared_buffers=256MB
@@ -84,29 +85,6 @@ services:
   #     postgres:
   #       condition: service_healthy
   #   command: ["./migrate", "-direction", "up"]
-  
-  # backup:
-  #   image: postgres:16-alpine
-  #   container_name: ppms-backup
-  #   restart: unless-stopped
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   environment:
-  #     PGPASSWORD: change_me
-  #   volumes:
-  #     - ./backups:/backups
-  #   entrypoint: >
-  #     /bin/sh -c "
-  #     while true; do
-  #       TIMESTAMP=$$(date +%Y%m%d_%H%M%S);
-  #       echo \"[$$(date)] Starting scheduled backup\";
-  #       pg_dump -h postgres -U ppms_user -d ppms_db --format=plain | gzip > /backups/ppms_db_$${TIMESTAMP}.sql.gz;
-  #       echo \"[$$(date)] Backup saved: ppms_db_$${TIMESTAMP}.sql.gz\";
-  #       find /backups -name 'ppms_db_*.sql.gz' -mtime +30 -delete;
-  #       sleep 86400;
-  #     done
-  #     "
 
 volumes:
   postgres_data:
