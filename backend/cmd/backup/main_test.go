@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -26,6 +28,14 @@ type bucketUji struct {
 
 func (b *bucketUji) List(context.Context, string) ([]storage.Object, error) {
 	return b.daftar, b.gagalList
+}
+
+func (b *bucketUji) Open(_ context.Context, nama string) (io.ReadCloser, int64, error) {
+	isi, ada := b.isi[nama]
+	if !ada {
+		return nil, 0, storage.ErrNotFound
+	}
+	return io.NopCloser(bytes.NewReader(isi)), int64(len(isi)), nil
 }
 
 func (b *bucketUji) Upload(_ context.Context, nama string, r io.Reader, size int64, _ string) error {
@@ -82,6 +92,23 @@ func sql(t *testing.T, cfg *configs.Config, perintah ...string) {
 	}
 }
 
+// angka menjalankan query di database lain pada server yang sama.
+func angka(t *testing.T, cfg *configs.Config, database, query string) (n int) {
+	t.Helper()
+	c := *cfg
+	c.DBName = database
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, strings.Replace(c.MigrateURL(), "pgx5://", "postgres://", 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if err := conn.QueryRow(ctx, query).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
 func TestBackupMasihBaruTidakDiulang(t *testing.T) {
 	lama := storage.Object{Name: "ppms-lama", LastModified: time.Now().Add(-48 * time.Hour)}
 	baru := storage.Object{Name: "ppms-baru", LastModified: time.Now().Add(-5 * time.Hour)}
@@ -135,5 +162,78 @@ func TestBackupGagalTidakDiunggah(t *testing.T) {
 	err := buatBackup(context.Background(), cfg, b)
 	if err == nil || len(b.isi) != 0 {
 		t.Errorf("err=%v, unggahan=%d; harap gagal tanpa unggahan", err, len(b.isi))
+	}
+}
+
+func TestPulihkanKeDatabaseBaru(t *testing.T) {
+	const baru = "ppms_test_pulih"
+	cfg := databaseUji(t)
+	// pg_restore yang lebih baru mengirim pengaturan yang tidak dikenal server lama. Di image, versinya sama.
+	keluaran, err := exec.Command("pg_restore", "--version").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var alat int
+	if _, err := fmt.Sscanf(string(keluaran), "pg_restore (PostgreSQL) %d", &alat); err != nil {
+		t.Fatal(err)
+	}
+	if server := angka(t, cfg, cfg.DBName, "SELECT current_setting('server_version_num')::int / 10000"); alat != server {
+		t.Skipf("pg_restore versi %d, server versi %d; jalankan di image backend", alat, server)
+	}
+	induk := *cfg
+	induk.DBName = "postgres"
+	hapus := "DROP DATABASE IF EXISTS " + baru + " WITH (FORCE)"
+	sql(t, &induk, hapus)
+	t.Cleanup(func() { sql(t, &induk, hapus) })
+
+	ctx, b := context.Background(), &bucketUji{}
+	if err := buatBackup(ctx, cfg, b); err != nil {
+		t.Fatal(err)
+	}
+	var berkas string
+	for berkas = range b.isi {
+	}
+	b.isi["rusak"] = b.isi[berkas][:len(b.isi[berkas])*9/10]
+	adaDatabase := "SELECT count(*) FROM pg_database WHERE datname = '" + baru + "'"
+	for nama, k := range map[string][2]string{
+		"berkas tidak ada":  {"tidak-ada.dump", baru},
+		"berkas rusak":      {"rusak", baru},
+		"nama tidak sah":    {berkas, "Ppms Pulih"},
+		"nama seperti opsi": {berkas, "--help"},
+		"database terpakai": {berkas, cfg.DBName},
+	} {
+		if err := pulihkan(ctx, cfg, b, k[0], k[1]); err == nil {
+			t.Errorf("%s: harap ditolak", nama)
+		}
+	}
+	if angka(t, cfg, "postgres", adaDatabase) != 0 {
+		t.Error("pemulihan yang gagal meninggalkan database")
+	}
+
+	// Data berubah setelah backup; hasil pemulihan harus memuat isi saat backup dibuat.
+	sql(t, cfg, "DELETE FROM catatan WHERE id > 10")
+	if err := pulihkan(ctx, cfg, b, berkas, baru); err != nil {
+		t.Fatal(err)
+	}
+	if n := angka(t, cfg, baru, "SELECT count(*) FROM catatan WHERE isi = md5(id::text)"); n != 5000 {
+		t.Errorf("baris hasil pemulihan = %d, harap 5000", n)
+	}
+	if n := angka(t, cfg, cfg.DBName, "SELECT count(*) FROM catatan"); n != 10 {
+		t.Errorf("database asal ikut berubah: %d baris, harap 10", n)
+	}
+}
+
+func TestDaftarBackupTerbaruDiAtas(t *testing.T) {
+	waktu := time.Date(2027, 1, 1, 6, 0, 0, 0, time.UTC)
+	b := &bucketUji{daftar: []storage.Object{
+		{Name: "lama.dump", LastModified: waktu}, {Name: "baru.dump", LastModified: waktu.Add(6 * time.Hour), Size: 2048},
+	}}
+	var keluar bytes.Buffer
+	if err := tampilkanDaftar(context.Background(), b, &keluar); err != nil {
+		t.Fatal(err)
+	}
+	baris := strings.Split(keluar.String(), "\n")
+	if !strings.Contains(baris[0], "2027-01-01 12:00 UTC") || !strings.HasSuffix(baris[0], "baru.dump") || baris[2] != "2 backup" {
+		t.Errorf("daftar:\n%s", keluar.String())
 	}
 }

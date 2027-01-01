@@ -2,6 +2,10 @@
 //
 //	./backup            # terjadwal: buat backup baru kalau yang terakhir lebih dari 6 jam
 //	./backup sekarang   # buat satu backup lalu selesai, mis. sebelum migrasi
+//	./backup daftar     # tampilkan semua backup, terbaru di atas
+//	./backup pulihkan <berkas> <database-baru>
+//
+// Pemulihan selalu ke database baru, jadi database yang sedang dipakai tidak pernah tertimpa.
 //
 // S3_* di sini menunjuk ke bucket backup, bukan bucket lampiran. Backup lama dihapus oleh
 // aturan lifecycle di bucket, sehingga kuncinya tidak perlu izin menghapus.
@@ -15,6 +19,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,6 +39,7 @@ const (
 type penyimpanan interface {
 	Upload(ctx context.Context, objectName string, reader io.Reader, size int64, contentType string) error
 	List(ctx context.Context, prefix string) ([]storage.Object, error)
+	Open(ctx context.Context, objectName string) (io.ReadCloser, int64, error)
 }
 
 func main() {
@@ -64,8 +71,19 @@ func main() {
 		if err := buatBackup(ctx, cfg, store); err != nil {
 			logger.Log.Fatal().Err(err).Msg("backup: failed")
 		}
+	case "daftar":
+		if err := tampilkanDaftar(context.Background(), store, os.Stdout); err != nil {
+			logger.Log.Fatal().Err(err).Msg("backup: failed to list backups")
+		}
+	case "pulihkan":
+		if len(os.Args) != 4 {
+			logger.Log.Fatal().Msg("backup: usage: ./backup pulihkan <file> <new-database>")
+		}
+		if err := pulihkan(context.Background(), cfg, store, os.Args[2], os.Args[3]); err != nil {
+			logger.Log.Fatal().Err(err).Msg("backup: restore failed")
+		}
 	default:
-		logger.Log.Fatal().Str("command", perintah).Msg("backup: unknown command (expected jadwal or sekarang)")
+		logger.Log.Fatal().Str("command", perintah).Msg("backup: unknown command (expected jadwal, sekarang, daftar or pulihkan)")
 	}
 }
 
@@ -121,6 +139,56 @@ func buatBackup(ctx context.Context, cfg *configs.Config, store penyimpanan) err
 		return fmt.Errorf("upload %s: %w", nama, err)
 	}
 	logger.Log.Info().Str("file", nama).Int64("bytes", info.Size()).Dur("duration", time.Since(mulai)).Msg("backup: saved")
+	return nil
+}
+
+// tampilkanDaftar memuat backup dari semua nama database, karena DB_NAME berganti setelah pemulihan.
+func tampilkanDaftar(ctx context.Context, store penyimpanan, keluar io.Writer) error {
+	daftar, err := store.List(ctx, "")
+	if err != nil {
+		return err
+	}
+	slices.SortFunc(daftar, func(a, b storage.Object) int { return b.LastModified.Compare(a.LastModified) })
+	for _, o := range daftar {
+		fmt.Fprintf(keluar, "%s  %8d KB  %s\n", o.LastModified.UTC().Format("2006-01-02 15:04 UTC"), o.Size/1024, o.Name)
+	}
+	fmt.Fprintf(keluar, "%d backup\n", len(daftar))
+	return nil
+}
+
+var namaDatabase = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
+
+func pulihkan(ctx context.Context, cfg *configs.Config, store penyimpanan, berkas, database string) error {
+	if !namaDatabase.MatchString(database) {
+		return fmt.Errorf("invalid database name %q: use lowercase letters, digits and underscores", database)
+	}
+	isi, _, err := store.Open(ctx, berkas)
+	if err != nil {
+		return fmt.Errorf("open %s: %w", berkas, err)
+	}
+	defer isi.Close()
+	f, err := os.CreateTemp("", "pulih-*.dump")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = io.Copy(f, isi)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return fmt.Errorf("download %s: %w", berkas, err)
+	}
+	if err := periksaDump(ctx, cfg, f.Name()); err != nil {
+		return err
+	}
+
+	// createdb gagal kalau databasenya sudah ada; itulah yang mencegah data lama tertimpa.
+	if err := jalankan(ctx, cfg, "createdb", "--template=template0", database); err != nil {
+		return err
+	}
+	if err := jalankan(ctx, cfg, "pg_restore", "--no-owner", "--exit-on-error", "--dbname="+database, f.Name()); err != nil {
+		// Yang dihapus hanya database yang baru saja dibuat di atas.
+		return errors.Join(err, jalankan(context.WithoutCancel(ctx), cfg, "dropdb", database))
+	}
+	logger.Log.Info().Str("file", berkas).Str("database", database).Msg("backup: restored; set DB_NAME to this database and restart the backend to use it")
 	return nil
 }
 
