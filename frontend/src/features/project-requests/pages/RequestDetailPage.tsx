@@ -10,6 +10,7 @@ import {
   useReviseRequest,
   useDeleteDraft,
 } from "../hooks/useRequests";
+import { useAttachmentsBusy } from "../../attachments/hooks/useAttachments";
 import { useAuth } from "../../auth/context/AuthContext";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge";
@@ -154,6 +155,9 @@ export default function RequestDetailPage() {
   const { mutate: review, isPending: reviewing } = useReviewRequest(requestId);
   const { mutate: reviseRequest, isPending: revising } = useReviseRequest(requestId);
   const { mutate: deleteDraft, isPending: deletingDraft } = useDeleteDraft();
+
+  // Mengirim request mengunci lampirannya, jadi tunggu unggahan yang masih berjalan.
+  const attachmentsBusy = useAttachmentsBusy();
 
   const [comment, setComment] = useState("");
   const [projectManagerId, setProjectManagerId] = useState("");
@@ -309,7 +313,7 @@ export default function RequestDetailPage() {
       {(canSubmit || canChangeDraft || canRevise) && (
         <div className="flex flex-wrap gap-2">
           {canSubmit && (
-            <Button onClick={() => submitRequest(requestId)} disabled={submitting}>
+            <Button onClick={() => submitRequest(requestId)} disabled={submitting || attachmentsBusy}>
               {submitting ? "Submitting..." : request.status === "REVISED" ? "Submit Revision" : "Submit for Review"}
             </Button>
           )}
@@ -453,7 +457,7 @@ export default function RequestDetailPage() {
               </p>
             )}
             <div className="flex gap-2">
-              <Button variant="primary" onClick={handleRevise} disabled={revising || !revisionReady}>
+              <Button variant="primary" onClick={handleRevise} disabled={revising || attachmentsBusy || !revisionReady}>
                 {revising ? "Saving..." : "Save Revision"}
               </Button>
               <Button variant="outline" onClick={() => setShowReviseForm(false)} disabled={revising}>
