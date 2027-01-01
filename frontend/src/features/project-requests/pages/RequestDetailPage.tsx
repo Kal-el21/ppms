@@ -20,6 +20,7 @@ import { Select } from "../../../components/ui/select";
 import { Textarea } from "../../../components/ui/textarea";
 import { PageHeader } from "../../../components/shared/PageHeader";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import FileUploadCard from "../../../components/shared/FileUploadCard";
 import type { ProjectRequest, RequestRevision } from "../types";
 
 const initiationOptions = [
@@ -168,7 +169,8 @@ export default function RequestDetailPage() {
   const isOwner = user?.id === request.requester_id;
   const latestApproval = approvals?.[approvals.length - 1];
   const canSubmit = isOwner && (request.status === "DRAFT" || request.status === "REVISED");
-  const canDeleteDraft = isOwner && request.status === "DRAFT";
+  const canChangeDraft = isOwner && request.status === "DRAFT";
+  const canChangeFiles = (isOwner || isAdmin) && (request.status === "DRAFT" || request.status === "REVISION_REQUESTED");
   const canRevise =
     isOwner &&
     (request.status === "REVISION_REQUESTED" ||
@@ -297,7 +299,14 @@ export default function RequestDetailPage() {
         </CardContent>
       </Card>
 
-      {(canSubmit || canDeleteDraft || canRevise) && (
+      <FileUploadCard
+        entityType="PROJECT_REQUEST"
+        entityId={requestId}
+        canUpload={canChangeFiles}
+        canDelete={(a) => canChangeFiles && (isAdmin || a.uploaded_by === user?.id)}
+      />
+
+      {(canSubmit || canChangeDraft || canRevise) && (
         <div className="flex flex-wrap gap-2">
           {canSubmit && (
             <Button onClick={() => submitRequest(requestId)} disabled={submitting}>
@@ -309,7 +318,12 @@ export default function RequestDetailPage() {
               Revise Request
             </Button>
           )}
-          {canDeleteDraft && (
+          {canChangeDraft && (
+            <Button variant="outline" onClick={() => navigate(`/project-requests/${requestId}/edit`)}>
+              Edit Draft
+            </Button>
+          )}
+          {canChangeDraft && (
             <Button variant="danger" onClick={handleDeleteDraft} disabled={deletingDraft}>
               {deletingDraft ? "Deleting..." : "Delete Draft"}
             </Button>
@@ -433,6 +447,11 @@ export default function RequestDetailPage() {
                 <Textarea value={revisionReason} onChange={(e) => setRevisionReason(e.target.value)} />
               </div>
             </div>
+            {canChangeFiles && (
+              <p className="text-[12.5px] text-ink-secondary">
+                Perbarui lampiran sebelum menyimpan revisi. Sesudahnya lampiran terkunci selama direview.
+              </p>
+            )}
             <div className="flex gap-2">
               <Button variant="primary" onClick={handleRevise} disabled={revising || !revisionReady}>
                 {revising ? "Saving..." : "Save Revision"}
