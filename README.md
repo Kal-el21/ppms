@@ -39,7 +39,7 @@ PPMS adalah aplikasi internal perusahaan untuk mengelola siklus hidup proyek dar
 - **Notification System** — notifikasi real-time berbasis event, dapat di-mute per tipe
 - **Dashboard & Reporting** — ringkasan metrik, laporan PDF/Excel, global search
 - **Portfolio View** — daftar project dengan filter/sorting, health status, ringkasan budget CAPEX/OPEX, pagu tahunan, dan Admin Direct Create
-- **Import/Export** — backup & restore penuh seluruh data project dalam format JSON (ADMIN only)
+- **Import/Export** — menyalin project beserta relasinya lewat file JSON (ADMIN only)
 - **Audit Trail** — seluruh aktivitas penting tercatat dengan redaksi field sensitif
 
 ---
@@ -168,7 +168,7 @@ ppms-backend/
 │       ├── audit/                 ← write-once audit log
 │       ├── reporting/             ← PDF & Excel generation
 │       ├── search/                ← pg_trgm full-text search
-│       └── import_export/         ← full backup (export) & restore (import) JSON, ADMIN only
+│       └── import_export/         ← export & import project lewat JSON, ADMIN only
 ├── migrations/
 │   ├── 000001_init_schema.up.sql  ← semua 18 tabel + indexes
 │   ├── 000001_init_schema.down.sql
@@ -178,9 +178,6 @@ ppms-backend/
 │   └── 000003_add_performance_indexes.down.sql
 ├── loadtest/
 │   └── scenario.js                ← k6 load test (NFR-01: 100 concurrent, p95 <3s)
-├── scripts/
-│   ├── backup.sh                  ← daily PostgreSQL backup script
-│   └── restore.sh                 ← disaster recovery restore script
 ├── docs/
 │   └── testing/
 │       ├── e2e-checklist.md       ← acceptance criteria test checklist
@@ -299,12 +296,21 @@ S3_USE_SSL=true                               # false hanya untuk S3 tiruan
 # Bcrypt
 BCRYPT_COST=12
 
+# Email: OTP login 2FA, notifikasi, dan kegagalan backup
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=PPMS <ppms@perusahaan.com>
+
 # Alamat situs, dipakai untuk tautan di email notifikasi
 FRONTEND_URL=http://localhost:5174
 
 # Proxy yang header X-Forwarded-For-nya dipercaya (IP atau CIDR, dipisah koma)
 TRUSTED_PROXIES=127.0.0.1,::1,172.16.0.0/12
 ```
+
+Kalau `SMTP_USER` atau `SMTP_PASSWORD` kosong, tidak ada email yang terkirim. User yang mengaktifkan 2FA lalu tidak bisa login, karena kode OTP-nya dikirim lewat email. `SMTP_FROM` wajib berisi alamat yang diizinkan server SMTP.
 
 `TRUSTED_PROXIES` boleh tidak diisi; nilai di atas adalah bawaannya dan cocok untuk nginx di jaringan Docker compose. Ubah kalau jaringan Docker memakai rentang lain.
 
@@ -758,17 +764,19 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | POST | `/admin/budget-years` | Tambah pagu tahunan |
 | PUT | `/admin/budget-years/:id` | Update pagu tahunan (optimistic locking) |
 | DELETE | `/admin/budget-years/:id` | Hapus pagu tahunan |
-| GET | `/admin/export` | Download backup JSON seluruh project + relasi (members, milestones, tasks, budget, transactions). Audit `EXPORT_DATA`. |
-| POST | `/admin/import` | Upload backup JSON (multipart `file`) untuk restore. Tiap project dibuat ulang sebagai project baru dengan kode baru. Akun VIEWER masuk sebagai OBSERVER, dan ADMIN yang mengimpor menjadi PROJECT_MANAGER kalau tidak ada PM aktif. Audit `IMPORT_DATA`. |
+| GET | `/admin/export` | Download JSON seluruh project + relasi (members, milestones, tasks, budget, transactions). Audit `EXPORT_DATA`. |
+| POST | `/admin/import` | Upload JSON hasil export (multipart `file`). Tiap project dibuat ulang sebagai project baru dengan kode baru. Akun VIEWER masuk sebagai OBSERVER, dan ADMIN yang mengimpor menjadi PROJECT_MANAGER kalau tidak ada PM aktif. Audit `IMPORT_DATA`. |
 
 #### Deadline / Portfolio (Semua authenticated, scope per role)
 | Method | Path | Deskripsi |
 |---|---|---|
 | GET | `/projects/deadline?window=<overdue\|30\|60\|90>` | Project yang mendekati / melewati deadline; selain ADMIN hanya project yang diikuti |
 
-**Import/Export JSON Backup**
+**Import/Export Project**
 
-`GET /admin/export` mengembalikan file `ppms-backup-<timestamp>.json` berisi
+File ini hanya berisi project. User, project request, lampiran, dan audit log tidak ikut, jadi bukan pengganti backup database (lihat 15.3).
+
+`GET /admin/export` mengembalikan file `ppms-project-<timestamp>.json` berisi
 `{ version, exported_at, exported_by, projects: [...] }`. Setiap project menyertakan
 seluruh members, milestones (dengan `ref_id`), tasks (dengan `milestone_ref_id`),
 budget, dan transactions.
@@ -1059,7 +1067,7 @@ Akses services:
 ### 15.2 Production
 
 ```bash
-# 1. Siapkan .env dengan nilai production yang sesungguhnya
+# 1. Siapkan .env dengan nilai production yang sesungguhnya, dan .env.backup (lihat 15.3)
 # 2. Build & run dengan override file production
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
@@ -1072,8 +1080,9 @@ Perbedaan utama `docker-compose.prod.yml`:
 - Hanya port frontend yang terbuka ke jaringan. PostgreSQL tidak membuka port, dan backend hanya bisa diakses dari server itu sendiri (`127.0.0.1:8080`). Butuh Docker Compose 2.24.4 ke atas, karena memakai `!reset` dan `!override`
 - S3 tiruan tidak dijalankan. Compose menolak start kalau `S3_*` belum diisi di `.env`
 - Frontend di-build static + served via nginx (bukan Vite dev server)
+- Service `backup` menyalin database secara terjadwal (lihat 15.3)
 
-Batas CPU/memori dan sidecar backup belum aktif. Service `backup` di `docker-compose.yml` masih berupa komentar, jadi backup perlu dijalankan atau dijadwalkan sendiri (lihat 15.3).
+Batas CPU/memori belum aktif.
 
 **S3.** Sebelum menjalankan production:
 1. Buat bucket dengan semua akses publik diblokir, lalu aktifkan versioning supaya berkas yang terhapus karena salah masih bisa dipulihkan.
@@ -1094,15 +1103,56 @@ Isi alamatnya sesempit mungkin. Siapa pun yang memakai alamat di rentang itu bis
 
 ### 15.3 Backup & Recovery
 
-```bash
-# Backup (sesuaikan user dan nama database dengan .env)
-docker exec ppms-postgres pg_dump -U ppms_user -d ppms_db | gzip > ppms_db_$(date +%Y%m%d_%H%M%S).sql.gz
+Service `backup` di `docker-compose.prod.yml` menyalin database ke bucket S3 khusus setiap 6 jam. Setiap salinan dibaca sampai akhir sebelum diunggah, jadi berkas yang rusak tidak tersimpan sebagai backup.
 
-# Restore ke database kosong
-gunzip -c ppms_db_20260618_020000.sql.gz | docker exec -i ppms-postgres psql -U ppms_user -d ppms_db
+Yang **tidak** ikut backup ini:
+- Lampiran. Berkasnya ada di bucket lampiran dan dijaga oleh versioning di bucket itu.
+- `.env` dan `.env.backup`. Simpan salinannya di pengelola password.
+
+**Persiapan**, sekali sebelum production dijalankan:
+1. Buat bucket kedua khusus backup. Blokir semua akses publik dan aktifkan versioning.
+2. Buat kunci terpisah dari kunci aplikasi, dengan izin `s3:PutObject` dan `s3:GetObject` di isi bucket, serta `s3:ListBucket` di bucket itu. Jangan beri izin menghapus, supaya backup tetap ada kalau kuncinya bocor.
+3. Pasang aturan lifecycle di bucket: objek kedaluwarsa setelah 30 hari, dan versi lama (noncurrent) dihapus permanen beberapa hari sesudahnya. Aplikasi tidak menghapus backup lama.
+4. Buat `.env.backup` di sebelah `.env`. Compose production menolak berjalan tanpa berkas ini.
+
+```env
+S3_ENDPOINT=s3.ap-southeast-3.amazonaws.com
+S3_REGION=ap-southeast-3
+S3_ACCESS_KEY=                 # kunci khusus backup
+S3_SECRET_KEY=
+BACKUP_S3_BUCKET=ppms-backup   # tidak boleh sama dengan S3_BUCKET di .env
+BACKUP_ALERT_EMAIL=it@perusahaan.com   # satu alamat; pakai alamat grup untuk beberapa orang
 ```
 
-Kalau service `backup` di `docker-compose.yml` diaktifkan, backup berjalan setiap 24 jam dengan retensi 30 hari. File backup tersimpan di folder `./backups/` di Docker host. Berkas lampiran ada di S3 dan tidak ikut backup ini.
+**Kalau backup gagal**, percobaan diulang setiap 15 menit dan email dikirim ke `BACKUP_ALERT_EMAIL`, paling banyak sekali sehari selama masalahnya belum selesai. Email memakai `SMTP_*` di `.env` (lihat 5.2). Container juga ditandai `unhealthy` di `docker compose ps` kalau sudah 12 jam tanpa backup. Kalau seluruh server mati, tidak ada email yang terkirim, jadi server tetap perlu dipantau dari luar.
+
+Perintah di bawah memakai singkatan ini:
+
+```bash
+alias dcp='docker compose -f docker-compose.yml -f docker-compose.prod.yml'
+
+dcp logs backup                     # hasil backup terakhir
+dcp exec backup ./backup sekarang   # backup saat ini juga, mis. sebelum migration
+dcp exec backup ./backup daftar     # semua backup, terbaru di atas
+
+# Uji email: backup database yang tidak ada pasti gagal. Hentikan dengan Ctrl+C setelah email masuk
+dcp run --rm -e DB_NAME=uji_email backup
+```
+
+**Memulihkan.** Backup selalu dipulihkan ke database baru. Database lama tidak disentuh, jadi Anda bisa kembali kalau salah memilih.
+
+```bash
+dcp stop backend                                                     # supaya tidak ada data baru di database lama
+dcp exec backup ./backup daftar                                      # pilih berkasnya
+dcp exec backup ./backup pulihkan ppms_db-20270101-060000.dump ppms_pulih
+# ubah DB_NAME=ppms_pulih di .env, lalu:
+dcp up -d
+dcp exec backend ./migrate -direction up                             # kalau backup lebih lama dari versi aplikasi
+```
+
+- Data yang masuk setelah backup dibuat tidak ikut dipulihkan.
+- Di server baru, service `backup` langsung menyalin database yang masih kosong. Pilih berkas dari tanggal dan ukurannya, jangan otomatis yang paling atas.
+- Lakukan latihan pemulihan ke database percobaan secara berkala, lalu hapus database itu.
 
 ### 15.4 Health Monitoring
 
@@ -1175,6 +1225,7 @@ Kalau Docker berjalan di WSL dan port 5433 tidak bisa diakses dari Windows, isi 
 Isi tes API:
 
 - Peta hak akses (`akses_test.go`). Setiap route selain daftar `routePublik` harus menolak request tanpa login. Peran yang lolos tiap route dicatat di `testdata/akses.golden`. Kalau hak akses memang sengaja diubah, perbarui file itu dengan `go test ./cmd/api -run TestFotoHakAkses -update` lalu commit, supaya perubahannya terlihat di diff PR.
+- Backup (`cmd/backup/`). Butuh `pg_dump` di komputer itu. Tes pemulihan di-skip kalau versi utama `pg_restore` berbeda dari server; di image backend versinya sama.
 - Bug diketahui (`idor_test.go`). Tes untuk bug yang belum diperbaiki memanggil `bugDiketahui(...)` dan di-skip dengan pesan `BUG DIKETAHUI`. Setelah bug diperbaiki, jalankan dengan `TES_BUG=1` sampai lulus, lalu hapus panggilan itu.
 
 ---
@@ -1246,8 +1297,8 @@ docker compose up -d --build backend
 # Lihat log backend secara realtime
 docker logs -f ppms-backend
 
-# Lihat log backup container
-docker logs ppms-backup
+# Lihat log backup (production)
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs backup
 
 # Reset semua (hati-hati: menghapus semua data)
 docker compose down -v
