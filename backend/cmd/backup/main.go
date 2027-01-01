@@ -8,8 +8,8 @@
 //
 // Pemulihan selalu ke database baru, jadi database yang sedang dipakai tidak pernah tertimpa.
 //
-// S3_* di sini menunjuk ke bucket backup, bukan bucket lampiran. Backup lama dihapus oleh
-// aturan lifecycle di bucket, sehingga kuncinya tidak perlu izin menghapus.
+// Bucket-nya dari BACKUP_S3_BUCKET, bukan S3_BUCKET yang berisi lampiran. Backup lama dihapus
+// oleh aturan lifecycle di bucket, sehingga kuncinya tidak perlu izin menghapus.
 package main
 
 import (
@@ -19,11 +19,14 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"net/mail"
 	"os"
 	"os/exec"
+	"os/signal"
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Kal-el21/backend/configs"
@@ -51,7 +54,7 @@ type penyimpanan interface {
 func main() {
 	cfg := configs.Load()
 	logger.Init(cfg.AppEnv)
-	if err := errors.Join(cfg.Validate(), cfg.CekRahasiaS3()); err != nil {
+	if err := errors.Join(cfg.Validate(), cfg.CekRahasiaS3(), pakaiBucketBackup(cfg)); err != nil {
 		logger.Log.Fatal().Err(err).Msg("backup: invalid configuration")
 	}
 	store, err := storage.NewClient(cfg)
@@ -65,8 +68,8 @@ func main() {
 	}
 	switch perintah {
 	case "jadwal":
-		if cfg.BackupAlertEmail == "" || cfg.SMTPUser == "" || cfg.SMTPPassword == "" {
-			logger.Log.Warn().Msg("backup: failure emails are off; set BACKUP_ALERT_EMAIL, SMTP_USER and SMTP_PASSWORD")
+		if err := cekEmail(cfg); err != nil {
+			logger.Log.Warn().Err(err).Msg("backup: failure emails will not be sent")
 		}
 		p := &pengabar{kirim: kirimEmail(cfg)}
 		for {
@@ -93,12 +96,40 @@ func main() {
 		if len(os.Args) != 4 {
 			logger.Log.Fatal().Msg("backup: usage: ./backup pulihkan <file> <new-database>")
 		}
-		if err := pulihkan(context.Background(), cfg, store, os.Args[2], os.Args[3]); err != nil {
+		// Kalau dihentikan di tengah jalan, pulihkan masih sempat menghapus database setengah jadi.
+		ctx, batal := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		defer batal()
+		if err := pulihkan(ctx, cfg, store, os.Args[2], os.Args[3]); err != nil {
 			logger.Log.Fatal().Err(err).Msg("backup: restore failed")
 		}
 	default:
 		logger.Log.Fatal().Str("command", perintah).Msg("backup: unknown command (expected jadwal, sekarang, sehat, daftar or pulihkan)")
 	}
+}
+
+// pakaiBucketBackup menolak berjalan tanpa bucket sendiri. Tanpa ini, perintah yang dijalankan di
+// container backend akan menaruh seluruh isi database di bucket lampiran.
+func pakaiBucketBackup(cfg *configs.Config) error {
+	bucket := strings.TrimSpace(os.Getenv("BACKUP_S3_BUCKET"))
+	if bucket == "" || bucket == cfg.S3Bucket {
+		return errors.New("BACKUP_S3_BUCKET must be set to a bucket other than S3_BUCKET; run this command in the backup container")
+	}
+	cfg.S3Bucket = bucket
+	return nil
+}
+
+// cekEmail dijalankan saat start, supaya salah isi ketahuan sebelum ada backup yang gagal.
+func cekEmail(cfg *configs.Config) error {
+	if cfg.SMTPUser == "" || cfg.SMTPPassword == "" {
+		return errors.New("SMTP_USER or SMTP_PASSWORD is empty")
+	}
+	if _, err := mail.ParseAddress(cfg.SMTPFrom); err != nil {
+		return fmt.Errorf("SMTP_FROM: %w", err)
+	}
+	if _, err := mail.ParseAddress(cfg.BackupAlertEmail); err != nil {
+		return fmt.Errorf("BACKUP_ALERT_EMAIL must be one address: %w", err)
+	}
+	return nil
 }
 
 // periksaJadwal membaca umur backup terakhir dari bucket, jadi restart tidak menggandakan
@@ -158,9 +189,6 @@ func (p *pengabar) lapor(err error, sekarang time.Time) {
 // kirimEmail membatasi waktu kirim, karena server SMTP yang macet akan menghentikan jadwal backup.
 func kirimEmail(cfg *configs.Config) func(subjek, isi string) error {
 	return func(subjek, isi string) error {
-		if cfg.BackupAlertEmail == "" {
-			return errors.New("BACKUP_ALERT_EMAIL is empty")
-		}
 		hasil := make(chan error, 1)
 		go func() { hasil <- email.NewEmailService(cfg).SendNotification(cfg.BackupAlertEmail, subjek, isi) }()
 		select {
@@ -251,12 +279,13 @@ func pulihkan(ctx context.Context, cfg *configs.Config, store penyimpanan, berka
 	}
 
 	// createdb gagal kalau databasenya sudah ada; itulah yang mencegah data lama tertimpa.
-	if err := jalankan(ctx, cfg, "createdb", "--template=template0", database); err != nil {
+	// Tidak ikut dibatalkan, supaya selalu jelas apakah databasenya jadi dibuat.
+	if err := jalankan(context.WithoutCancel(ctx), cfg, "createdb", "--template=template0", database); err != nil {
 		return err
 	}
-	if err := jalankan(ctx, cfg, "pg_restore", "--no-owner", "--exit-on-error", "--dbname="+database, f.Name()); err != nil {
+	if err := jalankan(ctx, cfg, "pg_restore", "--no-owner", "--single-transaction", "--dbname="+database, f.Name()); err != nil {
 		// Yang dihapus hanya database yang baru saja dibuat di atas.
-		return errors.Join(err, jalankan(context.WithoutCancel(ctx), cfg, "dropdb", database))
+		return errors.Join(err, jalankan(context.WithoutCancel(ctx), cfg, "dropdb", "--force", database))
 	}
 	logger.Log.Info().Str("file", berkas).Str("database", database).Msg("backup: restored; set DB_NAME to this database and restart the backend to use it")
 	return nil

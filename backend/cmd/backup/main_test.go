@@ -210,6 +210,28 @@ func TestPulihkanKeDatabaseBaru(t *testing.T) {
 		t.Error("pemulihan yang gagal meninggalkan database")
 	}
 
+	// Dihentikan tepat setelah database dibuat, mis. Ctrl+C: tidak boleh ada database setengah jadi.
+	dihentikan, hentikan := context.WithCancel(ctx)
+	go func() {
+		defer hentikan()
+		conn, err := pgx.Connect(ctx, strings.Replace(induk.MigrateURL(), "pgx5://", "postgres://", 1))
+		if err != nil {
+			return
+		}
+		defer conn.Close(ctx)
+		for n := 0; n == 0; time.Sleep(time.Millisecond) {
+			if conn.QueryRow(ctx, adaDatabase).Scan(&n) != nil {
+				return
+			}
+		}
+	}()
+	if err := pulihkan(dihentikan, cfg, b, berkas, baru); err == nil {
+		t.Error("pemulihan yang dihentikan dilaporkan berhasil")
+	}
+	if angka(t, cfg, "postgres", adaDatabase) != 0 {
+		t.Fatal("pemulihan yang dihentikan meninggalkan database")
+	}
+
 	// Data berubah setelah backup; hasil pemulihan harus memuat isi saat backup dibuat.
 	sql(t, cfg, "DELETE FROM catatan WHERE id > 10")
 	if err := pulihkan(ctx, cfg, b, berkas, baru); err != nil {
@@ -289,6 +311,37 @@ func TestSehatHanyaKalauBackupMasihBaru(t *testing.T) {
 	} {
 		if err := periksaSehat(context.Background(), &configs.Config{DBName: "ppms"}, k.b); (err == nil) != k.sehat {
 			t.Errorf("%s: err=%v, harap sehat=%v", nama, err, k.sehat)
+		}
+	}
+}
+
+// Image yang sama dipakai container backend, yang S3_BUCKET-nya berisi lampiran.
+func TestBucketBackupWajibDisebut(t *testing.T) {
+	t.Setenv("S3_BUCKET", "lampiran")
+	for nilai, sah := range map[string]bool{"": false, " ": false, "lampiran": false, "khusus-backup": true} {
+		t.Setenv("BACKUP_S3_BUCKET", nilai)
+		cfg := configs.Load()
+		if err := pakaiBucketBackup(cfg); (err == nil) != sah || (sah && cfg.S3Bucket != nilai) {
+			t.Errorf("BACKUP_S3_BUCKET=%q: err=%v, bucket=%s", nilai, err, cfg.S3Bucket)
+		}
+	}
+}
+
+func TestPengaturanEmailDiperiksaSaatStart(t *testing.T) {
+	lengkap := configs.Config{SMTPUser: "u", SMTPPassword: "p", SMTPFrom: "PPMS <ppms@uji.local>", BackupAlertEmail: "it@uji.local"}
+	if err := cekEmail(&lengkap); err != nil {
+		t.Errorf("pengaturan lengkap ditolak: %v", err)
+	}
+	for nama, rusak := range map[string]func(*configs.Config){
+		"tanpa penerima":   func(c *configs.Config) { c.BackupAlertEmail = "" },
+		"dua penerima":     func(c *configs.Config) { c.BackupAlertEmail = "a@uji.local,b@uji.local" },
+		"tanpa pengirim":   func(c *configs.Config) { c.SMTPFrom = "" },
+		"tanpa kata sandi": func(c *configs.Config) { c.SMTPPassword = "" },
+	} {
+		c := lengkap
+		rusak(&c)
+		if cekEmail(&c) == nil {
+			t.Errorf("%s: harap ditolak", nama)
 		}
 	}
 }
