@@ -9,7 +9,7 @@ export const errorMessageMap: Record<string, string> = {
   PROJECT_LOCKED: "Project ini sedang terkunci untuk perubahan.",
   LAST_PM_PROTECTION: "Ini Project Manager terakhir. Tambahkan Project Manager lain dulu.",
   LAST_ADMIN_PROTECTION: "Ini admin aktif terakhir. Jadikan user lain Admin dulu.",
-  INVALID_STATE_TRANSITION: "Perubahan status tidak valid dari kondisi saat ini.",
+  INVALID_STATE_TRANSITION: "Aksi ini tidak bisa dilakukan pada status saat ini. Muat ulang halaman untuk melihat status terbaru.",
   NOT_FOUND: "Data yang dicari tidak ditemukan.",
   VALIDATION_ERROR: "Data yang dimasukkan tidak valid.",
   UNAUTHORIZED: "Sesi Anda telah berakhir, silakan login kembali.",

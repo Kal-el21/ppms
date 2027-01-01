@@ -29,12 +29,12 @@ func (a *requestOwnershipAdapter) IsRequestOwner(requestID uint64, userID uint64
 	return request.RequesterID == userID, nil
 }
 
-func (a *requestOwnershipAdapter) IsRequestDecided(requestID uint64) (bool, error) {
+func (a *requestOwnershipAdapter) AttachmentsEditable(requestID uint64) (bool, error) {
 	request, err := a.find(requestID)
 	if err != nil {
 		return false, err
 	}
-	return request.Status == entity.StatusApproved || request.Status == entity.StatusRejected, nil
+	return request.Status.AttachmentsEditable(), nil
 }
 
 func (a *requestOwnershipAdapter) find(requestID uint64) (*entity.ProjectRequest, error) {

@@ -14,6 +14,12 @@ const (
 	StatusRevised           RequestStatus = "REVISED"
 )
 
+// AttachmentsEditable bernilai true selama request masih di tangan pemiliknya. Sejak dikirim,
+// lampirannya terkunci supaya yang disetujui sama dengan yang dibaca admin.
+func (s RequestStatus) AttachmentsEditable() bool {
+	return s == StatusDraft || s == StatusRevisionRequested
+}
+
 type InitiationType string
 
 const (

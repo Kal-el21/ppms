@@ -113,9 +113,12 @@ func TestAturanLampiranProject(t *testing.T) {
 	harapKode(t, hapusLampiran(t, uji.Admin, milikPM), http.StatusOK, "ADMIN menghapus milik orang lain")
 }
 
-// Lampiran request yang sudah diputuskan tidak berubah lagi, termasuk oleh ADMIN.
-func TestLampiranRequestTerkunciSetelahDiputuskan(t *testing.T) {
-	for _, status := range []requestentity.RequestStatus{requestentity.StatusApproved, requestentity.StatusRejected} {
+// Lampiran request hanya berubah selama masih draft atau diminta revisi, termasuk oleh ADMIN.
+func TestLampiranRequestTerkunciSejakDikirim(t *testing.T) {
+	for _, status := range []requestentity.RequestStatus{
+		requestentity.StatusSubmitted, requestentity.StatusUnderReview, requestentity.StatusRevised,
+		requestentity.StatusApproved, requestentity.StatusRejected,
+	} {
 		id := requestUji(t, status)
 		path := lampiranUji(t, "PROJECT_REQUEST", id, uji.User.ID)
 		for _, u := range []userUji{uji.User, uji.Admin} {
@@ -126,15 +129,17 @@ func TestLampiranRequestTerkunciSetelahDiputuskan(t *testing.T) {
 		}
 	}
 
-	id := requestUji(t, requestentity.StatusUnderReview)
-	harapIsi(t, unggah(t, uji.User, "PROJECT_REQUEST", id), http.StatusBadRequest, "UNSUPPORTED_FILE_TYPE", "unggah sebelum diputuskan")
-	harapKode(t, unggah(t, uji.A.PM, "PROJECT_REQUEST", id), http.StatusForbidden, "unggah oleh bukan pemilik")
-	harapKode(t, hapusLampiran(t, uji.User, lampiranUji(t, "PROJECT_REQUEST", id, uji.User.ID)), http.StatusOK, "hapus sebelum diputuskan")
+	for _, status := range []requestentity.RequestStatus{requestentity.StatusDraft, requestentity.StatusRevisionRequested} {
+		id := requestUji(t, status)
+		harapKode(t, unggahIsi(t, uji.User, "PROJECT_REQUEST", id, "berkas teks"), http.StatusCreated, "unggah saat "+string(status))
+		harapKode(t, unggah(t, uji.A.PM, "PROJECT_REQUEST", id), http.StatusForbidden, "unggah oleh bukan pemilik")
+		harapKode(t, hapusLampiran(t, uji.User, lampiranUji(t, "PROJECT_REQUEST", id, uji.User.ID)), http.StatusOK, "hapus saat "+string(status))
+	}
 	harapKode(t, unggah(t, uji.Admin, "PROJECT_REQUEST", 999999), http.StatusNotFound, "unggah ke request yang tidak ada")
 }
 
-// Keputusan yang masuk tepat di antara pengecekan dan penyimpanan tetap mengunci lampiran.
-func TestLampiranRequestTerkunciSaatDiputuskanBersamaan(t *testing.T) {
+// Request yang dikirim tepat di antara pengecekan dan penyimpanan tetap mengunci lampiran.
+func TestLampiranRequestTerkunciSaatDikirimBersamaan(t *testing.T) {
 	jumlah := func(id uint64) (n int64) {
 		dbTes.Table("attachments").Where("entity_type = 'PROJECT_REQUEST' AND entity_id = ? AND deleted_at IS NULL", id).Count(&n)
 		return n
@@ -146,21 +151,21 @@ func TestLampiranRequestTerkunciSaatDiputuskanBersamaan(t *testing.T) {
 		"hapus": func(_ uint64, path string) *httptest.ResponseRecorder { return hapusLampiran(t, uji.User, path) },
 	} {
 		t.Run(nama, func(t *testing.T) {
-			id := requestUji(t, requestentity.StatusUnderReview)
+			id := requestUji(t, requestentity.StatusDraft)
 			path := lampiranUji(t, "PROJECT_REQUEST", id, uji.User.ID)
-			putusan := dbTes.Begin()
-			defer putusan.Rollback()
-			if err := putusan.Exec("UPDATE project_requests SET status = 'APPROVED' WHERE id = ?", id).Error; err != nil {
+			kirim := dbTes.Begin()
+			defer kirim.Rollback()
+			if err := kirim.Exec("UPDATE project_requests SET status = 'UNDER_REVIEW' WHERE id = ?", id).Error; err != nil {
 				t.Fatal(err)
 			}
 			var w *httptest.ResponseRecorder
 			var wg sync.WaitGroup
 			wg.Go(func() { w = aksi(id, path) })
 			menunggu := tungguTertahan(1)
-			putusan.Commit()
+			kirim.Commit()
 			wg.Wait()
 			if menunggu < 1 {
-				t.Errorf("%s tidak menunggu keputusan yang sedang disimpan", nama)
+				t.Errorf("%s tidak menunggu pengiriman yang sedang disimpan", nama)
 			}
 			harapIsi(t, w, http.StatusBadRequest, "INVALID_STATE_TRANSITION", nama)
 			if n := jumlah(id); n != 1 {
@@ -168,9 +173,6 @@ func TestLampiranRequestTerkunciSaatDiputuskanBersamaan(t *testing.T) {
 			}
 		})
 	}
-
-	id := requestUji(t, requestentity.StatusUnderReview)
-	harapKode(t, unggahIsi(t, uji.User, "PROJECT_REQUEST", id, "berkas teks"), http.StatusCreated, "unggah biasa")
 }
 
 // Request yang dihapus di tengah unggah tidak menerima lampiran lagi.

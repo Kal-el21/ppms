@@ -42,8 +42,8 @@ type attachmentService struct {
 // tanpa circular import ke domain project_request secara langsung.
 type RequestOwnershipChecker interface {
 	IsRequestOwner(requestID uint64, userID uint64) (bool, error)
-	// IsRequestDecided bernilai true setelah request disetujui atau ditolak.
-	IsRequestDecided(requestID uint64) (bool, error)
+	// AttachmentsEditable bernilai false sejak request dikirim untuk direview.
+	AttachmentsEditable(requestID uint64) (bool, error)
 }
 
 func NewAttachmentService(
@@ -89,12 +89,12 @@ func (s *attachmentService) checkWrite(entityType string, entityID uint64, userI
 		return "", domainerrors.ErrReadOnlyMember
 	}
 	if entityType == "PROJECT_REQUEST" {
-		decided, err := s.requestChecker.IsRequestDecided(entityID)
+		editable, err := s.requestChecker.AttachmentsEditable(entityID)
 		if err != nil {
 			return "", err
 		}
-		if decided {
-			return "", domainerrors.ErrRequestDecided
+		if !editable {
+			return "", domainerrors.ErrRequestLocked
 		}
 	}
 	return role, nil
