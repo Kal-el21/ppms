@@ -721,6 +721,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 		// ── Branding (ADMIN only) ───────────────────────────────────────────
 		branding := protected.Group("/admin/branding", middleware.RequireSystemRole("ADMIN"))
 		{
+			branding.GET("", brandingHdl.GetAdmin)
 			branding.PUT("", brandingHdl.Update)
 			branding.POST("/logo", brandingHdl.UploadImage(brandingentity.ImageLogo))
 			branding.DELETE("/logo", brandingHdl.DeleteImage(brandingentity.ImageLogo))

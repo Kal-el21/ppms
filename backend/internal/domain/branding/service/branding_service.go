@@ -20,6 +20,9 @@ type BrandingService interface {
 	// Current dipakai email: kalau pengaturan tidak bisa dibaca, hasilnya identitas bawaan
 	// supaya kode login tetap terkirim.
 	Current() entity.AppSettings
+	// CurrencyLocked true kalau sudah ada data biaya. Angkanya tidak dikonversi, jadi mengganti
+	// mata uang akan mengubah arti angka lama.
+	CurrencyLocked() (bool, error)
 	Update(actorID uint64, req dto.UpdateBrandingRequest) (*entity.AppSettings, error)
 	// SetImage mengganti logo atau ikon; nil berarti kembali ke bawaan.
 	SetImage(actorID uint64, kind entity.ImageKind, objectName *string) (*entity.AppSettings, error)
@@ -40,9 +43,13 @@ func (s *brandingService) Get() (*entity.AppSettings, error) {
 func (s *brandingService) Current() entity.AppSettings {
 	settings, err := s.repo.Get()
 	if err != nil {
-		return entity.AppSettings{AppName: "PPMS", PrimaryColor: "#2563EB"}
+		return entity.AppSettings{AppName: "PPMS", PrimaryColor: "#2563EB", Currency: "IDR", Locale: "id-ID", Timezone: "Asia/Jakarta"}
 	}
 	return *settings
+}
+
+func (s *brandingService) CurrencyLocked() (bool, error) {
+	return s.repo.HasCostData()
 }
 
 func (s *brandingService) Update(actorID uint64, req dto.UpdateBrandingRequest) (*entity.AppSettings, error) {
@@ -63,7 +70,34 @@ func (s *brandingService) Update(actorID uint64, req dto.UpdateBrandingRequest) 
 		}
 		columns["primary_color"] = strings.ToUpper(*req.PrimaryColor)
 	}
+	if req.Currency != nil {
+		if err := s.checkCurrency(*req.Currency); err != nil {
+			return nil, err
+		}
+		columns["currency"] = *req.Currency
+	}
+	if req.Locale != nil {
+		columns["locale"] = *req.Locale
+	}
+	if req.Timezone != nil {
+		columns["timezone"] = *req.Timezone
+	}
 	return s.repo.Update(columns)
+}
+
+func (s *brandingService) checkCurrency(currency string) error {
+	settings, err := s.repo.Get()
+	if err != nil || settings.Currency == currency {
+		return err
+	}
+	locked, err := s.repo.HasCostData()
+	if err != nil {
+		return err
+	}
+	if locked {
+		return apperrors.NewField(apperrors.ErrValidation, "currency", "locked", "", "currency cannot change once cost data exists")
+	}
+	return nil
 }
 
 func (s *brandingService) SetImage(actorID uint64, kind entity.ImageKind, objectName *string) (*entity.AppSettings, error) {

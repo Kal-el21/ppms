@@ -12,6 +12,7 @@ DELETE /api/v1/projects/:id/members/:memberId: ADMIN PM
 DELETE /api/v1/projects/:id/milestones/:milestoneId: ADMIN PM
 DELETE /api/v1/projects/:id/tasks/:taskId: ADMIN PM
 DELETE /api/v1/users/:id: ADMIN
+GET /api/v1/admin/branding: ADMIN
 GET /api/v1/admin/budget-years: ADMIN
 GET /api/v1/admin/budget-years/:id: ADMIN
 GET /api/v1/admin/export: ADMIN

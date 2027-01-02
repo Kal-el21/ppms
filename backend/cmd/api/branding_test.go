@@ -13,6 +13,9 @@ type brandingUji struct {
 	PrimaryColor string `json:"primary_color"`
 	LogoURL      string `json:"logo_url"`
 	IconURL      string `json:"icon_url"`
+	Currency     string `json:"currency"`
+	Locale       string `json:"locale"`
+	Timezone     string `json:"timezone"`
 }
 
 // bacaBranding memanggil tanpa login, seperti halaman login.
@@ -30,7 +33,7 @@ func bacaBranding(t *testing.T) brandingUji {
 }
 
 func TestIdentitasBawaanNetral(t *testing.T) {
-	if b := bacaBranding(t); b != (brandingUji{AppName: "PPMS", PrimaryColor: "#2563EB"}) {
+	if b := bacaBranding(t); b != (brandingUji{AppName: "PPMS", PrimaryColor: "#2563EB", Currency: "IDR", Locale: "id-ID", Timezone: "Asia/Jakarta"}) {
 		t.Fatalf("identitas bawaan: %+v", b)
 	}
 }
@@ -44,7 +47,7 @@ func TestAdminMengubahIdentitas(t *testing.T) {
 
 	baru := map[string]any{"app_name": "  Portofolio Kita ", "company_name": "PT Contoh", "primary_color": "#0f766e"}
 	harapKode(t, panggil(t, admin, http.MethodPut, "/api/v1/admin/branding", baru), http.StatusOK, "ubah identitas")
-	harap := brandingUji{AppName: "Portofolio Kita", CompanyName: "PT Contoh", PrimaryColor: "#0F766E"}
+	harap := brandingUji{AppName: "Portofolio Kita", CompanyName: "PT Contoh", PrimaryColor: "#0F766E", Currency: "IDR", Locale: "id-ID", Timezone: "Asia/Jakarta"}
 	if b := bacaBranding(t); b != harap {
 		t.Fatalf("identitas sesudah diubah: %+v", b)
 	}

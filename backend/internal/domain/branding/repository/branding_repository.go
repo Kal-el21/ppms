@@ -10,6 +10,7 @@ type BrandingRepository interface {
 	Get() (*entity.AppSettings, error)
 	// Update hanya menulis kolom yang disebut dan mengembalikan isi terbarunya.
 	Update(columns map[string]any) (*entity.AppSettings, error)
+	HasCostData() (bool, error)
 }
 
 type brandingRepository struct {
@@ -34,4 +35,13 @@ func (r *brandingRepository) Update(columns map[string]any) (*entity.AppSettings
 		return nil, err
 	}
 	return &settings, nil
+}
+
+// HasCostData memeriksa semua tempat yang menyimpan jumlah uang. Transaksi selalu berada di bawah budget.
+func (r *brandingRepository) HasCostData() (exists bool, err error) {
+	err = r.db.Raw(`SELECT
+		EXISTS (SELECT 1 FROM budgets WHERE deleted_at IS NULL)
+		OR EXISTS (SELECT 1 FROM project_requests WHERE deleted_at IS NULL AND estimated_budget > 0)
+		OR EXISTS (SELECT 1 FROM portfolio_budget_years WHERE capex_ceiling > 0 OR opex_ceiling > 0)`).Scan(&exists).Error
+	return exists, err
 }

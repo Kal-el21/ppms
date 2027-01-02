@@ -10,7 +10,7 @@ const (
 	ImageIcon ImageKind = "icon"
 )
 
-// AppSettings adalah identitas instalasi ini. Tabelnya selalu berisi satu baris.
+// AppSettings adalah pengaturan instalasi ini. Tabelnya selalu berisi satu baris.
 type AppSettings struct {
 	ID           uint8     `gorm:"primaryKey" json:"-"`
 	AppName      string    `json:"app_name"`
@@ -18,6 +18,9 @@ type AppSettings struct {
 	PrimaryColor string    `json:"primary_color"`
 	Logo         *string   `json:"logo"` // nama objek di penyimpanan
 	Icon         *string   `json:"icon"`
+	Currency     string    `json:"currency"` // kode ISO 4217
+	Locale       string    `json:"locale"`   // format angka dan tanggal
+	Timezone     string    `json:"timezone"` // nama IANA
 	UpdatedAt    time.Time `json:"updated_at"`
 	UpdatedBy    *uint64   `json:"updated_by"`
 }

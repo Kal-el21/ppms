@@ -68,6 +68,9 @@ const fieldLabels: Record<string, string> = {
   app_name: "Nama aplikasi",
   company_name: "Nama perusahaan",
   primary_color: "Warna utama",
+  currency: "Mata uang",
+  locale: "Format angka dan tanggal",
+  timezone: "Zona waktu",
 };
 
 const ruleMessages: Record<string, (param: string) => string> = {
@@ -84,6 +87,7 @@ const ruleMessages: Record<string, (param: string) => string> = {
   viewer_role: () => "memakai akun Viewer, jadi hanya bisa menjadi Observer",
   email: () => "bukan alamat email yang benar",
   hexcolor: () => "harus berupa kode warna seperti #2563EB",
+  locked: () => "tidak bisa diganti karena sudah ada data biaya",
   contrast: () => "terlalu terang, jadi teks putih di tombol sulit dibaca. Pilih warna yang lebih gelap",
 };
 
