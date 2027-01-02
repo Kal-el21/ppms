@@ -22,6 +22,7 @@ import NotificationPreferencesPage from "@/features/notifications/pages/Notifica
 import SettingsPage from "@/features/settings/pages/SettingsPage";
 import BudgetYearSettingsPage from "@/features/budgets/pages/BudgetYearSettingsPage";
 import ApprovalWorkflowPage from "@/features/approval/pages/ApprovalWorkflowPage";
+import BrandingSettingsPage from "@/features/branding/pages/BrandingSettingsPage";
 import ImportExportPage from "@/features/import-export/pages/ImportExportPage";
 
 
@@ -59,6 +60,7 @@ function AppRouter() {
               <Route path="/approval-workflows" element={<ApprovalWorkflowPage />} />
               <Route path="/settings/budget-years" element={<BudgetYearSettingsPage />} />
               <Route path="/settings/import-export" element={<ImportExportPage />} />
+              <Route path="/settings/branding" element={<BrandingSettingsPage />} />
               <Route path="/projects/new" element={<AdminCreateProjectPage />} />
             </Route>
           </Route>

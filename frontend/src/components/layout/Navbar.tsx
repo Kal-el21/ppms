@@ -16,6 +16,7 @@ import {
   Settings,
   Wallet,
   Download,
+  Palette,
   ChevronRight,
 } from "lucide-react";
 
@@ -38,6 +39,7 @@ const routeMap: Record<string, { label: string; icon?: typeof LayoutDashboard }>
   settings: { label: "Settings", icon: Settings },
   "budget-years": { label: "Budget Years", icon: Wallet },
   "import-export": { label: "Import / Export", icon: Download },
+  branding: { label: "Identitas Aplikasi", icon: Palette },
   new: { label: "New", icon: undefined },
   edit: { label: "Edit", icon: undefined },
 };

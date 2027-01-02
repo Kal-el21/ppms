@@ -28,10 +28,12 @@ export function useBranding(): Branding {
 
 export const imageSrc = (url: string) => `${axiosInstance.defaults.baseURL}${url}`;
 
+export const documentTitle = ({ app_name, company_name }: Branding) => [app_name, company_name].filter(Boolean).join(" — ");
+
 /** Ikon yang diunggah admin, atau huruf pertama nama aplikasi di atas warna utama. */
 export function iconSrc({ icon_url, app_name, primary_color }: Branding) {
   if (icon_url) return imageSrc(icon_url);
-  const letter = [...app_name][0].toUpperCase().replace(/[<&]/g, "");
+  const letter = ([...app_name.trim()][0] ?? "").toUpperCase().replace(/[<&]/g, "");
   return `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="${primary_color}"/><text x="16" y="22" text-anchor="middle" fill="white" font-family="system-ui, sans-serif" font-size="18" font-weight="700">${letter}</text></svg>`
   )}`;
@@ -43,7 +45,7 @@ export function useApplyBranding() {
 
   useLayoutEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(branding));
-    document.title = [branding.app_name, branding.company_name].filter(Boolean).join(" — ");
+    document.title = documentTitle(branding);
 
     const link = document.querySelector<HTMLLinkElement>("link[rel=icon]");
     if (link) {
