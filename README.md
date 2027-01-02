@@ -238,10 +238,11 @@ ppms-frontend/
 │   ├── routes/
 │   │   ├── AppRouter.tsx           ← semua route definition
 │   │   └── ProtectedRoute.tsx      ← route guard berdasarkan system_role
+│   ├── i18n/                       ← kamus teks Indonesia dan Inggris
 │   ├── lib/
 │   │   ├── queryClient.ts          ← TanStack Query global config
 │   │   ├── utils.ts
-│   │   └── errorMessages.ts        ← mapping kode error → pesan Bahasa Indonesia
+│   │   └── errorMessages.ts        ← mapping kode error → pesan dalam bahasa pengguna
 │   ├── types/
 │   │   └── index.ts                ← shared TypeScript types
 │   └── main.tsx                    ← React entry point
@@ -618,6 +619,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | POST | `/me/photo` | Upload foto profil (JPG, PNG, atau WebP, maks 5 MB). Foto lama dihapus |
 | POST | `/me/toggle-2fa` | Toggle 2FA |
 | POST | `/me/toggle-email-notification` | Toggle email notification |
+| PUT | `/me/language` | Pilih bahasa: `language` berisi `id`, `en`, atau kosong untuk mengikuti bahasa perusahaan |
 
 #### Pengaturan Aplikasi
 | Method | Path | Role |
@@ -625,7 +627,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | GET | `/branding` | Publik, karena dipakai halaman login |
 | GET | `/branding/logo`, `/branding/icon` | Publik; 404 kalau belum diunggah |
 | GET | `/admin/branding` | ADMIN. Isi `/branding` ditambah `currency_locked` |
-| PUT | `/admin/branding` | ADMIN. `app_name`, `company_name`, `primary_color`, `currency`, `locale`, `timezone`; isian yang tidak dikirim tidak berubah |
+| PUT | `/admin/branding` | ADMIN. `app_name`, `company_name`, `primary_color`, `currency`, `locale`, `timezone`, `language`; isian yang tidak dikirim tidak berubah |
 | POST | `/admin/branding/logo`, `/admin/branding/icon` | ADMIN. Field `file` (JPG, PNG, atau WebP, maks 2 MB). Gambar lama dihapus |
 | DELETE | `/admin/branding/logo`, `/admin/branding/icon` | ADMIN. Kembali ke bawaan |
 
@@ -636,6 +638,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | `currency` | Kode ISO 4217, misalnya `USD` | `IDR` |
 | `locale` | `id-ID`, `en-GB`, atau `en-US` | `id-ID` |
 | `timezone` | Nama zona IANA, misalnya `Asia/Makassar` | `Asia/Jakarta` |
+| `language` | `id` atau `en`; berlaku untuk user yang belum memilih bahasa sendiri | `id` |
 
 Satu instalasi memakai satu mata uang, dan angkanya tidak pernah dikonversi. Karena itu `currency` ditolak (400, rule `locked`) setelah ada budget, pagu tahunan, atau request dengan estimasi biaya, termasuk yang hanya tersisa di riwayat revisi.
 
@@ -950,6 +953,8 @@ Berkas dikirim lewat backend supaya hak akses diperiksa di setiap unduhan dan bu
 
 `TASK_OVERDUE` dan `TASK_DUE_SOON` dikirim oleh scheduler per jam (`cmd/api/task_reminder.go`), paling banyak sekali sehari per task untuk setiap assignee.
 
+Judul dan pesan disusun dalam bahasa penerima dari `internal/domain/notification/service/texts.go`, begitu juga emailnya. Pemanggil cukup mengirim `Type` dan `Args`. Jenis baru wajib ditambahkan ke kamus itu dalam kedua bahasa. Notifikasi yang sudah tersimpan tidak ikut berubah saat bahasa diganti.
+
 Tautan di email diawali `FRONTEND_URL`, jadi isi dengan alamat situs yang sebenarnya di production.
 
 ### 11.2 Opt-Out (Mute per Type)
@@ -976,8 +981,10 @@ Frontend saat ini menggunakan **polling setiap 30 detik** (`refetchInterval: 300
 
 ### 12.2 Export Formats
 
-- **PDF** — menggunakan `gofpdf`, layout tabel sederhana dengan header kolom
+- **PDF** — menggunakan `gofpdf` dengan font DejaVu. Teks panjang turun baris, dan header kolom diulang di tiap halaman. Emoji serta huruf Cina, Jepang, dan Korea belum didukung
 - **Excel (.xlsx)** — menggunakan `excelize v2`, satu sheet per report type
+
+Laporan memakai bahasa pengunduhnya, termasuk label status dan prioritas. Teksnya ada di `internal/domain/reporting/service/texts.go`, dan susunan tabelnya (`table.go`) dipakai bersama oleh PDF dan Excel.
 
 Laporan selalu dibaca dari data terbaru. Laporan `BUDGET` menulis kode mata uang di judul kolomnya. Tanggal ditulis `YYYY-MM-DD` di semua format, dan jam memakai zona waktu perusahaan.
 
@@ -1095,9 +1102,15 @@ Uang, tanggal, dan jam ditampilkan lewat `useFormat()` (`features/branding/hooks
 
 Input tanggal bawaan browser tetap memakai format browser.
 
-### 14.5 Error Handling (Frontend)
+### 14.5 Bahasa
 
-Semua error dari API memiliki struktur `{ success: false, code: string, message: string }`. Frontend memetakan `code` ke pesan Bahasa Indonesia menggunakan `src/lib/errorMessages.ts`. Jika code tidak dikenali, fallback ke `message` dari backend.
+Aplikasi tersedia dalam bahasa Indonesia dan Inggris. Bahasa yang dipakai adalah pilihan user, atau bahasa perusahaan kalau user belum memilih. Bahasa terpisah dari format angka dan tanggal. Pilihannya belum ada di tampilan, jadi sementara diatur lewat `PUT /me/language` dan `PUT /admin/branding`.
+
+Teks ditulis di `src/i18n/id.ts` dan `src/i18n/en.ts`, lalu dipakai lewat `useTexts()`. Di luar komponen React, pakai `currentTexts()`. Build gagal kalau ada teks yang belum diterjemahkan. Menu, komponen bersama, dan pesan error sudah memakai kamus ini; isi tiap halaman belum.
+
+### 14.6 Error Handling (Frontend)
+
+Semua error dari API memiliki struktur `{ success: false, code: string, message: string }`. Frontend memetakan `code` ke kalimat dalam bahasa pengguna menggunakan `src/lib/errorMessages.ts`. `message` berbahasa Inggris untuk pengembang dan tidak ditampilkan, jadi kode baru perlu ditambahkan ke kamus.
 
 ---
 
