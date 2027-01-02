@@ -85,6 +85,7 @@ POST /api/v1/projects/:id/tasks/:taskId/comments: ADMIN PM MEMBER
 POST /api/v1/reports/generate: ADMIN
 POST /api/v1/users: ADMIN
 POST /api/v1/users/:id/restore: ADMIN
+PUT /api/v1/admin/branding: ADMIN
 PUT /api/v1/admin/budget-years/:id: ADMIN
 PUT /api/v1/divisions/:id: ADMIN
 PUT /api/v1/me: ADMIN USER VIEWER PM MEMBER

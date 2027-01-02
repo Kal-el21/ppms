@@ -25,6 +25,11 @@ import (
 	authservice "github.com/Kal-el21/backend/internal/domain/auth/service"
 	emailpkg "github.com/Kal-el21/backend/internal/infrastructure/email"
 
+	// ── Branding ─────────────────────────────────────────────────────────────
+	brandinghandler "github.com/Kal-el21/backend/internal/domain/branding/handler"
+	brandingrepo "github.com/Kal-el21/backend/internal/domain/branding/repository"
+	brandingservice "github.com/Kal-el21/backend/internal/domain/branding/service"
+
 	// ── Division ─────────────────────────────────────────────────────────────
 	divisionhandler "github.com/Kal-el21/backend/internal/domain/division/handler"
 	divisionrepo "github.com/Kal-el21/backend/internal/domain/division/repository"
@@ -249,6 +254,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 	authSvc := authservice.NewAuthService(userRepository, sessionRepository, otpRepository, otpSessionStore, emailSvc, cfg)
 	userSvc := userservice.NewUserService(userRepository)
 	divisionSvc := divisionservice.NewDivisionService(divisionRepository)
+	brandingSvc := brandingservice.NewBrandingService(brandingrepo.NewBrandingRepository(db))
 
 	// Project Request
 	provisioningSvc := projectservice.NewProvisioningService(db)
@@ -311,6 +317,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 	authHdl := authhandler.NewAuthHandler(authSvc, auditSvc, cfg)
 	userHdl := userhandler.NewUserHandler(userSvc, cfg, auditSvc, storageClient)
 	divisionHdl := divisionhandler.NewDivisionHandler(divisionSvc, auditSvc)
+	brandingHdl := brandinghandler.NewBrandingHandler(brandingSvc, auditSvc)
 	requestHdl := requesthandler.NewRequestHandler(requestSvc, auditSvc)
 	projectHdl := projecthandler.NewProjectHandler(projectSvc, provisioningSvc, auditSvc)
 	memberHdl := projecthandler.NewMemberHandler(memberSvc, auditSvc)
@@ -419,6 +426,9 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 	// 13. ROUTES
 	// =========================================================================
 	v1 := router.Group("/api/v1")
+
+	// ── Public: identitas aplikasi, dibutuhkan halaman login ─────────────────
+	v1.GET("/branding", brandingHdl.Get)
 
 	// ── Public: Auth ─────────────────────────────────────────────────────────
 	auth := v1.Group("/auth", middleware.MaxBody(16<<10))
@@ -703,6 +713,9 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 			approvalWorkflows.GET("/:id/levels", approvalHdl.GetLevels)
 			approvalWorkflows.POST("/:id/levels", approvalHdl.CreateLevel)
 		}
+
+		// ── Branding (ADMIN only) ───────────────────────────────────────────
+		protected.PUT("/admin/branding", middleware.RequireSystemRole("ADMIN"), brandingHdl.Update)
 
 		// ── Portfolio Budget Years (ADMIN only) ─────────────────────────────
 		budgetYears := protected.Group("/admin/budget-years")
