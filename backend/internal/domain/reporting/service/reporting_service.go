@@ -3,7 +3,6 @@
 import (
 	"bytes"
 	"fmt"
-	"strings"
 
 	brandingentity "github.com/Kal-el21/backend/internal/domain/branding/entity"
 	"github.com/Kal-el21/backend/internal/domain/reporting/dto"
@@ -285,8 +284,8 @@ func generateBudgetExcel(rows []dto.BudgetReportRow, currency string) ([]byte, s
 
 	// Nilainya tetap angka supaya bisa dijumlahkan. Pemisah ribuannya mengikuti bahasa Excel pembaca.
 	format := "#,##0"
-	if digits := centDigits(currency); digits > 0 {
-		format += "." + strings.Repeat("0", digits)
+	if centDigits(currency) == 2 {
+		format += ".00"
 	}
 	style, err := f.NewStyle(&excelize.Style{CustomNumFmt: &format})
 	if err != nil {

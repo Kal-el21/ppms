@@ -194,12 +194,15 @@ func (s *importExportService) ImportData(payload dto.ImportRequest, actorID uint
 		return nil, apperrors.New(apperrors.ErrValidation, "no projects found in import payload")
 	}
 
-	// Angkanya tidak dikonversi. Berkas lama tidak menyebut mata uang, jadi dianggap sama.
+	// Angkanya tidak dikonversi. Berkas lama tidak menyebut mata uang, dan saat itu aplikasi hanya mengenal rupiah.
+	if payload.Currency == "" {
+		payload.Currency = "IDR"
+	}
 	settings, err := s.settings.Get()
 	if err != nil {
 		return nil, err
 	}
-	if payload.Currency != "" && payload.Currency != settings.Currency {
+	if payload.Currency != settings.Currency {
 		return nil, apperrors.NewField(apperrors.ErrValidation, "currency", "mismatch", settings.Currency,
 			"file currency does not match the application currency")
 	}

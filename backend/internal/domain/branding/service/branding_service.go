@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"math"
 	"strconv"
 	"strings"
@@ -71,33 +72,26 @@ func (s *brandingService) Update(actorID uint64, req dto.UpdateBrandingRequest) 
 		columns["primary_color"] = strings.ToUpper(*req.PrimaryColor)
 	}
 	if req.Currency != nil {
-		if err := s.checkCurrency(*req.Currency); err != nil {
-			return nil, err
-		}
 		columns["currency"] = *req.Currency
 	}
 	if req.Locale != nil {
 		columns["locale"] = *req.Locale
 	}
 	if req.Timezone != nil {
+		known, err := s.repo.TimezoneKnown(*req.Timezone)
+		if err != nil {
+			return nil, err
+		}
+		if !known {
+			return nil, apperrors.NewField(apperrors.ErrValidation, "timezone", "timezone", "", "timezone is not known by the database")
+		}
 		columns["timezone"] = *req.Timezone
 	}
-	return s.repo.Update(columns)
-}
-
-func (s *brandingService) checkCurrency(currency string) error {
-	settings, err := s.repo.Get()
-	if err != nil || settings.Currency == currency {
-		return err
+	settings, err := s.repo.Update(columns)
+	if errors.Is(err, repository.ErrCurrencyLocked) {
+		return nil, apperrors.NewField(apperrors.ErrValidation, "currency", "locked", "", "currency cannot change once cost data exists")
 	}
-	locked, err := s.repo.HasCostData()
-	if err != nil {
-		return err
-	}
-	if locked {
-		return apperrors.NewField(apperrors.ErrValidation, "currency", "locked", "", "currency cannot change once cost data exists")
-	}
-	return nil
+	return settings, err
 }
 
 func (s *brandingService) SetImage(actorID uint64, kind entity.ImageKind, objectName *string) (*entity.AppSettings, error) {

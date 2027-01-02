@@ -115,7 +115,7 @@ func TestImporMenolakMataUangLain(t *testing.T) {
 	}{
 		{"mata uang lain", `"currency":"IDR",`, http.StatusBadRequest, 0},
 		{"mata uang sama", `"currency":"USD",`, http.StatusOK, 1},
-		{"berkas lama tanpa mata uang", "", http.StatusOK, 1},
+		{"berkas lama berisi rupiah", "", http.StatusBadRequest, 0},
 	} {
 		sebelum := jumlah()
 		berkas := `{"version":"1.0",` + k.kolom + `"projects":[{"name":"Impor ` + k.nama + `"}]}`
@@ -124,6 +124,9 @@ func TestImporMenolakMataUangLain(t *testing.T) {
 			t.Errorf("%s: project bertambah %d, harap %d", k.nama, n, k.bertambah)
 		}
 	}
+
+	pakaiPengaturan(t, "IDR", "id-ID", "Asia/Jakarta")
+	harapKode(t, kirimBerkas(t, uji.Admin, "/api/v1/admin/import", nil, "data.json", `{"projects":[{"name":"Impor lama"}]}`), http.StatusOK, "berkas lama di aplikasi rupiah")
 }
 
 func TestLaporanSelaluDariDataTerbaru(t *testing.T) {

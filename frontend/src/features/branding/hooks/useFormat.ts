@@ -4,12 +4,27 @@ import { useBranding } from "./useBranding";
 
 type Value = string | null | undefined;
 
-export function createFormat({ currency, locale, timezone }: Pick<Branding, "currency" | "locale" | "timezone">) {
+// Mata uang tanpa pecahan menurut ISO 4217, ditambah rupiah yang sennya tidak dipakai. Data browser tidak dipakai
+// karena berbeda antarversi. Samakan dengan currenciesWithoutCents di backend (reporting/service/money.go).
+const CURRENCIES_WITHOUT_CENTS = "IDR BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF".split(" ");
+
+// Browser lama bisa belum mengenal zona yang baru dibuat. UTC dipakai supaya halaman tetap terbuka.
+function knownTimezone(timezone: string) {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: timezone });
+    return timezone;
+  } catch {
+    return "UTC";
+  }
+}
+
+export function createFormat({ currency, locale, timezone: companyTimezone }: Pick<Branding, "currency" | "locale" | "timezone">) {
   const show = (formatter: Intl.DateTimeFormat) => (value: Value) => (value ? formatter.format(new Date(value)) : "—");
 
-  // Rupiah tidak memakai sen. Database menyimpan dua angka desimal, jadi mata uang lain dibatasi dua.
-  const standard = new Intl.NumberFormat(locale, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  const digits = currency === "IDR" ? 0 : Math.min(2, standard);
+  const timezone = knownTimezone(companyTimezone);
+
+  // Database menyimpan dua angka desimal, jadi mata uang lain dibatasi dua.
+  const digits = CURRENCIES_WITHOUT_CENTS.includes(currency) ? 0 : 2;
   const money = new Intl.NumberFormat(locale, { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits });
 
   return {

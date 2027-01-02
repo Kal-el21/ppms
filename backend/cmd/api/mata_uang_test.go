@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	requestentity "github.com/Kal-el21/backend/internal/domain/project_request/entity"
 )
@@ -67,7 +68,9 @@ func TestMataUangTerkunciSetelahAdaDataBiaya(t *testing.T) {
 	for label, sql := range map[string][2]string{
 		"budget project":   {"UPDATE budgets SET deleted_at = NULL WHERE id = (SELECT min(id) FROM budgets)", "UPDATE budgets SET deleted_at = '2000-01-01' WHERE deleted_at IS NULL"},
 		"estimasi request": {"UPDATE project_requests SET estimated_budget = 1000 WHERE title = 'Tanpa estimasi'", "UPDATE project_requests SET estimated_budget = 0 WHERE title = 'Tanpa estimasi'"},
-		"pagu tahunan":     {"INSERT INTO portfolio_budget_years (year, capex_ceiling, opex_ceiling, created_by) SELECT 2099, 1000, 0, min(id) FROM users", "DELETE FROM portfolio_budget_years WHERE year = 2099"},
+		"riwayat revisi request": {`INSERT INTO project_request_revisions (project_request_id, revision_number, estimated_budget, revised_by)
+			SELECT id, 1, 1000, requester_id FROM project_requests WHERE title = 'Tanpa estimasi'`, "DELETE FROM project_request_revisions WHERE project_request_id = (SELECT id FROM project_requests WHERE title = 'Tanpa estimasi')"},
+		"pagu tahunan": {"INSERT INTO portfolio_budget_years (year, capex_ceiling, opex_ceiling, created_by) SELECT 2099, 1000, 0, min(id) FROM users", "DELETE FROM portfolio_budget_years WHERE year = 2099"},
 	} {
 		t.Run(label, func(t *testing.T) {
 			if err := dbTes.Exec(sql[0]).Error; err != nil {
@@ -84,6 +87,31 @@ func TestMataUangTerkunciSetelahAdaDataBiaya(t *testing.T) {
 	}
 	if b := bacaBranding(t); b.Currency != "SGD" {
 		t.Fatalf("mata uang menjadi %s, harap SGD", b.Currency)
+	}
+}
+
+// Budget yang sedang disimpan bersamaan harus ikut dihitung, karena angkanya dimaksudkan dalam mata uang lama.
+func TestGantiMataUangMenungguBudgetYangSedangDisimpan(t *testing.T) {
+	tanpaDataBiaya(t)
+	t.Cleanup(func() { dbTes.Exec("UPDATE app_settings SET currency = 'IDR'") })
+	tx := dbTes.Begin()
+	defer tx.Rollback()
+	if err := tx.Exec("INSERT INTO portfolio_budget_years (year, capex_ceiling, opex_ceiling, created_by) SELECT 2098, 1000, 0, min(id) FROM users").Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { dbTes.Exec("DELETE FROM portfolio_budget_years WHERE year = 2098") })
+
+	token := tokenUntuk(t, uji.Admin)
+	hasil := make(chan int, 1)
+	go func() {
+		hasil <- panggil(t, token, http.MethodPut, "/api/v1/admin/branding", map[string]any{"currency": "USD"}).Code
+	}()
+	time.Sleep(300 * time.Millisecond)
+	if err := tx.Commit().Error; err != nil {
+		t.Fatal(err)
+	}
+	if kode := <-hasil; kode != http.StatusBadRequest {
+		t.Errorf("status %d, harap 400", kode)
 	}
 }
 

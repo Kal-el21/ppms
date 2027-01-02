@@ -8,6 +8,7 @@ import (
 )
 
 // Mata uang tanpa pecahan menurut ISO 4217, ditambah rupiah yang sennya tidak dipakai.
+// Samakan dengan CURRENCIES_WITHOUT_CENTS di frontend (useFormat.ts).
 const currenciesWithoutCents = "IDR BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF"
 
 // centDigits dibatasi dua karena database menyimpan dua angka desimal.
