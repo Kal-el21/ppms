@@ -67,6 +67,9 @@ func TestHurufBeraksenDiPDF(t *testing.T) {
 	for nama, harap := range map[string]string{
 		"Café São Paulo": "(Caf\xe9 S\xe3o Paulo)",
 		"Łódź":           "(\x01\x41\xf3d\x01\x7a)",
+		// Aksen terpisah, seperti nama berkas dari macOS, dan spasi tanpa lebar.
+		"Cafe\u0301 Paulo": "(Caf\xe9 Paulo)",
+		"ab\u200bcd":       "(ab\x20\x0bcd)",
 		// Emoji tidak didukung pustaka PDF. Yang penting laporannya tetap jadi dan huruf sesudahnya benar.
 		"Roket 🚀 Café 🚀": "Caf\xe9 ",
 	} {
@@ -91,6 +94,14 @@ func TestTeksPanjangDiPDFTurunBaris(t *testing.T) {
 	pdf := teksPDF(t, laporan(t, "PROJECT", "PDF"))
 	if n := strings.Count(pdf, "Panjang"); n != 20 || strings.Contains(pdf, "("+nama+")") {
 		t.Errorf("nama panjang harus utuh dan terbagi beberapa baris, kata yang tampil = %d", n)
+	}
+	// Huruf yang tidak ada di font tetap punya lebar, jadi harus ikut dipecah.
+	if err := dbTes.Exec("UPDATE projects SET name = ? WHERE id = ?", strings.Repeat("中", 80), uji.A.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	pdf = teksPDF(t, laporan(t, "PROJECT", "PDF"))
+	if n := strings.Count(pdf, "N-"); n != 80 || strings.Contains(pdf, strings.Repeat("N-", 80)) {
+		t.Errorf("80 huruf Cina harus terbagi beberapa baris, yang tampil = %d", n)
 	}
 
 	if err := dbTes.Exec("INSERT INTO tasks (project_id, title, created_by) SELECT project_id, ? || n, created_by FROM tasks, generate_series(1, 30) n WHERE title = 'Task A'", nama).Error; err != nil {

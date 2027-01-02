@@ -8,6 +8,7 @@ import (
 
 	"github.com/jung-kurt/gofpdf"
 	"github.com/xuri/excelize/v2"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Font bawaan PDF tidak mengenal UTF-8, jadi huruf beraksen butuh font sendiri.
@@ -36,14 +37,41 @@ type table struct {
 	locale   string
 }
 
-// pdfText mengganti emoji dan huruf langka di luar 16 bit, karena gofpdf salah membacanya dan bisa panic.
+// pdfText menggabungkan aksen yang terpisah dari hurufnya, lalu mengganti emoji dan huruf langka
+// di luar 16 bit, karena gofpdf salah membacanya dan bisa panic.
 func pdfText(s string) string {
 	return strings.Map(func(r rune) rune {
 		if r > 0xFFFF {
 			return '□'
 		}
 		return r
-	}, s)
+	}, norm.NFC.String(s))
+}
+
+// wrap memecah teks di spasi, atau di tengah kata kalau satu kata saja tidak muat.
+// SplitText milik gofpdf tidak dipakai karena salah menghitung lebar huruf yang tidak ada di font.
+func wrap(pdf *gofpdf.Fpdf, s string, width float64) []string {
+	fits := func(s string) bool { return pdf.GetStringWidth(s) <= width }
+	var lines []string
+	line := ""
+	for _, word := range strings.Fields(s) {
+		if joined := strings.TrimSpace(line + " " + word); fits(joined) {
+			line = joined
+			continue
+		}
+		if line != "" {
+			lines = append(lines, line)
+		}
+		line = ""
+		for _, r := range word {
+			if line != "" && !fits(line+string(r)) {
+				lines = append(lines, line)
+				line = ""
+			}
+			line += string(r)
+		}
+	}
+	return append(lines, line)
 }
 
 const lineHeight = 4 // mm
@@ -59,7 +87,7 @@ func (t table) cellLines(pdf *gofpdf.Fpdf, i int, cell any) []string {
 	default:
 		s = pdfText(fmt.Sprint(v))
 	}
-	return pdf.SplitText(s, t.columns[i].width)
+	return wrap(pdf, s, t.columns[i].width-2*pdf.GetCellMargin())
 }
 
 // rowHeight mengikuti sel yang barisnya paling banyak.
