@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useProjectDeadlines } from "../hooks/useProjects";
 import { useDeleteProject } from "../hooks/useProjects";
@@ -11,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { Tabs } from "../../../components/ui/tabs";
 import { BulkActionsDropdown } from "@/components/shared/BulkActionsDropdown";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { useBulkDelete } from "@/components/shared/useBulkDelete";
 import { useTableSelection } from "@/components/shared/useTableSelection";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useFormat } from "@/features/branding/hooks/useFormat";
@@ -35,32 +35,13 @@ function DeadlineTabContent({ list, onNavigate }: { list: ProjectDeadline[]; onN
     isAllSelected,
     isIndeterminate,
   } = useTableSelection<number>();
-
-  const [deletingIds, setDeletingIds] = useState<number[]>([]);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-
-  const handleBulkDelete = () => {
-    const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
-    setDeletingIds(ids);
-    setDeleteDialogOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (deletingIds.length === 0) return;
-    for (const id of deletingIds) {
-      await deleteProject.mutateAsync(id);
-    }
-    setDeletingIds([]);
-    setDeleteDialogOpen(false);
-    clear();
-  };
+  const bulkDelete = useBulkDelete(selectedIds, deleteProject.mutateAsync, clear);
 
   return (
     <>
       {isAdmin && (
         <div className="mb-4">
-          <BulkActionsDropdown selectedCount={selectedCount} onDelete={handleBulkDelete} />
+          <BulkActionsDropdown selectedCount={selectedCount} onDelete={bulkDelete.start} />
         </div>
       )}
       {list.length === 0 ? (
@@ -97,7 +78,7 @@ function DeadlineTabContent({ list, onNavigate }: { list: ProjectDeadline[]; onN
                   className="cursor-pointer"
                   onClick={() => onNavigate(d.id)}
                 >
-                  <TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
                     <input type="checkbox" checked={selectedIds.has(d.id)} onChange={() => toggle(d.id)} />
                   </TableCell>
                   <TableCell className="text-ink-secondary text-[13px]">{index + 1}</TableCell>
@@ -133,19 +114,13 @@ function DeadlineTabContent({ list, onNavigate }: { list: ProjectDeadline[]; onN
         </Table>
       )}
       <ConfirmDeleteDialog
-        open={deleteDialogOpen}
+        {...bulkDelete.dialogProps}
         title="Hapus project"
         description={
-          deletingIds.length === 1
+          bulkDelete.count === 1
             ? "Apakah Anda yakin ingin menghapus project ini?"
-            : `Apakah Anda yakin ingin menghapus ${deletingIds.length} project yang dipilih?`
+            : `Apakah Anda yakin ingin menghapus ${bulkDelete.count} project yang dipilih?`
         }
-        onConfirm={confirmDelete}
-        onCancel={() => {
-          setDeleteDialogOpen(false);
-          setDeletingIds([]);
-        }}
-        isDeleting={deletingIds.length > 0}
       />
     </>
   );
