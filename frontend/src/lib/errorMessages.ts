@@ -27,5 +27,11 @@ export function getErrorMessage(error: AxiosError<ApiErrorBody>): string {
     const rules: Record<string, (param: string) => string> = t.rules;
     return fields.map(({ field, rule, param = "" }) => `${labels[field] ?? field} ${(rules[rule] ?? rules.invalid)(param)}.`).join(" ");
   }
-  return (t.codes as Record<string, string>)[code] ?? t.unknown;
+  const message = (t.codes as Record<string, string>)[code];
+  if (message) return message;
+  // Balasan dari nginx, misalnya saat backend mati, tidak memuat kode.
+  const { status } = error.response;
+  if (status >= 502 && status <= 504) return t.serverUnreachable;
+  if (status === 413) return t.codes.FILE_TOO_LARGE;
+  return t.unknown;
 }
