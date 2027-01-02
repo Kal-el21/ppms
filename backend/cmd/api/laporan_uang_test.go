@@ -28,8 +28,6 @@ func pakaiPengaturan(t *testing.T, mataUang, format, zona string) {
 
 func laporan(t *testing.T, jenis, format string) []byte {
 	t.Helper()
-	dbTes.Exec("DELETE FROM project_snapshots")
-	t.Cleanup(func() { dbTes.Exec("DELETE FROM project_snapshots") })
 	w := panggil(t, tokenUntuk(t, uji.Admin), http.MethodPost, fmt.Sprintf("/api/v1/projects/%d/reports/generate", uji.A.ID),
 		map[string]any{"type": jenis, "format": format})
 	harapKode(t, w, http.StatusOK, "laporan "+jenis+" "+format)
@@ -125,5 +123,41 @@ func TestImporMenolakMataUangLain(t *testing.T) {
 		if n := jumlah() - sebelum; n != k.bertambah {
 			t.Errorf("%s: project bertambah %d, harap %d", k.nama, n, k.bertambah)
 		}
+	}
+}
+
+func TestLaporanSelaluDariDataTerbaru(t *testing.T) {
+	baris := func(path, jenis string) [][]string {
+		t.Helper()
+		w := panggil(t, tokenUntuk(t, uji.Admin), http.MethodPost, path, map[string]any{"type": jenis, "format": "EXCEL"})
+		harapKode(t, w, http.StatusOK, "laporan "+jenis)
+		f, err := excelize.OpenReader(w.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		isi, err := f.GetRows(f.GetSheetName(0))
+		if err != nil || len(isi) < 2 {
+			t.Fatalf("laporan %s tidak berisi data: %v (%v)", jenis, isi, err)
+		}
+		return isi[1:]
+	}
+	projectA := fmt.Sprintf("/api/v1/projects/%d/reports/generate", uji.A.ID)
+	ubahBudget := func(nilai string) {
+		if err := dbTes.Exec("UPDATE budgets SET allocated_budget = ? WHERE project_id = ?", nilai, uji.A.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() { ubahBudget("1000000") })
+
+	baris(projectA, "BUDGET")
+	if b := baris(projectA, "TASK"); b[0][0] != "Task A" {
+		t.Errorf("laporan task setelah laporan budget = %v, harap Task A", b)
+	}
+	if b := baris("/api/v1/reports/generate", "PROJECT"); len(b) < 2 || b[0][0] == "" {
+		t.Errorf("laporan semua project = %v, harap Project A dan B", b)
+	}
+	ubahBudget("2500000")
+	if b := baris(projectA, "BUDGET"); b[0][1] != "2,500,000" {
+		t.Errorf("budget setelah diubah = %v, harap 2,500,000", b)
 	}
 }
