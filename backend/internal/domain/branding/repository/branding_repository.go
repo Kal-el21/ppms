@@ -8,6 +8,7 @@ import (
 type BrandingRepository interface {
 	Get() (*entity.AppSettings, error)
 	UpdateIdentity(settings *entity.AppSettings) error
+	UpdateImage(kind entity.ImageKind, objectName *string, actorID uint64) error
 }
 
 type brandingRepository struct {
@@ -30,4 +31,10 @@ func (r *brandingRepository) UpdateIdentity(settings *entity.AppSettings) error 
 	return r.db.Model(settings).
 		Select("app_name", "company_name", "primary_color", "updated_by").
 		Updates(settings).Error
+}
+
+// UpdateImage hanya menulis satu kolom, supaya logo dan ikon bisa diunggah bersamaan.
+func (r *brandingRepository) UpdateImage(kind entity.ImageKind, objectName *string, actorID uint64) error {
+	return r.db.Model(&entity.AppSettings{ID: 1}).
+		Updates(map[string]interface{}{string(kind): objectName, "updated_by": actorID}).Error
 }

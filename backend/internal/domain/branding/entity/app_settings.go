@@ -2,14 +2,32 @@ package entity
 
 import "time"
 
+// ImageKind sama dengan nama kolomnya.
+type ImageKind string
+
+const (
+	ImageLogo ImageKind = "logo"
+	ImageIcon ImageKind = "icon"
+)
+
 // AppSettings adalah identitas instalasi ini. Tabelnya selalu berisi satu baris.
 type AppSettings struct {
 	ID           uint8     `gorm:"primaryKey" json:"-"`
 	AppName      string    `json:"app_name"`
 	CompanyName  string    `json:"company_name"`
 	PrimaryColor string    `json:"primary_color"`
+	Logo         *string   `json:"logo"` // nama objek di penyimpanan
+	Icon         *string   `json:"icon"`
 	UpdatedAt    time.Time `json:"updated_at"`
 	UpdatedBy    *uint64   `json:"updated_by"`
+}
+
+// Image mengembalikan nama objek logo atau ikon, nil kalau belum diunggah.
+func (s *AppSettings) Image(kind ImageKind) *string {
+	if kind == ImageIcon {
+		return s.Icon
+	}
+	return s.Logo
 }
 
 func (AppSettings) TableName() string {

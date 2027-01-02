@@ -1,6 +1,8 @@
 # Peran yang lolos pengaman tiap endpoint. Tanda - berarti tidak ada.
 # PM dan MEMBER adalah anggota project A; USER bukan anggota project mana pun.
 # Dibuat oleh: go test ./cmd/api -run TestFotoHakAkses -update
+DELETE /api/v1/admin/branding/icon: ADMIN
+DELETE /api/v1/admin/branding/logo: ADMIN
 DELETE /api/v1/admin/budget-years/:id: ADMIN
 DELETE /api/v1/attachments/:id: ADMIN USER PM MEMBER
 DELETE /api/v1/divisions/:id: ADMIN
@@ -57,6 +59,8 @@ PATCH /api/v1/projects/:id/status: ADMIN PM
 PATCH /api/v1/projects/:id/tasks/:taskId/progress: ADMIN PM MEMBER
 PATCH /api/v1/projects/:id/tasks/:taskId/status: ADMIN PM MEMBER
 PATCH /api/v1/users/:id/role: ADMIN
+POST /api/v1/admin/branding/icon: ADMIN
+POST /api/v1/admin/branding/logo: ADMIN
 POST /api/v1/admin/budget-years: ADMIN
 POST /api/v1/admin/import: ADMIN
 POST /api/v1/admin/projects: ADMIN

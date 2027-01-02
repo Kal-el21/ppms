@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -10,6 +11,8 @@ type brandingUji struct {
 	AppName      string `json:"app_name"`
 	CompanyName  string `json:"company_name"`
 	PrimaryColor string `json:"primary_color"`
+	LogoURL      string `json:"logo_url"`
+	IconURL      string `json:"icon_url"`
 }
 
 // bacaBranding memanggil tanpa login, seperti halaman login.
@@ -27,7 +30,7 @@ func bacaBranding(t *testing.T) brandingUji {
 }
 
 func TestIdentitasBawaanNetral(t *testing.T) {
-	if b := bacaBranding(t); b != (brandingUji{"PPMS", "", "#2563EB"}) {
+	if b := bacaBranding(t); b != (brandingUji{AppName: "PPMS", PrimaryColor: "#2563EB"}) {
 		t.Fatalf("identitas bawaan: %+v", b)
 	}
 }
@@ -41,7 +44,7 @@ func TestAdminMengubahIdentitas(t *testing.T) {
 
 	baru := map[string]any{"app_name": "  Portofolio Kita ", "company_name": "PT Contoh", "primary_color": "#0f766e"}
 	harapKode(t, panggil(t, admin, http.MethodPut, "/api/v1/admin/branding", baru), http.StatusOK, "ubah identitas")
-	harap := brandingUji{"Portofolio Kita", "PT Contoh", "#0F766E"}
+	harap := brandingUji{AppName: "Portofolio Kita", CompanyName: "PT Contoh", PrimaryColor: "#0F766E"}
 	if b := bacaBranding(t); b != harap {
 		t.Fatalf("identitas sesudah diubah: %+v", b)
 	}
@@ -64,6 +67,59 @@ func TestAdminMengubahIdentitas(t *testing.T) {
 			harapKode(t, panggil(t, admin, http.MethodPut, "/api/v1/admin/branding", body), http.StatusBadRequest, nama)
 			if b := bacaBranding(t); b != harap {
 				t.Fatalf("identitas berubah walaupun ditolak: %+v", b)
+			}
+		})
+	}
+}
+
+// Logo dan ikon bisa dilihat tanpa login, dan berkas lama terhapus saat diganti atau dihapus.
+func TestLogoDanIkon(t *testing.T) {
+	admin := tokenUntuk(t, uji.Admin)
+	for jenis, alamat := range map[string]func() string{
+		"logo": func() string { return bacaBranding(t).LogoURL },
+		"icon": func() string { return bacaBranding(t).IconURL },
+	} {
+		t.Run(jenis, func(t *testing.T) {
+			tersimpan := func() (n int) {
+				berkasS3.Range(func(k, _ any) bool {
+					if strings.Contains(k.(string), "/branding/"+jenis+"/") {
+						n++
+					}
+					return true
+				})
+				return n
+			}
+			lihat, ubah := "/api/v1/branding/"+jenis, "/api/v1/admin/branding/"+jenis
+			harapKode(t, panggil(t, "", http.MethodGet, lihat, nil), http.StatusNotFound, "belum diunggah")
+
+			harapIsi(t, unggahGambar(t, uji.Admin, ubah, "file", "image/png", "<svg onload=alert(1)>"), http.StatusBadRequest, "UNSUPPORTED_FILE_TYPE", "SVG mengaku PNG")
+			harapIsi(t, unggahGambar(t, uji.Admin, ubah, "file", "image/png", pngUji+strings.Repeat("x", 2<<20)), http.StatusBadRequest, "FILE_TOO_LARGE", "lebih dari 2 MB")
+			harapKode(t, unggahGambar(t, uji.A.PM, ubah, "file", "image/png", pngUji), http.StatusForbidden, "unggah sebagai PM")
+			if tersimpan() != 0 || alamat() != "" {
+				t.Fatal("berkas yang ditolak tetap tersimpan")
+			}
+
+			var lama string
+			for _, isi := range []string{pngUji + "satu", pngUji + "dua"} {
+				harapKode(t, unggahGambar(t, uji.Admin, ubah, "file", "image/png", isi), http.StatusOK, "unggah")
+				url := alamat()
+				if !strings.HasPrefix(url, "/branding/"+jenis+"?v=") || url == lama {
+					t.Fatalf("alamat %q, sebelumnya %q", url, lama)
+				}
+				lama = url
+				w := panggil(t, "", http.MethodGet, "/api/v1"+url, nil)
+				harapKode(t, w, http.StatusOK, "lihat tanpa login")
+				if w.Body.String() != isi || w.Header().Get("Content-Type") != "image/png" || w.Header().Get("X-Content-Type-Options") != "nosniff" {
+					t.Errorf("isi atau header salah: %v", w.Header())
+				}
+				if n := tersimpan(); n != 1 {
+					t.Errorf("%d berkas tersimpan, harap 1", n)
+				}
+			}
+
+			harapKode(t, panggil(t, admin, http.MethodDelete, ubah, nil), http.StatusOK, "hapus")
+			if tersimpan() != 0 || alamat() != "" {
+				t.Error("berkas masih ada setelah dihapus")
 			}
 		})
 	}

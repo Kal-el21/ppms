@@ -26,6 +26,7 @@ import (
 	emailpkg "github.com/Kal-el21/backend/internal/infrastructure/email"
 
 	// ── Branding ─────────────────────────────────────────────────────────────
+	brandingentity "github.com/Kal-el21/backend/internal/domain/branding/entity"
 	brandinghandler "github.com/Kal-el21/backend/internal/domain/branding/handler"
 	brandingrepo "github.com/Kal-el21/backend/internal/domain/branding/repository"
 	brandingservice "github.com/Kal-el21/backend/internal/domain/branding/service"
@@ -317,7 +318,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 	authHdl := authhandler.NewAuthHandler(authSvc, auditSvc, cfg)
 	userHdl := userhandler.NewUserHandler(userSvc, cfg, auditSvc, storageClient)
 	divisionHdl := divisionhandler.NewDivisionHandler(divisionSvc, auditSvc)
-	brandingHdl := brandinghandler.NewBrandingHandler(brandingSvc, auditSvc)
+	brandingHdl := brandinghandler.NewBrandingHandler(brandingSvc, auditSvc, storageClient)
 	requestHdl := requesthandler.NewRequestHandler(requestSvc, auditSvc)
 	projectHdl := projecthandler.NewProjectHandler(projectSvc, provisioningSvc, auditSvc)
 	memberHdl := projecthandler.NewMemberHandler(memberSvc, auditSvc)
@@ -429,6 +430,8 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 
 	// ── Public: identitas aplikasi, dibutuhkan halaman login ─────────────────
 	v1.GET("/branding", brandingHdl.Get)
+	v1.GET("/branding/logo", brandingHdl.GetImage(brandingentity.ImageLogo))
+	v1.GET("/branding/icon", brandingHdl.GetImage(brandingentity.ImageIcon))
 
 	// ── Public: Auth ─────────────────────────────────────────────────────────
 	auth := v1.Group("/auth", middleware.MaxBody(16<<10))
@@ -715,7 +718,14 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 		}
 
 		// ── Branding (ADMIN only) ───────────────────────────────────────────
-		protected.PUT("/admin/branding", middleware.RequireSystemRole("ADMIN"), brandingHdl.Update)
+		branding := protected.Group("/admin/branding", middleware.RequireSystemRole("ADMIN"))
+		{
+			branding.PUT("", brandingHdl.Update)
+			branding.POST("/logo", brandingHdl.UploadImage(brandingentity.ImageLogo))
+			branding.DELETE("/logo", brandingHdl.DeleteImage(brandingentity.ImageLogo))
+			branding.POST("/icon", brandingHdl.UploadImage(brandingentity.ImageIcon))
+			branding.DELETE("/icon", brandingHdl.DeleteImage(brandingentity.ImageIcon))
+		}
 
 		// ── Portfolio Budget Years (ADMIN only) ─────────────────────────────
 		budgetYears := protected.Group("/admin/budget-years")

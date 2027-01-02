@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -18,10 +19,15 @@ const pngUji = "\x89PNG\r\n\x1a\nisi foto uji "
 
 func unggahFoto(t *testing.T, u userUji, jenis, isi string) *httptest.ResponseRecorder {
 	t.Helper()
+	return unggahGambar(t, u, "/api/v1/me/photo", "photo", jenis, isi)
+}
+
+func unggahGambar(t *testing.T, u userUji, url, kolom, jenis, isi string) *httptest.ResponseRecorder {
+	t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	f, err := form.CreatePart(textproto.MIMEHeader{
-		"Content-Disposition": {`form-data; name="photo"; filename="foto.png"`},
+		"Content-Disposition": {fmt.Sprintf(`form-data; name=%q; filename="gambar.png"`, kolom)},
 		"Content-Type":        {jenis},
 	})
 	if err != nil {
@@ -30,7 +36,7 @@ func unggahFoto(t *testing.T, u userUji, jenis, isi string) *httptest.ResponseRe
 	io.WriteString(f, isi)
 	form.Close()
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/me/photo", &body)
+	req := httptest.NewRequest(http.MethodPost, url, &body)
 	req.Header.Set("Content-Type", form.FormDataContentType())
 	req.Header.Set("Authorization", "Bearer "+tokenUntuk(t, u))
 	req.AddCookie(&http.Cookie{Name: cookie.CSRFTokenCookie, Value: csrfUji})

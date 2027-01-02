@@ -11,4 +11,6 @@ type BrandingResponse struct {
 	AppName      string `json:"app_name"`
 	CompanyName  string `json:"company_name"`
 	PrimaryColor string `json:"primary_color"`
+	LogoURL      string `json:"logo_url,omitempty"`
+	IconURL      string `json:"icon_url,omitempty"`
 }

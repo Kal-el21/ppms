@@ -18,6 +18,8 @@ const minContrast = 4.5
 type BrandingService interface {
 	Get() (*entity.AppSettings, error)
 	Update(actorID uint64, req dto.UpdateBrandingRequest) (*entity.AppSettings, error)
+	// SetImage mengganti logo atau ikon; nil berarti kembali ke bawaan.
+	SetImage(actorID uint64, kind entity.ImageKind, objectName *string) (*entity.AppSettings, error)
 }
 
 type brandingService struct {
@@ -53,6 +55,13 @@ func (s *brandingService) Update(actorID uint64, req dto.UpdateBrandingRequest) 
 		return nil, err
 	}
 	return settings, nil
+}
+
+func (s *brandingService) SetImage(actorID uint64, kind entity.ImageKind, objectName *string) (*entity.AppSettings, error) {
+	if err := s.repo.UpdateImage(kind, objectName, actorID); err != nil {
+		return nil, err
+	}
+	return s.repo.Get()
 }
 
 // contrastWithWhite menghitung rasio kontras WCAG antara warna #RRGGBB dan putih.

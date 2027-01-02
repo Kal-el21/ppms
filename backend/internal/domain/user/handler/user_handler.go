@@ -2,9 +2,7 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"path"
 	"strconv"
@@ -16,9 +14,9 @@ import (
 	"github.com/Kal-el21/backend/internal/domain/user/service"
 	"github.com/Kal-el21/backend/internal/infrastructure/storage"
 	apperrors "github.com/Kal-el21/backend/internal/shared/errors"
+	"github.com/Kal-el21/backend/internal/shared/image"
 	"github.com/Kal-el21/backend/internal/shared/response"
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 )
 
 type UserHandler struct {
@@ -30,12 +28,6 @@ type UserHandler struct {
 
 func NewUserHandler(service service.UserService, cfg *configs.Config, auditSvc auditservice.AuditService, storageClient *storage.Client) *UserHandler {
 	return &UserHandler{service: service, cfg: cfg, auditSvc: auditSvc, storageClient: storageClient}
-}
-
-var allowedProfilePhotoTypes = map[string]string{
-	"image/jpeg": ".jpg",
-	"image/png":  ".png",
-	"image/webp": ".webp",
 }
 
 func (h *UserHandler) Create(c *gin.Context) {
@@ -276,51 +268,15 @@ func (h *UserHandler) UpdateProfile(c *gin.Context) {
 func (h *UserHandler) UploadProfilePhoto(c *gin.Context) {
 	userID := c.GetUint64("user_id")
 
-	file, err := c.FormFile("photo")
-	if err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrValidation, "photo file is required"))
-		return
-	}
-
-	// Validasi ukuran (max 5MB untuk foto profile)
-	if file.Size > 5*1024*1024 {
-		response.Error(c, apperrors.New(apperrors.ErrFileTooLarge, "photo size exceeds 5MB limit"))
-		return
-	}
-
-	src, err := file.Open()
-	if err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to open file"))
-		return
-	}
-	defer src.Close()
-
-	// Jenisnya ditentukan dari isi berkas, bukan dari Content-Type kiriman browser.
-	head, err := io.ReadAll(io.LimitReader(src, 512))
-	if err != nil {
-		response.Error(c, err)
-		return
-	}
-	contentType := http.DetectContentType(head)
-	ext, ok := allowedProfilePhotoTypes[contentType]
-	if !ok {
-		response.Error(c, apperrors.New(apperrors.ErrUnsupportedFile, "photo must be JPG, PNG, or WebP"))
-		return
-	}
-	if _, err := src.Seek(0, io.SeekStart); err != nil {
-		response.Error(c, err)
-		return
-	}
-
 	user, err := h.service.GetByID(userID)
 	if err != nil {
 		response.Error(c, err)
 		return
 	}
 
-	objectName := fmt.Sprintf("profile-photos/%d/%s%s", userID, uuid.NewString(), ext)
-	if err := h.storageClient.Upload(c.Request.Context(), objectName, src, file.Size, contentType); err != nil {
-		response.Error(c, apperrors.New(apperrors.ErrInternal, "failed to upload photo; please verify object storage is available"))
+	objectName, err := image.Upload(c, h.storageClient, "photo", fmt.Sprintf("profile-photos/%d", userID), 5)
+	if err != nil {
+		response.Error(c, err)
 		return
 	}
 
@@ -344,32 +300,7 @@ func (h *UserHandler) GetProfilePhoto(c *gin.Context) {
 		response.Error(c, err)
 		return
 	}
-	notFound := apperrors.New(apperrors.ErrNotFound, "profile photo not found")
-	if user.ProfilePhotoURL == nil {
-		response.Error(c, notFound)
-		return
-	}
-
-	file, size, err := h.storageClient.Open(c.Request.Context(), *user.ProfilePhotoURL)
-	if errors.Is(err, storage.ErrNotFound) {
-		err = notFound
-	}
-	if err != nil {
-		response.Error(c, err)
-		return
-	}
-	defer file.Close()
-
-	contentType := "application/octet-stream"
-	for t, ext := range allowedProfilePhotoTypes {
-		if path.Ext(*user.ProfilePhotoURL) == ext {
-			contentType = t
-		}
-	}
-	c.DataFromReader(http.StatusOK, size, contentType, file, map[string]string{
-		"X-Content-Type-Options": "nosniff",
-		"Cache-Control":          "private, max-age=86400",
-	})
+	image.Serve(c, h.storageClient, user.ProfilePhotoURL, "private")
 }
 
 func (h *UserHandler) Toggle2FA(c *gin.Context) {
