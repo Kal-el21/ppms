@@ -183,7 +183,8 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 	sessionRepository := authrepo.NewSessionRepository(db)
 	otpRepository := authrepo.NewOTPRepository(db)
 	otpSessionStore := authservice.NewOTPSessionStore()
-	emailSvc := emailpkg.NewEmailService(cfg)
+	brandingSvc := brandingservice.NewBrandingService(brandingrepo.NewBrandingRepository(db))
+	emailSvc := emailpkg.NewEmailService(cfg, brandingSvc)
 
 	// User & Division
 	userRepository := userrepo.NewUserRepository(db)
@@ -255,7 +256,6 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 	authSvc := authservice.NewAuthService(userRepository, sessionRepository, otpRepository, otpSessionStore, emailSvc, cfg)
 	userSvc := userservice.NewUserService(userRepository)
 	divisionSvc := divisionservice.NewDivisionService(divisionRepository)
-	brandingSvc := brandingservice.NewBrandingService(brandingrepo.NewBrandingRepository(db))
 
 	// Project Request
 	provisioningSvc := projectservice.NewProvisioningService(db)
@@ -296,6 +296,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 		preferenceRepository,
 		emailSvc,       // EmailSender
 		userRepository, // UserEmailProvider
+		brandingSvc,    // BrandProvider
 		cfg.FrontendURL,
 	)
 	preferenceSvc := notificationservice.NewPreferenceService(preferenceRepository)

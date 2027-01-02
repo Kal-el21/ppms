@@ -190,7 +190,7 @@ func (p *pengabar) lapor(err error, sekarang time.Time) {
 func kirimEmail(cfg *configs.Config) func(subjek, isi string) error {
 	return func(subjek, isi string) error {
 		hasil := make(chan error, 1)
-		go func() { hasil <- email.NewEmailService(cfg).SendNotification(cfg.BackupAlertEmail, subjek, isi) }()
+		go func() { hasil <- email.NewEmailService(cfg, nil).SendNotification(cfg.BackupAlertEmail, subjek, isi) }()
 		select {
 		case err := <-hasil:
 			return err

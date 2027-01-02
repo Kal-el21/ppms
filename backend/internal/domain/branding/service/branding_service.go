@@ -17,6 +17,9 @@ const minContrast = 4.5
 
 type BrandingService interface {
 	Get() (*entity.AppSettings, error)
+	// Current dipakai email: kalau pengaturan tidak bisa dibaca, hasilnya identitas bawaan
+	// supaya kode login tetap terkirim.
+	Current() entity.AppSettings
 	Update(actorID uint64, req dto.UpdateBrandingRequest) (*entity.AppSettings, error)
 	// SetImage mengganti logo atau ikon; nil berarti kembali ke bawaan.
 	SetImage(actorID uint64, kind entity.ImageKind, objectName *string) (*entity.AppSettings, error)
@@ -32,6 +35,14 @@ func NewBrandingService(repo repository.BrandingRepository) BrandingService {
 
 func (s *brandingService) Get() (*entity.AppSettings, error) {
 	return s.repo.Get()
+}
+
+func (s *brandingService) Current() entity.AppSettings {
+	settings, err := s.repo.Get()
+	if err != nil {
+		return entity.AppSettings{AppName: "PPMS", PrimaryColor: "#2563EB"}
+	}
+	return *settings
 }
 
 func (s *brandingService) Update(actorID uint64, req dto.UpdateBrandingRequest) (*entity.AppSettings, error) {
