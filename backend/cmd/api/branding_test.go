@@ -48,15 +48,22 @@ func TestAdminMengubahIdentitas(t *testing.T) {
 	if b := bacaBranding(t); b != harap {
 		t.Fatalf("identitas sesudah diubah: %+v", b)
 	}
+	// Halaman lama yang hanya mengubah warna tidak boleh mengembalikan nama yang sudah diganti admin lain.
+	harapKode(t, panggil(t, admin, http.MethodPut, "/api/v1/admin/branding", map[string]any{"primary_color": "#1D4ED8"}), http.StatusOK, "ubah warna saja")
+	harap.PrimaryColor = "#1D4ED8"
+	if b := bacaBranding(t); b != harap {
+		t.Fatalf("identitas sesudah warna saja diubah: %+v", b)
+	}
 	var catatan int64
 	dbTes.Table("audit_logs").Where("action = ? AND user_id = ?", "UPDATE_BRANDING", uji.Admin.ID).Count(&catatan)
-	if catatan != 1 {
-		t.Fatalf("catatan audit: %d, harap 1", catatan)
+	if catatan != 2 {
+		t.Fatalf("catatan audit: %d, harap 2", catatan)
 	}
 
 	for nama, ubah := range map[string][2]string{
 		"nama kosong":             {"app_name", "   "},
 		"nama terlalu panjang":    {"app_name", "Nama aplikasi yang jelas terlalu panjang untuk sidebar"},
+		"warna kosong":            {"primary_color", ""},
 		"warna bukan hex":         {"primary_color", "biru"},
 		"warna dengan transparan": {"primary_color", "#0F766E80"},
 		"warna terlalu terang":    {"primary_color", "#FACC15"},

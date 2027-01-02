@@ -46,33 +46,28 @@ func (s *brandingService) Current() entity.AppSettings {
 }
 
 func (s *brandingService) Update(actorID uint64, req dto.UpdateBrandingRequest) (*entity.AppSettings, error) {
-	appName := strings.TrimSpace(req.AppName)
-	if appName == "" {
-		return nil, apperrors.NewField(apperrors.ErrValidation, "app_name", "required", "", "app name is required")
+	columns := map[string]any{"updated_by": actorID}
+	if req.AppName != nil {
+		appName := strings.TrimSpace(*req.AppName)
+		if appName == "" {
+			return nil, apperrors.NewField(apperrors.ErrValidation, "app_name", "required", "", "app name is required")
+		}
+		columns["app_name"] = appName
 	}
-	if contrastWithWhite(req.PrimaryColor) < minContrast {
-		return nil, apperrors.NewField(apperrors.ErrValidation, "primary_color", "contrast", "", "primary color is too light for white text")
+	if req.CompanyName != nil {
+		columns["company_name"] = strings.TrimSpace(*req.CompanyName)
 	}
-
-	settings, err := s.repo.Get()
-	if err != nil {
-		return nil, err
+	if req.PrimaryColor != nil {
+		if contrastWithWhite(*req.PrimaryColor) < minContrast {
+			return nil, apperrors.NewField(apperrors.ErrValidation, "primary_color", "contrast", "", "primary color is too light for white text")
+		}
+		columns["primary_color"] = strings.ToUpper(*req.PrimaryColor)
 	}
-	settings.AppName = appName
-	settings.CompanyName = strings.TrimSpace(req.CompanyName)
-	settings.PrimaryColor = strings.ToUpper(req.PrimaryColor)
-	settings.UpdatedBy = &actorID
-	if err := s.repo.UpdateIdentity(settings); err != nil {
-		return nil, err
-	}
-	return settings, nil
+	return s.repo.Update(columns)
 }
 
 func (s *brandingService) SetImage(actorID uint64, kind entity.ImageKind, objectName *string) (*entity.AppSettings, error) {
-	if err := s.repo.UpdateImage(kind, objectName, actorID); err != nil {
-		return nil, err
-	}
-	return s.repo.Get()
+	return s.repo.Update(map[string]any{string(kind): objectName, "updated_by": actorID})
 }
 
 // contrastWithWhite menghitung rasio kontras WCAG antara warna #RRGGBB dan putih.

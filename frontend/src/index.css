@@ -85,6 +85,7 @@
 /* Warna yang sangat gelap diterangkan di tema gelap supaya tombol dan grafik tidak menyatu dengan latar. */
 .dark[data-brand] {
   --color-primary-600: oklch(from var(--brand) max(l, 0.53) c h);
+  --color-primary-800: oklch(from var(--brand) 0.43 c h);
 }
 
 @theme inline {

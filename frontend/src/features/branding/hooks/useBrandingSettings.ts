@@ -9,7 +9,11 @@ export const imageLabels: Record<BrandingImage, string> = { logo: "Logo", icon: 
 
 function useSaveBranding() {
   const queryClient = useQueryClient();
-  return (branding: Branding) => queryClient.setQueryData(["branding"], branding);
+  return async (branding: Branding) => {
+    // Bacaan yang masih berjalan memuat data lama, jadi tidak boleh menimpa hasil simpan.
+    await queryClient.cancelQueries({ queryKey: ["branding"] });
+    queryClient.setQueryData(["branding"], branding);
+  };
 }
 
 export function useUpdateBranding() {
@@ -18,8 +22,8 @@ export function useUpdateBranding() {
 
   return useMutation({
     mutationFn: brandingApi.update,
-    onSuccess: (branding) => {
-      save(branding);
+    onSuccess: async (branding) => {
+      await save(branding);
       toast.success("Identitas aplikasi berhasil disimpan");
     },
     onError: (error: ApiError) => {
@@ -34,8 +38,8 @@ export function useUploadBrandingImage(kind: BrandingImage) {
 
   return useMutation({
     mutationFn: (file: File) => brandingApi.uploadImage(kind, file),
-    onSuccess: (branding) => {
-      save(branding);
+    onSuccess: async (branding) => {
+      await save(branding);
       toast.success(`${imageLabels[kind]} berhasil diganti`);
     },
     onError: (error: ApiError) => {
@@ -51,8 +55,8 @@ export function useDeleteBrandingImage(kind: BrandingImage) {
 
   return useMutation({
     mutationFn: () => brandingApi.deleteImage(kind),
-    onSuccess: (branding) => {
-      save(branding);
+    onSuccess: async (branding) => {
+      await save(branding);
       toast.success(`${imageLabels[kind]} berhasil dihapus`);
     },
     onError: (error: ApiError) => {

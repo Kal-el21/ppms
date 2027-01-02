@@ -19,7 +19,7 @@ export const brandingApi = {
     return res.data.data;
   },
 
-  update: async (payload: BrandingIdentity) => {
+  update: async (payload: Partial<BrandingIdentity>) => {
     const res = await axiosInstance.put<ApiResponse<Branding>>("/admin/branding", payload);
     return res.data.data;
   },

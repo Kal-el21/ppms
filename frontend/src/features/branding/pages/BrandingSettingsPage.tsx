@@ -22,8 +22,7 @@ export default function BrandingSettingsPage() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const { app_name, company_name, primary_color } = form;
-    update({ app_name, company_name, primary_color }, { onSuccess: () => setChanges({}) });
+    update(changes, { onSuccess: () => setChanges({}) });
   };
 
   return (
