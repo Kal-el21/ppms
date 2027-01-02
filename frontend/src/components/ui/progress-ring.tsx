@@ -26,7 +26,7 @@ export function ProgressRing({ progress, size = 56, atRisk = false }: ProgressRi
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke={atRisk ? "#DC2626" : "#2563EB"}
+          stroke={atRisk ? "var(--color-danger-600)" : "var(--color-primary-600)"}
           strokeWidth={strokeWidth}
           strokeDasharray={circumference}
           strokeDashoffset={offset}

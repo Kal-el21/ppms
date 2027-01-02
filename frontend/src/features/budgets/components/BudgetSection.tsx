@@ -132,7 +132,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
   };
 
   const usageColor =
-    budget.usage_percentage >= 100 ? "#DC2626" : budget.usage_percentage >= 80 ? "#D97706" : "#2563EB";
+    budget.usage_percentage >= 100 ? "var(--color-danger-600)" : budget.usage_percentage >= 80 ? "var(--color-warning-600)" : "var(--color-primary-600)";
 
   return (
     <Card>

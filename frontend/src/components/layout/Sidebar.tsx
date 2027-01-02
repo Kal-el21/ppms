@@ -19,6 +19,8 @@ import {
   PanelLeftOpen,
 } from "lucide-react";
 import UserMenu from "./UserMenu";
+import { BrandMark } from "../../features/branding/components/BrandMark";
+import { iconSrc, useBranding } from "../../features/branding/hooks/useBranding";
 
 interface NavItem {
   label: string;
@@ -81,6 +83,7 @@ const navGroups: NavGroup[] = [
 
 export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }: SidebarProps) {
   const { user } = useAuth();
+  const branding = useBranding();
 
   return (
     <aside
@@ -90,15 +93,12 @@ export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }
     >
       <div className={`h-14 flex items-center justify-between border-b border-border flex-shrink-0 ${collapsed ? "px-2 justify-center" : "px-5"}`}>
         {collapsed ? (
-          <span className="font-bold text-[13px] tracking-tight text-primary-700 dark:text-primary-400">IR</span>
+          <img src={iconSrc(branding)} alt={branding.app_name} className="h-7 w-7 object-contain" />
         ) : (
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/assets/brand/logo-indonesia-re.png"
-              alt="Indonesia Re"
-              className="h-[28px] w-auto object-contain flex-shrink-0"
-            />
-            <span className="font-semibold text-[14.5px] tracking-tight">PPMS</span>
+          // Di samping logo, nama yang tidak muat turun ke baris kedua yang tersembunyi.
+          <div className={`flex items-center gap-2.5 min-w-0 ${branding.logo_url ? "flex-wrap h-7 overflow-hidden" : ""}`}>
+            <BrandMark className="h-7 max-w-[168px]" />
+            <span className="font-semibold text-[14.5px] tracking-tight truncate" title={branding.app_name}>{branding.app_name}</span>
           </div>
         )}
         {!collapsed && onClose && (

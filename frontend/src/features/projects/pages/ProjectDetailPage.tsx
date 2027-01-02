@@ -63,9 +63,9 @@ const icon = (d: string, size = 22) => (
 
 function getPriorityColor(priority: string): string {
   const map: Record<string, string> = {
-    URGENT: "var(--danger-600)",
-    HIGH: "var(--warning-600)",
-    MEDIUM: "var(--primary-600)",
+    URGENT: "var(--color-danger-600)",
+    HIGH: "var(--color-warning-600)",
+    MEDIUM: "var(--color-primary-600)",
     LOW: "var(--text-tertiary)",
   };
   return map[priority] || "var(--text-tertiary)";
