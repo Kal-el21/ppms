@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useTexts } from "@/i18n";
 
 interface ChartDatum {
   label: string;
@@ -21,6 +22,7 @@ const emptyDoughnut = (size: number, label: string) => (
 );
 
 export function DoughnutChart({ data, size = 160, thickness = 22 }: DoughnutChartProps) {
+  const t = useTexts();
   const total = data.reduce((sum, d) => sum + d.value, 0);
   const radius = (size - thickness) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -43,7 +45,7 @@ export function DoughnutChart({ data, size = 160, thickness = 22 }: DoughnutChar
   }, [data, total, circumference]);
 
   if (total === 0) {
-    return emptyDoughnut(size, "Tidak ada data");
+    return emptyDoughnut(size, t.common.noData);
   }
 
   return (
@@ -85,10 +87,11 @@ interface BarChartProps {
 }
 
 export function BarChart({ data, height = 180, formatValue }: BarChartProps) {
+  const t = useTexts();
   const max = Math.max(1, ...data.map((d) => d.value));
 
   if (data.length === 0) {
-    return <p className="text-[12.5px] text-ink-tertiary">Tidak ada data.</p>;
+    return <p className="text-[12.5px] text-ink-tertiary">{t.common.noData}</p>;
   }
 
   return (
@@ -116,10 +119,11 @@ interface GroupedBarChartProps {
 }
 
 export function GroupedBarChart({ data, height = 180, formatValue }: GroupedBarChartProps) {
+  const t = useTexts();
   const max = Math.max(1, ...data.map((d) => Math.max(d.value, d.value2 ?? 0)));
 
   if (data.length === 0) {
-    return <p className="text-[12.5px] text-ink-tertiary">Tidak ada data.</p>;
+    return <p className="text-[12.5px] text-ink-tertiary">{t.common.noData}</p>;
   }
 
   return (

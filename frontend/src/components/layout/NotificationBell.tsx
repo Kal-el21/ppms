@@ -1,9 +1,11 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNotifications, useMarkAsRead, useMarkAllAsRead } from "../../features/notifications/hooks/useNotifications";
+import { useTexts } from "@/i18n";
 import { useFormat } from "@/features/branding/hooks/useFormat";
 
 export default function NotificationBell() {
+  const t = useTexts();
   const { dateTime } = useFormat();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -48,12 +50,12 @@ export default function NotificationBell() {
       {open && (
         <div className="absolute right-0 z-50 mt-1.5 w-80 rounded-lg border border-border bg-surface shadow-lg overflow-hidden">
           <div className="flex items-center justify-between px-3.5 py-3 border-b border-border">
-            <span className="text-[13px] font-semibold">Notifications</span>
+            <span className="text-[13px] font-semibold">{t.notifications.title}</span>
             <button
               onClick={() => markAllAsRead()}
               className="text-[11.5px] font-medium text-primary-600 hover:text-primary-700"
             >
-              Tandai semua dibaca
+              {t.notifications.markAllRead}
             </button>
           </div>
 
@@ -65,7 +67,7 @@ export default function NotificationBell() {
                     <path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                   </svg>
                 </div>
-                <p className="text-[12.5px] text-ink-tertiary m-0">Tidak ada notifikasi</p>
+                <p className="text-[12.5px] text-ink-tertiary m-0">{t.notifications.empty}</p>
               </div>
             ) : (
               data?.data.map((notif) => (

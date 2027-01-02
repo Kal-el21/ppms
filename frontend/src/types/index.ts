@@ -1,3 +1,5 @@
+export type Language = "id" | "en";
+
 export type SystemRole = "ADMIN" | "USER" | "VIEWER";
 
 export interface User {
@@ -11,6 +13,8 @@ export interface User {
   two_fa_enabled?: boolean;
   email_notification_enabled?: boolean;
   must_change_password?: boolean;
+  /** null berarti mengikuti bahasa perusahaan. */
+  language?: Language | null;
 }
 
 export interface Division {

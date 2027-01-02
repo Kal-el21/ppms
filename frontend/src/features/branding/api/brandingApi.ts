@@ -1,5 +1,5 @@
 import axiosInstance from "@/api/axiosInstance";
-import type { ApiResponse } from "@/types";
+import type { ApiResponse, Language } from "@/types";
 
 export interface Branding {
   app_name: string;
@@ -11,6 +11,8 @@ export interface Branding {
   currency: string;
   locale: string;
   timezone: string;
+  /** Bahasa teks untuk user yang belum memilih sendiri. */
+  language: Language;
 }
 
 export type BrandingSettings = Omit<Branding, "logo_url" | "icon_url">;

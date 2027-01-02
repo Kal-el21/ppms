@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useLanguage } from "@/i18n";
 import type { Branding } from "../api/brandingApi";
 import { useBranding } from "./useBranding";
 
@@ -18,10 +19,12 @@ function knownTimezone(timezone: string) {
   }
 }
 
-export function createFormat({ currency, locale, timezone: companyTimezone }: Pick<Branding, "currency" | "locale" | "timezone">) {
+export function createFormat({ currency, locale, timezone: companyTimezone, language }: Pick<Branding, "currency" | "locale" | "timezone" | "language">) {
   const show = (formatter: Intl.DateTimeFormat) => (value: Value) => (value ? formatter.format(new Date(value)) : "—");
 
   const timezone = knownTimezone(companyTimezone);
+  // Supaya nama bulan di teks Inggris tidak berbahasa Indonesia; urutan tanggalnya sama.
+  const dateLocale = language === "en" && locale === "id-ID" ? "en-GB" : locale;
 
   // Database menyimpan dua angka desimal, jadi mata uang lain dibatasi dua.
   const digits = CURRENCIES_WITHOUT_CENTS.includes(currency) ? 0 : 2;
@@ -33,16 +36,17 @@ export function createFormat({ currency, locale, timezone: companyTimezone }: Pi
     moneyStep: 10 ** -digits,
     money: (value: number | null | undefined) => money.format(value ?? 0),
     /** Untuk tanggal tanpa jam. Nilainya tengah malam UTC, jadi tidak boleh digeser ke zona mana pun. */
-    date: show(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" })),
-    dateTime: show(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: timezone })),
-    dateTimeWithSeconds: show(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium", timeZone: timezone })),
+    date: show(new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeZone: "UTC" })),
+    dateTime: show(new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeStyle: "short", timeZone: timezone })),
+    dateTimeWithSeconds: show(new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeStyle: "medium", timeZone: timezone })),
     /** Tanggal dari sebuah waktu, menurut zona perusahaan. */
-    dayOf: show(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: timezone })),
+    dayOf: show(new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeZone: timezone })),
   };
 }
 
 /** Format uang, tanggal, dan jam menurut pengaturan perusahaan. Jangan memakai toLocaleString langsung. */
 export function useFormat() {
   const { currency, locale, timezone } = useBranding();
-  return useMemo(() => createFormat({ currency, locale, timezone }), [currency, locale, timezone]);
+  const language = useLanguage();
+  return useMemo(() => createFormat({ currency, locale, timezone, language }), [currency, locale, timezone, language]);
 }
