@@ -1,434 +1,120 @@
-﻿package service
+package service
 
 import (
-	"bytes"
 	"fmt"
+	"strings"
 
 	brandingentity "github.com/Kal-el21/backend/internal/domain/branding/entity"
 	"github.com/Kal-el21/backend/internal/domain/reporting/dto"
 	"github.com/Kal-el21/backend/internal/domain/reporting/repository"
-	"github.com/jung-kurt/gofpdf"
-	"github.com/xuri/excelize/v2"
+	userentity "github.com/Kal-el21/backend/internal/domain/user/entity"
 )
 
 type ReportingService interface {
-	Generate(req dto.GenerateReportRequest) ([]byte, string, string, error) // returns: fileBytes, fileName, contentType, error
+	// Generate menyusun laporan dalam bahasa user yang memintanya.
+	Generate(userID uint64, req dto.GenerateReportRequest) ([]byte, string, string, error) // returns: fileBytes, fileName, contentType, error
 }
 
-// SettingsProvider memberi mata uang dan format yang diatur admin.
+// SettingsProvider memberi mata uang, format, dan bahasa yang diatur admin.
 type SettingsProvider interface {
 	Get() (*brandingentity.AppSettings, error)
+}
+
+type UserProvider interface {
+	FindByID(id uint64) (*userentity.User, error)
 }
 
 type reportingService struct {
 	repo     repository.ReportingRepository
 	settings SettingsProvider
+	users    UserProvider
 }
 
-func NewReportingService(repo repository.ReportingRepository, settings SettingsProvider) ReportingService {
-	return &reportingService{repo: repo, settings: settings}
+func NewReportingService(repo repository.ReportingRepository, settings SettingsProvider, users UserProvider) ReportingService {
+	return &reportingService{repo: repo, settings: settings, users: users}
 }
 
-func (s *reportingService) Generate(req dto.GenerateReportRequest) ([]byte, string, string, error) {
-	switch dto.ReportType(req.Type) {
-	case dto.ReportProject:
-		return s.generateProjectReport(req.ProjectID, req.Format)
-	case dto.ReportTask:
-		return s.generateTaskReport(req.ProjectID, req.Format)
-	case dto.ReportBudget:
-		return s.generateBudgetReport(req.ProjectID, req.Format)
-	case dto.ReportMilestone:
-		return s.generateMilestoneReport(req.ProjectID, req.Format)
-	case dto.ReportHandover:
-		return s.generateHandoverReport(req.ProjectID, req.Format)
-	default:
-		return nil, "", "", fmt.Errorf("report type %s not yet implemented", req.Type)
-	}
-}
-
-func (s *reportingService) generateMilestoneReport(projectID *uint64, format string) ([]byte, string, string, error) {
-	rows, err := s.repo.GetMilestoneReport(projectID)
+func (s *reportingService) Generate(userID uint64, req dto.GenerateReportRequest) ([]byte, string, string, error) {
+	user, err := s.users.FindByID(userID)
 	if err != nil {
 		return nil, "", "", err
 	}
-
-	if format == "PDF" {
-		return generateMilestonePDF(rows)
-	}
-	return generateMilestoneExcel(rows)
-}
-
-func (s *reportingService) generateHandoverReport(projectID *uint64, format string) ([]byte, string, string, error) {
-	rows, err := s.repo.GetHandoverReport(projectID)
-	if err != nil {
-		return nil, "", "", err
-	}
-
-	if format == "PDF" {
-		return generateHandoverPDF(rows)
-	}
-	return generateHandoverExcel(rows)
-}
-
-func (s *reportingService) generateProjectReport(projectID *uint64, format string) ([]byte, string, string, error) {
-	rows, err := s.repo.GetProjectReport(projectID)
-	if err != nil {
-		return nil, "", "", err
-	}
-
-	if format == "PDF" {
-		return generateProjectPDF(rows)
-	}
-	return generateProjectExcel(rows)
-}
-
-func (s *reportingService) generateTaskReport(projectID *uint64, format string) ([]byte, string, string, error) {
-	rows, err := s.repo.GetTaskReport(projectID)
-	if err != nil {
-		return nil, "", "", err
-	}
-
-	if format == "PDF" {
-		return generateTaskPDF(rows)
-	}
-	return generateTaskExcel(rows)
-}
-
-func (s *reportingService) generateBudgetReport(projectID *uint64, format string) ([]byte, string, string, error) {
-	rows, err := s.repo.GetBudgetReport(projectID)
-	if err != nil {
-		return nil, "", "", err
-	}
-
 	// Laporan dengan mata uang yang salah lebih buruk daripada laporan yang gagal, jadi tidak memakai nilai bawaan.
 	settings, err := s.settings.Get()
 	if err != nil {
 		return nil, "", "", err
 	}
 
-	if format == "PDF" {
-		return generateBudgetPDF(rows, settings.Currency, settings.Locale)
-	}
-	return generateBudgetExcel(rows, settings.Currency)
-}
-
-// ===== PDF Generators =====
-
-func generateProjectPDF(rows []dto.ProjectReportRow) ([]byte, string, string, error) {
-	pdf := gofpdf.New("P", "mm", "A4", "")
-	pdf.AddPage()
-	pdf.SetFont("Arial", "B", 14)
-	pdf.Cell(190, 10, "Project Report")
-	pdf.Ln(12)
-
-	pdf.SetFont("Arial", "B", 10)
-	pdf.CellFormat(60, 8, "Name", "1", 0, "", false, 0, "")
-	pdf.CellFormat(30, 8, "Status", "1", 0, "", false, 0, "")
-	pdf.CellFormat(25, 8, "Progress", "1", 0, "", false, 0, "")
-	pdf.CellFormat(35, 8, "Start Date", "1", 0, "", false, 0, "")
-	pdf.CellFormat(35, 8, "End Date", "1", 1, "", false, 0, "")
-
-	pdf.SetFont("Arial", "", 9)
-	for _, row := range rows {
-		pdf.CellFormat(60, 8, row.Name, "1", 0, "", false, 0, "")
-		pdf.CellFormat(30, 8, row.Status, "1", 0, "", false, 0, "")
-		pdf.CellFormat(25, 8, fmt.Sprintf("%.1f%%", row.Progress), "1", 0, "", false, 0, "")
-		pdf.CellFormat(35, 8, row.StartDate, "1", 0, "", false, 0, "")
-		pdf.CellFormat(35, 8, row.EndDate, "1", 1, "", false, 0, "")
-	}
-
-	var buf bytes.Buffer
-	if err := pdf.Output(&buf); err != nil {
-		return nil, "", "", err
-	}
-
-	return buf.Bytes(), "project_report.pdf", "application/pdf", nil
-}
-
-func generateTaskPDF(rows []dto.TaskReportRow) ([]byte, string, string, error) {
-	pdf := gofpdf.New("P", "mm", "A4", "")
-	pdf.AddPage()
-	pdf.SetFont("Arial", "B", 14)
-	pdf.Cell(190, 10, "Task Report")
-	pdf.Ln(12)
-
-	pdf.SetFont("Arial", "B", 10)
-	pdf.CellFormat(70, 8, "Title", "1", 0, "", false, 0, "")
-	pdf.CellFormat(30, 8, "Status", "1", 0, "", false, 0, "")
-	pdf.CellFormat(25, 8, "Priority", "1", 0, "", false, 0, "")
-	pdf.CellFormat(25, 8, "Progress", "1", 0, "", false, 0, "")
-	pdf.CellFormat(35, 8, "Due Date", "1", 1, "", false, 0, "")
-
-	pdf.SetFont("Arial", "", 9)
-	for _, row := range rows {
-		pdf.CellFormat(70, 8, row.Title, "1", 0, "", false, 0, "")
-		pdf.CellFormat(30, 8, row.Status, "1", 0, "", false, 0, "")
-		pdf.CellFormat(25, 8, row.Priority, "1", 0, "", false, 0, "")
-		pdf.CellFormat(25, 8, fmt.Sprintf("%d%%", row.Progress), "1", 0, "", false, 0, "")
-		pdf.CellFormat(35, 8, row.DueDate, "1", 1, "", false, 0, "")
-	}
-
-	var buf bytes.Buffer
-	if err := pdf.Output(&buf); err != nil {
-		return nil, "", "", err
-	}
-
-	return buf.Bytes(), "task_report.pdf", "application/pdf", nil
-}
-
-func generateBudgetPDF(rows []dto.BudgetReportRow, currency, locale string) ([]byte, string, string, error) {
-	pdf := gofpdf.New("P", "mm", "A4", "")
-	pdf.AddPage()
-	pdf.SetFont("Arial", "B", 14)
-	pdf.Cell(190, 10, "Budget Report")
-	pdf.Ln(12)
-
-	pdf.SetFont("Arial", "B", 10)
-	pdf.CellFormat(60, 8, "Project", "1", 0, "", false, 0, "")
-	pdf.CellFormat(40, 8, "Allocated ("+currency+")", "1", 0, "R", false, 0, "")
-	pdf.CellFormat(40, 8, "Used ("+currency+")", "1", 0, "R", false, 0, "")
-	pdf.CellFormat(40, 8, "Remaining ("+currency+")", "1", 1, "R", false, 0, "")
-
-	pdf.SetFont("Arial", "", 9)
-	for _, row := range rows {
-		pdf.CellFormat(60, 8, row.ProjectName, "1", 0, "", false, 0, "")
-		pdf.CellFormat(40, 8, formatMoney(row.AllocatedBudget, currency, locale), "1", 0, "R", false, 0, "")
-		pdf.CellFormat(40, 8, formatMoney(row.UsedBudget, currency, locale), "1", 0, "R", false, 0, "")
-		pdf.CellFormat(40, 8, formatMoney(row.RemainingBudget, currency, locale), "1", 1, "R", false, 0, "")
-	}
-
-	var buf bytes.Buffer
-	if err := pdf.Output(&buf); err != nil {
-		return nil, "", "", err
-	}
-
-	return buf.Bytes(), "budget_report.pdf", "application/pdf", nil
-}
-
-// ===== Excel Generators =====
-
-func generateProjectExcel(rows []dto.ProjectReportRow) ([]byte, string, string, error) {
-	f := excelize.NewFile()
-	sheet := "Project Report"
-	f.SetSheetName("Sheet1", sheet)
-
-	headers := []string{"Name", "Status", "Progress (%)", "Start Date", "End Date"}
-	for i, h := range headers {
-		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
-		f.SetCellValue(sheet, cell, h)
-	}
-
-	for i, row := range rows {
-		r := i + 2
-		f.SetCellValue(sheet, fmt.Sprintf("A%d", r), row.Name)
-		f.SetCellValue(sheet, fmt.Sprintf("B%d", r), row.Status)
-		f.SetCellValue(sheet, fmt.Sprintf("C%d", r), row.Progress)
-		f.SetCellValue(sheet, fmt.Sprintf("D%d", r), row.StartDate)
-		f.SetCellValue(sheet, fmt.Sprintf("E%d", r), row.EndDate)
-	}
-
-	buf, err := f.WriteToBuffer()
+	t, err := s.table(dto.ReportType(req.Type), req.ProjectID, texts[settings.LanguageFor(user.Language)], settings.Currency)
 	if err != nil {
 		return nil, "", "", err
 	}
+	t.currency, t.locale = settings.Currency, settings.Locale
 
-	return buf.Bytes(), "project_report.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nil
+	fileName := strings.ToLower(req.Type) + "_report"
+	if req.Format == "PDF" {
+		file, err := t.pdf()
+		return file, fileName + ".pdf", "application/pdf", err
+	}
+	file, err := t.excel()
+	return file, fileName + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", err
 }
 
-func generateTaskExcel(rows []dto.TaskReportRow) ([]byte, string, string, error) {
-	f := excelize.NewFile()
-	sheet := "Task Report"
-	f.SetSheetName("Sheet1", sheet)
-
-	headers := []string{"Title", "Status", "Priority", "Progress (%)", "Due Date"}
-	for i, h := range headers {
-		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
-		f.SetCellValue(sheet, cell, h)
+func (s *reportingService) table(reportType dto.ReportType, projectID *uint64, tx text, currency string) (t table, err error) {
+	switch reportType {
+	case dto.ReportProject:
+		rows, err := s.repo.GetProjectReport(projectID)
+		if err != nil {
+			return t, err
+		}
+		t.title = tx.projectReport
+		t.columns = []column{{tx.name, 75, false}, {tx.status, 30, false}, {tx.progress, 25, false}, {tx.startDate, 30, false}, {tx.endDate, 30, false}}
+		for _, r := range rows {
+			t.rows = append(t.rows, []any{r.Name, tx.value(r.Status), r.Progress, r.StartDate, r.EndDate})
+		}
+	case dto.ReportTask:
+		rows, err := s.repo.GetTaskReport(projectID)
+		if err != nil {
+			return t, err
+		}
+		t.title = tx.taskReport
+		t.columns = []column{{tx.title, 80, false}, {tx.status, 32, false}, {tx.priority, 23, false}, {tx.progress, 25, false}, {tx.dueDate, 30, false}}
+		for _, r := range rows {
+			t.rows = append(t.rows, []any{r.Title, tx.value(r.Status), tx.value(r.Priority), float64(r.Progress), r.DueDate})
+		}
+	case dto.ReportBudget:
+		rows, err := s.repo.GetBudgetReport(projectID)
+		if err != nil {
+			return t, err
+		}
+		unit := " (" + currency + ")"
+		t.title = tx.budgetReport
+		t.columns = []column{{"Project", 70, false}, {tx.allocated + unit, 40, true}, {tx.used + unit, 40, true}, {tx.remaining + unit, 40, true}}
+		for _, r := range rows {
+			t.rows = append(t.rows, []any{r.ProjectName, money(r.AllocatedBudget), money(r.UsedBudget), money(r.RemainingBudget)})
+		}
+	case dto.ReportMilestone:
+		rows, err := s.repo.GetMilestoneReport(projectID)
+		if err != nil {
+			return t, err
+		}
+		t.title = tx.milestoneReport
+		t.columns = []column{{"Project", 48, false}, {"Milestone", 48, false}, {tx.status, 26, false}, {tx.progress, 24, false}, {tx.startDate, 22, false}, {tx.endDate, 22, false}}
+		for _, r := range rows {
+			t.rows = append(t.rows, []any{r.ProjectName, r.Name, tx.value(r.Status), r.Progress, r.StartDate, r.EndDate})
+		}
+	case dto.ReportHandover:
+		rows, err := s.repo.GetHandoverReport(projectID)
+		if err != nil {
+			return t, err
+		}
+		t.title = tx.handoverReport
+		t.columns = []column{{"Project", 42, false}, {tx.sender, 35, false}, {tx.receiver, 35, false}, {tx.status, 24, false}, {tx.deliveryDate, 25, false}, {tx.receivedAt, 29, false}}
+		for _, r := range rows {
+			t.rows = append(t.rows, []any{r.ProjectName, r.SenderName, r.ReceiverName, tx.value(r.Status), r.DeliveryDate, r.ReceivedAt})
+		}
+	default:
+		return t, fmt.Errorf("report type %s not yet implemented", reportType)
 	}
-
-	for i, row := range rows {
-		r := i + 2
-		f.SetCellValue(sheet, fmt.Sprintf("A%d", r), row.Title)
-		f.SetCellValue(sheet, fmt.Sprintf("B%d", r), row.Status)
-		f.SetCellValue(sheet, fmt.Sprintf("C%d", r), row.Priority)
-		f.SetCellValue(sheet, fmt.Sprintf("D%d", r), row.Progress)
-		f.SetCellValue(sheet, fmt.Sprintf("E%d", r), row.DueDate)
-	}
-
-	buf, err := f.WriteToBuffer()
-	if err != nil {
-		return nil, "", "", err
-	}
-
-	return buf.Bytes(), "task_report.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nil
-}
-
-func generateBudgetExcel(rows []dto.BudgetReportRow, currency string) ([]byte, string, string, error) {
-	f := excelize.NewFile()
-	sheet := "Budget Report"
-	f.SetSheetName("Sheet1", sheet)
-
-	headers := []string{"Project", "Allocated (" + currency + ")", "Used (" + currency + ")", "Remaining (" + currency + ")"}
-	for i, h := range headers {
-		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
-		f.SetCellValue(sheet, cell, h)
-	}
-
-	for i, row := range rows {
-		r := i + 2
-		f.SetCellValue(sheet, fmt.Sprintf("A%d", r), row.ProjectName)
-		f.SetCellValue(sheet, fmt.Sprintf("B%d", r), row.AllocatedBudget)
-		f.SetCellValue(sheet, fmt.Sprintf("C%d", r), row.UsedBudget)
-		f.SetCellValue(sheet, fmt.Sprintf("D%d", r), row.RemainingBudget)
-	}
-
-	// Nilainya tetap angka supaya bisa dijumlahkan. Pemisah ribuannya mengikuti bahasa Excel pembaca.
-	format := "#,##0"
-	if centDigits(currency) == 2 {
-		format += ".00"
-	}
-	style, err := f.NewStyle(&excelize.Style{CustomNumFmt: &format})
-	if err != nil {
-		return nil, "", "", err
-	}
-	if len(rows) > 0 {
-		f.SetCellStyle(sheet, "B2", fmt.Sprintf("D%d", len(rows)+1), style)
-	}
-	f.SetColWidth(sheet, "A", "A", 40)
-	f.SetColWidth(sheet, "B", "D", 24)
-
-	buf, err := f.WriteToBuffer()
-	if err != nil {
-		return nil, "", "", err
-	}
-
-	return buf.Bytes(), "budget_report.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nil
-}
-
-// ===== Milestone Report Generators =====
-
-func generateMilestonePDF(rows []dto.MilestoneReportRow) ([]byte, string, string, error) {
-	pdf := gofpdf.New("P", "mm", "A4", "")
-	pdf.AddPage()
-	pdf.SetFont("Arial", "B", 14)
-	pdf.Cell(190, 10, "Milestone Report")
-	pdf.Ln(12)
-
-	pdf.SetFont("Arial", "B", 9)
-	pdf.CellFormat(45, 8, "Project", "1", 0, "", false, 0, "")
-	pdf.CellFormat(50, 8, "Milestone", "1", 0, "", false, 0, "")
-	pdf.CellFormat(25, 8, "Status", "1", 0, "", false, 0, "")
-	pdf.CellFormat(20, 8, "Progress", "1", 0, "", false, 0, "")
-	pdf.CellFormat(25, 8, "Start", "1", 0, "", false, 0, "")
-	pdf.CellFormat(25, 8, "End", "1", 1, "", false, 0, "")
-
-	pdf.SetFont("Arial", "", 8)
-	for _, row := range rows {
-		pdf.CellFormat(45, 8, row.ProjectName, "1", 0, "", false, 0, "")
-		pdf.CellFormat(50, 8, row.Name, "1", 0, "", false, 0, "")
-		pdf.CellFormat(25, 8, row.Status, "1", 0, "", false, 0, "")
-		pdf.CellFormat(20, 8, fmt.Sprintf("%.1f%%", row.Progress), "1", 0, "", false, 0, "")
-		pdf.CellFormat(25, 8, row.StartDate, "1", 0, "", false, 0, "")
-		pdf.CellFormat(25, 8, row.EndDate, "1", 1, "", false, 0, "")
-	}
-
-	var buf bytes.Buffer
-	if err := pdf.Output(&buf); err != nil {
-		return nil, "", "", err
-	}
-
-	return buf.Bytes(), "milestone_report.pdf", "application/pdf", nil
-}
-
-func generateMilestoneExcel(rows []dto.MilestoneReportRow) ([]byte, string, string, error) {
-	f := excelize.NewFile()
-	sheet := "Milestone Report"
-	f.SetSheetName("Sheet1", sheet)
-
-	headers := []string{"Project", "Milestone", "Status", "Progress (%)", "Start Date", "End Date"}
-	for i, h := range headers {
-		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
-		f.SetCellValue(sheet, cell, h)
-	}
-
-	for i, row := range rows {
-		r := i + 2
-		f.SetCellValue(sheet, fmt.Sprintf("A%d", r), row.ProjectName)
-		f.SetCellValue(sheet, fmt.Sprintf("B%d", r), row.Name)
-		f.SetCellValue(sheet, fmt.Sprintf("C%d", r), row.Status)
-		f.SetCellValue(sheet, fmt.Sprintf("D%d", r), row.Progress)
-		f.SetCellValue(sheet, fmt.Sprintf("E%d", r), row.StartDate)
-		f.SetCellValue(sheet, fmt.Sprintf("F%d", r), row.EndDate)
-	}
-
-	buf, err := f.WriteToBuffer()
-	if err != nil {
-		return nil, "", "", err
-	}
-
-	return buf.Bytes(), "milestone_report.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nil
-}
-
-// ===== Handover Report Generators =====
-
-func generateHandoverPDF(rows []dto.HandoverReportRow) ([]byte, string, string, error) {
-	pdf := gofpdf.New("P", "mm", "A4", "")
-	pdf.AddPage()
-	pdf.SetFont("Arial", "B", 14)
-	pdf.Cell(190, 10, "Handover Report")
-	pdf.Ln(12)
-
-	pdf.SetFont("Arial", "B", 9)
-	pdf.CellFormat(40, 8, "Project", "1", 0, "", false, 0, "")
-	pdf.CellFormat(35, 8, "Sender", "1", 0, "", false, 0, "")
-	pdf.CellFormat(35, 8, "Receiver", "1", 0, "", false, 0, "")
-	pdf.CellFormat(25, 8, "Status", "1", 0, "", false, 0, "")
-	pdf.CellFormat(25, 8, "Delivery", "1", 0, "", false, 0, "")
-	pdf.CellFormat(30, 8, "Received At", "1", 1, "", false, 0, "")
-
-	pdf.SetFont("Arial", "", 8)
-	for _, row := range rows {
-		pdf.CellFormat(40, 8, row.ProjectName, "1", 0, "", false, 0, "")
-		pdf.CellFormat(35, 8, row.SenderName, "1", 0, "", false, 0, "")
-		pdf.CellFormat(35, 8, row.ReceiverName, "1", 0, "", false, 0, "")
-		pdf.CellFormat(25, 8, row.Status, "1", 0, "", false, 0, "")
-		pdf.CellFormat(25, 8, row.DeliveryDate, "1", 0, "", false, 0, "")
-		pdf.CellFormat(30, 8, row.ReceivedAt, "1", 1, "", false, 0, "")
-	}
-
-	var buf bytes.Buffer
-	if err := pdf.Output(&buf); err != nil {
-		return nil, "", "", err
-	}
-
-	return buf.Bytes(), "handover_report.pdf", "application/pdf", nil
-}
-
-func generateHandoverExcel(rows []dto.HandoverReportRow) ([]byte, string, string, error) {
-	f := excelize.NewFile()
-	sheet := "Handover Report"
-	f.SetSheetName("Sheet1", sheet)
-
-	headers := []string{"Project", "Sender", "Receiver", "Status", "Delivery Date", "Received At"}
-	for i, h := range headers {
-		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
-		f.SetCellValue(sheet, cell, h)
-	}
-
-	for i, row := range rows {
-		r := i + 2
-		f.SetCellValue(sheet, fmt.Sprintf("A%d", r), row.ProjectName)
-		f.SetCellValue(sheet, fmt.Sprintf("B%d", r), row.SenderName)
-		f.SetCellValue(sheet, fmt.Sprintf("C%d", r), row.ReceiverName)
-		f.SetCellValue(sheet, fmt.Sprintf("D%d", r), row.Status)
-		f.SetCellValue(sheet, fmt.Sprintf("E%d", r), row.DeliveryDate)
-		f.SetCellValue(sheet, fmt.Sprintf("F%d", r), row.ReceivedAt)
-	}
-
-	buf, err := f.WriteToBuffer()
-	if err != nil {
-		return nil, "", "", err
-	}
-
-	return buf.Bytes(), "handover_report.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nil
+	return t, nil
 }

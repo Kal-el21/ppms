@@ -303,7 +303,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 
 	// Dashboard / Reporting / Search
 	dashboardSvc := dashboardservice.NewDashboardService(dashboardRepository)
-	reportingSvc := reportingservice.NewReportingService(reportingRepository, brandingSvc)
+	reportingSvc := reportingservice.NewReportingService(reportingRepository, brandingSvc, userRepository)
 	searchSvc := searchservice.NewSearchService(searchRepository)
 
 	// Import / Export (full backup & restore, ADMIN only)

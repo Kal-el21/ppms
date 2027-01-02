@@ -52,7 +52,7 @@ func (h *ReportingHandler) GenerateForProject(c *gin.Context) {
 }
 
 func (h *ReportingHandler) generateAndRespond(c *gin.Context, req dto.GenerateReportRequest) {
-	fileBytes, fileName, contentType, err := h.service.Generate(req)
+	fileBytes, fileName, contentType, err := h.service.Generate(c.GetUint64("user_id"), req)
 	if err != nil {
 		response.Error(c, apperrors.New(apperrors.ErrInternal, err.Error()))
 		return

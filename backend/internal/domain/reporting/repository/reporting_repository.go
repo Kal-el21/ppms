@@ -30,7 +30,7 @@ func (r *reportingRepository) GetProjectReport(projectID *uint64) ([]dto.Project
 	if projectID != nil {
 		query = query.Where("projects.id = ?", *projectID)
 	}
-	err := query.Scan(&rows).Error
+	err := query.Order("projects.id").Scan(&rows).Error
 	return rows, err
 }
 
@@ -42,7 +42,7 @@ func (r *reportingRepository) GetTaskReport(projectID *uint64) ([]dto.TaskReport
 	if projectID != nil {
 		query = query.Where("tasks.project_id = ?", *projectID)
 	}
-	err := query.Scan(&rows).Error
+	err := query.Order("tasks.project_id, tasks.id").Scan(&rows).Error
 	return rows, err
 }
 
@@ -56,7 +56,7 @@ func (r *reportingRepository) GetBudgetReport(projectID *uint64) ([]dto.BudgetRe
 	if projectID != nil {
 		query = query.Where("budgets.project_id = ?", *projectID)
 	}
-	err := query.Scan(&rows).Error
+	err := query.Order("budgets.project_id, budgets.id").Scan(&rows).Error
 	return rows, err
 }
 
@@ -70,7 +70,7 @@ func (r *reportingRepository) GetMilestoneReport(projectID *uint64) ([]dto.Miles
 	if projectID != nil {
 		query = query.Where("milestones.project_id = ?", *projectID)
 	}
-	query = query.Order("milestones.order_index ASC")
+	query = query.Order("milestones.project_id, milestones.order_index, milestones.id")
 	err := query.Scan(&rows).Error
 	return rows, err
 }
@@ -86,7 +86,7 @@ func (r *reportingRepository) GetHandoverReport(projectID *uint64) ([]dto.Handov
 	if projectID != nil {
 		query = query.Where("handovers.project_id = ?", *projectID)
 	}
-	query = query.Order("handovers.created_at DESC")
+	query = query.Order("handovers.created_at DESC, handovers.id DESC")
 	err := query.Scan(&rows).Error
 	return rows, err
 }
