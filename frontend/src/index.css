@@ -60,11 +60,32 @@
   --shadow-md: 0 4px 6px rgba(15, 18, 32, 0.04), 0 2px 4px rgba(15, 18, 32, 0.08);
   --shadow-lg: 0 10px 15px rgba(15, 18, 32, 0.04), 0 4px 6px rgba(15, 18, 32, 0.1);
 
-  --ring: var(--primary-600);
+  --ring: var(--color-primary-600);
 
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, sans-serif;
 
   --shadow-none: none;
+}
+
+/* Warna utama pilihan admin. 600 dipakai apa adanya; yang terang memakai tingkat terang tetap
+   supaya tetap terbaca di tema gelap, yang gelap dicampur hitam. */
+:root[data-brand] {
+  --color-primary-50: oklch(from var(--brand) 0.97 calc(c * 0.06) h);
+  --color-primary-100: oklch(from var(--brand) 0.93 calc(c * 0.13) h);
+  --color-primary-200: oklch(from var(--brand) 0.88 calc(c * 0.24) h);
+  --color-primary-300: oklch(from var(--brand) 0.81 calc(c * 0.43) h);
+  --color-primary-400: oklch(from var(--brand) 0.71 calc(c * 0.67) h);
+  --color-primary-500: oklch(from var(--brand) 0.62 calc(c * 0.87) h);
+  --color-primary-600: var(--brand);
+  --color-primary-700: color-mix(in oklab, var(--color-primary-600) 85%, black);
+  --color-primary-800: color-mix(in oklab, var(--brand) 70%, black);
+  --color-primary-900: color-mix(in oklab, var(--brand) 55%, black);
+}
+
+/* Warna yang sangat gelap diterangkan di tema gelap supaya tombol dan grafik tidak menyatu dengan latar. */
+.dark[data-brand] {
+  --color-primary-600: oklch(from var(--brand) max(l, 0.53) c h);
+  --color-primary-800: oklch(from var(--brand) 0.43 c h);
 }
 
 @theme inline {
@@ -74,7 +95,7 @@
   --color-card-foreground: var(--text-primary);
   --color-popover: var(--surface);
   --color-popover-foreground: var(--text-primary);
-  --color-primary: var(--primary-600);
+  --color-primary: var(--color-primary-600);
   --color-primary-foreground: #ffffff;
   --color-secondary: var(--surface-secondary);
   --color-secondary-foreground: var(--text-primary);
@@ -82,10 +103,10 @@
   --color-muted-foreground: var(--text-secondary);
   --color-accent: var(--surface-secondary);
   --color-accent-foreground: var(--text-primary);
-  --color-destructive: var(--danger-600);
+  --color-destructive: var(--color-danger-600);
   --color-input: var(--border);
-  --color-ring: var(--primary-600);
-  --color-chart-1: var(--primary-600);
+  --color-ring: var(--color-primary-600);
+  --color-chart-1: var(--color-primary-600);
   --color-chart-2: #7C3AED;
   --color-chart-3: #0891B2;
   --color-chart-4: #059669;
@@ -93,12 +114,12 @@
 
   --color-sidebar: var(--surface);
   --color-sidebar-foreground: var(--text-primary);
-  --color-sidebar-primary: var(--primary-600);
+  --color-sidebar-primary: var(--color-primary-600);
   --color-sidebar-primary-foreground: #ffffff;
   --color-sidebar-accent: var(--surface-secondary);
   --color-sidebar-accent-foreground: var(--text-primary);
   --color-sidebar-border: var(--border);
-  --color-sidebar-ring: var(--primary-600);
+  --color-sidebar-ring: var(--color-primary-600);
 
   --radius-sm: 6px;
   --radius-md: 8px;

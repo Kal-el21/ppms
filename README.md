@@ -40,6 +40,7 @@ PPMS adalah aplikasi internal perusahaan untuk mengelola siklus hidup proyek dar
 - **Dashboard & Reporting** — ringkasan metrik, laporan PDF/Excel, global search
 - **Portfolio View** — daftar project dengan filter/sorting, health status, ringkasan budget CAPEX/OPEX, pagu tahunan, dan Admin Direct Create
 - **Import/Export** — menyalin project beserta relasinya lewat file JSON (ADMIN only)
+- **Identitas Aplikasi** — nama, logo, ikon, dan warna bisa diganti ADMIN tanpa mengubah kode
 - **Audit Trail** — seluruh aktivitas penting tercatat dengan redaksi field sensitif
 
 ---
@@ -145,6 +146,7 @@ ppms-backend/
 │   ├── shared/
 │   │   ├── errors/errors.go       ← error codes & AppError struct
 │   │   ├── response/response.go   ← standar response envelope JSON
+│   │   ├── image/image.go         ← unggah & kirim gambar (foto profil, logo, ikon)
 │   │   └── logger/logger.go       ← zerolog initialization
 │   ├── events/
 │   │   ├── bus.go                 ← in-memory pub/sub event bus
@@ -168,6 +170,7 @@ ppms-backend/
 │       ├── audit/                 ← write-once audit log
 │       ├── reporting/             ← PDF & Excel generation
 │       ├── search/                ← pg_trgm full-text search
+│       ├── branding/              ← nama, logo, ikon, dan warna aplikasi
 │       └── import_export/         ← export & import project lewat JSON, ADMIN only
 ├── migrations/
 │   ├── 000001_init_schema.up.sql  ← semua 18 tabel + indexes
@@ -230,6 +233,7 @@ ppms-frontend/
 │   │   ├── dashboard/
 │   │   ├── reporting/
 │   │   ├── search/
+│   │   ├── branding/               ← identitas aplikasi: pengaturan dan pemakaiannya
 │   │   └── audit/
 │   ├── routes/
 │   │   ├── AppRouter.tsx           ← semua route definition
@@ -310,7 +314,7 @@ FRONTEND_URL=http://localhost:5174
 TRUSTED_PROXIES=127.0.0.1,::1,172.16.0.0/12
 ```
 
-Kalau `SMTP_USER` atau `SMTP_PASSWORD` kosong, tidak ada email yang terkirim. User yang mengaktifkan 2FA lalu tidak bisa login, karena kode OTP-nya dikirim lewat email. `SMTP_FROM` wajib berisi alamat yang diizinkan server SMTP.
+Kalau `SMTP_USER` atau `SMTP_PASSWORD` kosong, tidak ada email yang terkirim. User yang mengaktifkan 2FA lalu tidak bisa login, karena kode OTP-nya dikirim lewat email. `SMTP_FROM` wajib berisi alamat yang diizinkan server SMTP. Nama pengirim di depan alamat itu tidak mengikuti pengaturan Identitas Aplikasi, jadi ganti juga di sini.
 
 `TRUSTED_PROXIES` boleh tidak diisi; nilai di atas adalah bawaannya dan cocok untuk nginx di jaringan Docker compose. Ubah kalau jaringan Docker memakai rentang lain.
 
@@ -375,7 +379,7 @@ Akses:
 
 ### 6.1 Schema Overview
 
-18 tabel utama, dibagi per domain:
+Tabel utama, dibagi per domain:
 
 | Domain | Tabel |
 |---|---|
@@ -387,6 +391,7 @@ Akses:
 | Storage & Handover | `attachments`, `handovers` |
 | Notification | `notifications`, `notification_preferences` |
 | Audit | `audit_logs` |
+| Pengaturan | `app_settings` (selalu satu baris) |
 
 ### 6.2 Key Design Decisions
 
@@ -611,6 +616,17 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | POST | `/me/photo` | Upload foto profil (JPG, PNG, atau WebP, maks 5 MB). Foto lama dihapus |
 | POST | `/me/toggle-2fa` | Toggle 2FA |
 | POST | `/me/toggle-email-notification` | Toggle email notification |
+
+#### Identitas Aplikasi
+| Method | Path | Role |
+|---|---|---|
+| GET | `/branding` | Publik, karena dipakai halaman login |
+| GET | `/branding/logo`, `/branding/icon` | Publik; 404 kalau belum diunggah |
+| PUT | `/admin/branding` | ADMIN. `app_name`, `company_name`, `primary_color`; isian yang tidak dikirim tidak berubah |
+| POST | `/admin/branding/logo`, `/admin/branding/icon` | ADMIN. Field `file` (JPG, PNG, atau WebP, maks 2 MB). Gambar lama dihapus |
+| DELETE | `/admin/branding/logo`, `/admin/branding/icon` | ADMIN. Kembali ke bawaan |
+
+`primary_color` berformat `#RRGGBB` dan ditolak kalau kontrasnya dengan teks putih di bawah 4,5:1.
 
 #### Division
 | Method | Path | Role |
@@ -846,6 +862,7 @@ Satu bucket tertutup, dengan object path:
 ```
 {ENTITY_TYPE}/{ENTITY_ID}/{UUID}
 profile-photos/{USER_ID}/{UUID}.{jpg|png|webp}
+branding/{logo|icon}/{UUID}.{jpg|png|webp}
 ```
 
 Nama asli lampiran hanya disimpan di tabel `attachments`. Di development bucket dibuat otomatis saat unggahan pertama. Di production bucket harus dibuat sendiri (lihat 15.2).
@@ -978,6 +995,7 @@ curl -X POST https://api.ppms.yourcompany.com/api/v1/projects/5/reports/generate
 | `auth` | LOGIN_SUCCESS, LOGIN_FAILED, PASSWORD_CHANGED, SESSIONS_REVOKED |
 | `user` | CREATE_USER, UPDATE_USER, ASSIGN_ROLE, DEACTIVATE_USER, RESTORE_USER |
 | `division` | CREATE_DIVISION, UPDATE_DIVISION, DELETE_DIVISION |
+| `branding` | UPDATE_BRANDING, UPDATE_BRANDING_LOGO, UPDATE_BRANDING_ICON |
 | `project_request` | SUBMIT_REQUEST, REVIEW_REQUEST_APPROVED/REJECTED/REQUEST_REVISION, REVISE_REQUEST |
 | `project` | CHANGE_PROJECT_STATUS, CREATE_PROJECT_DIRECT |
 | `import_export` | EXPORT_DATA, IMPORT_DATA |
@@ -1026,7 +1044,7 @@ Request ke API → cookie terkirim otomatis
               → Refresh gagal karena gangguan → pesan error, pengguna tetap di halamannya
 ```
 
-Kalau `GET /me` gagal karena gangguan saat aplikasi dibuka, halaman menampilkan pesan dengan tombol "Coba lagi". Cache TanStack Query dikosongkan setiap login, supaya data akun sebelumnya tidak terlihat.
+Kalau `GET /me` gagal karena gangguan saat aplikasi dibuka, halaman menampilkan pesan dengan tombol "Coba lagi". Cache TanStack Query, kecuali identitas aplikasi, dikosongkan setiap login supaya data akun sebelumnya tidak terlihat.
 
 ### 14.3 Route Guard
 
@@ -1043,7 +1061,15 @@ Kalau `GET /me` gagal karena gangguan saat aplikasi dibuka, halaman menampilkan 
 </Route>
 ```
 
-### 14.4 Error Handling (Frontend)
+### 14.4 Identitas Aplikasi
+
+ADMIN mengatur nama, logo, ikon, dan warna di Settings → Identitas Aplikasi (`/settings/branding`). Hasilnya dipakai di halaman login, sidebar, tab browser, serta email kode login dan notifikasi. Email kegagalan backup tetap memakai nama PPMS, karena bisa terkirim saat database mati. Tanpa ikon, aplikasi menampilkan huruf pertama namanya.
+
+`useApplyBranding` memasang warna pilihan sebagai variabel CSS `--brand`, lalu `src/index.css` menghitung warna turunannya. Komponen baru cukup memakai kelas `primary-*`. Di CSS atau grafik, tulis `var(--color-primary-600)`. Warna selain bawaan butuh browser yang mendukung relative color syntax (Chrome dan Edge 119, Safari 16.4, Firefox 128, atau lebih baru).
+
+Identitas terakhir disimpan di `localStorage` (`ppms-branding`) supaya nama dan warna bawaan tidak sempat terlihat saat halaman dimuat.
+
+### 14.5 Error Handling (Frontend)
 
 Semua error dari API memiliki struktur `{ success: false, code: string, message: string }`. Frontend memetakan `code` ke pesan Bahasa Indonesia menggunakan `src/lib/errorMessages.ts`. Jika code tidak dikenali, fallback ke `message` dari backend.
 

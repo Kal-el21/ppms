@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
+import { useApplyBranding } from "@/features/branding/hooks/useBranding";
 import DashboardLayout from "../components/layout/DashboardLayout";
 import LoginPage from "../features/auth/pages/LoginPage";
 import GantiPasswordPage from "../features/auth/pages/GantiPasswordPage";
@@ -21,10 +22,12 @@ import NotificationPreferencesPage from "@/features/notifications/pages/Notifica
 import SettingsPage from "@/features/settings/pages/SettingsPage";
 import BudgetYearSettingsPage from "@/features/budgets/pages/BudgetYearSettingsPage";
 import ApprovalWorkflowPage from "@/features/approval/pages/ApprovalWorkflowPage";
+import BrandingSettingsPage from "@/features/branding/pages/BrandingSettingsPage";
 import ImportExportPage from "@/features/import-export/pages/ImportExportPage";
 
 
 function AppRouter() {
+  useApplyBranding();
   return (
     <BrowserRouter>
       <Routes>
@@ -57,6 +60,7 @@ function AppRouter() {
               <Route path="/approval-workflows" element={<ApprovalWorkflowPage />} />
               <Route path="/settings/budget-years" element={<BudgetYearSettingsPage />} />
               <Route path="/settings/import-export" element={<ImportExportPage />} />
+              <Route path="/settings/branding" element={<BrandingSettingsPage />} />
               <Route path="/projects/new" element={<AdminCreateProjectPage />} />
             </Route>
           </Route>

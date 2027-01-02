@@ -20,6 +20,9 @@ const fileFoto = "testdata/akses.golden"
 var routePublik = map[string]bool{
 	"GET /health":                  true,
 	"GET /ready":                   true,
+	"GET /api/v1/branding":         true,
+	"GET /api/v1/branding/logo":    true,
+	"GET /api/v1/branding/icon":    true,
 	"POST /api/v1/auth/login":      true,
 	"POST /api/v1/auth/verify-otp": true,
 	"POST /api/v1/auth/resend-otp": true,

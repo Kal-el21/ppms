@@ -5,6 +5,7 @@ import (
 	"html"
 	"strings"
 
+	brandingentity "github.com/Kal-el21/backend/internal/domain/branding/entity"
 	"github.com/Kal-el21/backend/internal/domain/notification/entity"
 	"github.com/Kal-el21/backend/internal/domain/notification/repository"
 	userentity "github.com/Kal-el21/backend/internal/domain/user/entity"
@@ -30,6 +31,11 @@ type UserEmailProvider interface {
 	FindByID(id uint64) (*userentity.User, error)
 }
 
+// BrandProvider memberi nama dan warna yang dipakai di email.
+type BrandProvider interface {
+	Current() brandingentity.AppSettings
+}
+
 type NotificationService interface {
 	Create(params CreateNotificationParams) error
 	CreateOncePerDay(params CreateNotificationParams) error
@@ -44,6 +50,7 @@ type notificationService struct {
 	prefRepo     repository.PreferenceRepository
 	emailSender  EmailSender
 	userProvider UserEmailProvider
+	brand        BrandProvider
 	siteURL      string
 }
 
@@ -52,6 +59,7 @@ func NewNotificationService(
 	prefRepo repository.PreferenceRepository,
 	emailSender EmailSender,
 	userProvider UserEmailProvider,
+	brand BrandProvider,
 	siteURL string, // awal tautan di email, misalnya https://ppms.contoh.id
 ) NotificationService {
 	return &notificationService{
@@ -59,6 +67,7 @@ func NewNotificationService(
 		prefRepo:     prefRepo,
 		emailSender:  emailSender,
 		userProvider: userProvider,
+		brand:        brand,
 		siteURL:      strings.TrimRight(siteURL, "/"),
 	}
 }
@@ -98,23 +107,27 @@ func (s *notificationService) Create(params CreateNotificationParams) error {
 			return
 		}
 
+		brand := s.brand.Current()
 		htmlBody := fmt.Sprintf(`
 			<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;">
-				<div style="background:linear-gradient(135deg,#2563EB,#DC2626);padding:16px 24px;border-radius:8px 8px 0 0;">
-					<p style="color:white;font-size:16px;font-weight:700;margin:0;">PPMS</p>
+				<div style="background:%s;padding:16px 24px;border-radius:8px 8px 0 0;">
+					<p style="color:white;font-size:16px;font-weight:700;margin:0;">%s</p>
 				</div>
 				<div style="background:#fff;border:1px solid #E2E8F0;border-top:none;padding:24px;border-radius:0 0 8px 8px;">
 					<p style="font-size:16px;font-weight:600;color:#0F172A;margin:0 0 8px;">%s</p>
 					<p style="font-size:14px;color:#64748B;margin:0 0 20px;line-height:1.6;">%s</p>
-					<a href="%s" style="display:inline-block;background:#2563EB;color:white;text-decoration:none;padding:10px 20px;border-radius:6px;font-size:13px;font-weight:600;">
+					<a href="%s" style="display:inline-block;background:%s;color:white;text-decoration:none;padding:10px 20px;border-radius:6px;font-size:13px;font-weight:600;">
 						Lihat Detail
 					</a>
 				</div>
 			</div>`,
+			brand.PrimaryColor,
+			html.EscapeString(brand.AppName),
 			// Judul dan pesan memuat teks dari pengguna, misalnya nama task.
 			html.EscapeString(params.Title),
 			html.EscapeString(params.Message),
 			html.EscapeString(s.siteURL+params.ActionURL),
+			brand.PrimaryColor,
 		)
 
 		_ = s.emailSender.SendNotification(user.Email, params.Title, htmlBody)

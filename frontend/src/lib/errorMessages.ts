@@ -65,6 +65,9 @@ const fieldLabels: Record<string, string> = {
   budget: "Budget",
   user_ids: "Assignee",
   milestone_id: "Milestone",
+  app_name: "Nama aplikasi",
+  company_name: "Nama perusahaan",
+  primary_color: "Warna utama",
 };
 
 const ruleMessages: Record<string, (param: string) => string> = {
@@ -80,6 +83,8 @@ const ruleMessages: Record<string, (param: string) => string> = {
   unique: () => "sudah terdaftar",
   viewer_role: () => "memakai akun Viewer, jadi hanya bisa menjadi Observer",
   email: () => "bukan alamat email yang benar",
+  hexcolor: () => "harus berupa kode warna seperti #2563EB",
+  contrast: () => "terlalu terang, jadi teks putih di tombol sulit dibaca. Pilih warna yang lebih gelap",
 };
 
 function describeField({ field, rule, param = "" }: FieldError): string {

@@ -45,34 +45,34 @@ export default function DashboardPage() {
 
   const statusData = [
     { label: "Planned", value: data?.by_status?.PLANNED ?? 0, color: "var(--ink-tertiary)" },
-    { label: "Active", value: data?.by_status?.ACTIVE ?? 0, color: "var(--primary-600)" },
-    { label: "On Hold", value: data?.by_status?.ON_HOLD ?? 0, color: "var(--warning-600)" },
+    { label: "Active", value: data?.by_status?.ACTIVE ?? 0, color: "var(--color-primary-600)" },
+    { label: "On Hold", value: data?.by_status?.ON_HOLD ?? 0, color: "var(--color-warning-600)" },
     { label: "Completed", value: data?.by_status?.COMPLETED ?? 0, color: "var(--color-chart-4)" },
-    { label: "Cancelled", value: data?.by_status?.CANCELLED ?? 0, color: "var(--danger-600)" },
+    { label: "Cancelled", value: data?.by_status?.CANCELLED ?? 0, color: "var(--color-danger-600)" },
   ].filter((d) => d.value > 0);
 
   const initiationData = [
-    { label: "New", value: data?.by_initiation?.NEW_INITIATIVE ?? 0, color: "var(--primary-600)" },
+    { label: "New", value: data?.by_initiation?.NEW_INITIATIVE ?? 0, color: "var(--color-primary-600)" },
     { label: "Renewal", value: data?.by_initiation?.RENEWAL ?? 0, color: "var(--color-chart-2)" },
     { label: "Enhancement", value: data?.by_initiation?.ENHANCEMENT ?? 0, color: "var(--color-chart-3)" },
   ].filter((d) => d.value > 0);
 
   const priorityData = [
     { label: "Low", value: data?.by_priority?.LOW ?? 0, color: "var(--ink-tertiary)" },
-    { label: "Medium", value: data?.by_priority?.MEDIUM ?? 0, color: "var(--primary-600)" },
-    { label: "High", value: data?.by_priority?.HIGH ?? 0, color: "var(--warning-600)" },
-    { label: "Urgent", value: data?.by_priority?.URGENT ?? 0, color: "var(--danger-600)" },
+    { label: "Medium", value: data?.by_priority?.MEDIUM ?? 0, color: "var(--color-primary-600)" },
+    { label: "High", value: data?.by_priority?.HIGH ?? 0, color: "var(--color-warning-600)" },
+    { label: "Urgent", value: data?.by_priority?.URGENT ?? 0, color: "var(--color-danger-600)" },
   ];
 
   const healthData = [
     { label: "Green", value: data?.health_green ?? 0, color: "var(--color-chart-4)" },
-    { label: "Yellow", value: data?.health_yellow ?? 0, color: "var(--warning-600)" },
-    { label: "Red", value: data?.health_red ?? 0, color: "var(--danger-600)" },
+    { label: "Yellow", value: data?.health_yellow ?? 0, color: "var(--color-warning-600)" },
+    { label: "Red", value: data?.health_red ?? 0, color: "var(--color-danger-600)" },
   ].filter((d) => d.value > 0);
 
   const budgetData = [
-    { label: "CAPEX", value: Math.round(data?.capex_allocated ?? 0), color: "var(--primary-600)" },
-    { label: "CAPEX Used", value: Math.round(data?.capex_used ?? 0), color: "var(--primary-800)" },
+    { label: "CAPEX", value: Math.round(data?.capex_allocated ?? 0), color: "var(--color-primary-600)" },
+    { label: "CAPEX Used", value: Math.round(data?.capex_used ?? 0), color: "var(--color-primary-800)" },
     { label: "OPEX", value: Math.round(data?.opex_allocated ?? 0), color: "var(--color-chart-2)" },
     { label: "OPEX Used", value: Math.round(data?.opex_used ?? 0), color: "var(--color-chart-2)" },
   ];
@@ -80,15 +80,15 @@ export default function DashboardPage() {
   const budgetMasterData = (data?.budget_master ?? []).map((item) => ({
     label: item.budget_name,
     value: Math.round(item.allocated),
-    color: item.budget_type === "CAPEX" ? "var(--primary-600)" : "var(--color-chart-2)",
+    color: item.budget_type === "CAPEX" ? "var(--color-primary-600)" : "var(--color-chart-2)",
     value2: Math.round(item.used),
-    color2: item.budget_type === "CAPEX" ? "var(--primary-800)" : "#5B21B6",
+    color2: item.budget_type === "CAPEX" ? "var(--color-primary-800)" : "#5B21B6",
   }));
 
   const absorptionData = (data?.absorption ?? []).map((item) => ({
     label: item.project_code,
     value: Math.round(item.usage_percentage),
-    color: item.budget_type === "CAPEX" ? "var(--primary-600)" : "var(--color-chart-2)",
+    color: item.budget_type === "CAPEX" ? "var(--color-primary-600)" : "var(--color-chart-2)",
   }));
 
   const deadlineList = deadlines ?? data?.upcoming_deadlines ?? [];

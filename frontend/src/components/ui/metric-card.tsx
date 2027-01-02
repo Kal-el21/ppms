@@ -38,7 +38,7 @@ function Sparkline({ data }: { data: number[] }) {
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="flex-shrink-0">
       <polyline
         fill="none"
-        stroke="var(--primary-600)"
+        stroke="var(--color-primary-600)"
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"

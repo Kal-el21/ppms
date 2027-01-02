@@ -61,7 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async () => {
     // Data akun sebelumnya di tab ini tidak boleh terlihat oleh akun yang baru masuk.
-    queryClient.clear();
+    // Identitas aplikasi sama untuk semua akun dan sedang dipakai di akar aplikasi, jadi dibiarkan.
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "branding" });
     await loadUser();
   }, [loadUser]);
 

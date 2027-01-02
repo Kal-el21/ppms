@@ -5,6 +5,8 @@ import { z } from "zod";
 import { useAuth } from "../context/AuthContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../../../lib/theme";
+import { BrandMark } from "../../branding/components/BrandMark";
+import { useBranding } from "../../branding/hooks/useBranding";
 import { useLogin, useVerifyOTP, useResendOTP } from "../hooks/useAuthActions";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -29,6 +31,7 @@ export default function LoginPage() {
   // Halaman yang tadinya dibuka sebelum diminta login.
   const returnTo = useLocation().state?.from ?? "/dashboard";
   const { theme, toggleTheme } = useTheme();
+  const branding = useBranding();
 
   const [step, setStep] = useState<"credentials" | "otp">("credentials");
   const [otpSessionToken, setOtpSessionToken] = useState("");
@@ -90,14 +93,18 @@ export default function LoginPage() {
       <div className="hidden lg:flex lg:w-[44%] relative overflow-hidden bg-primary-700 p-12 flex-col justify-between">
         <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "radial-gradient(circle at 2px 2px, white 1px, transparent 0)", backgroundSize: "28px 28px" }} />
         <div className="relative flex items-center gap-2.5">
-          <img src="/assets/brand/logo-indonesia-re.png" alt="Indonesia Re" className="h-[36px] w-auto object-contain" />
+          {/* Latar putih supaya logo warna apa pun tetap terlihat di atas warna utama. */}
+          <span className="bg-white rounded-md p-1.5">
+            <BrandMark className="h-[36px] max-w-[220px]" />
+          </span>
+          <span className="text-white font-semibold text-[17px] tracking-tight">{branding.app_name}</span>
         </div>
         <div className="relative">
           <h1 className="text-white text-[28px] font-semibold leading-tight tracking-tight mb-3 max-w-md">Kelola portofolio proyek perusahaan dalam satu tempat.</h1>
           <p className="text-white/75 text-[14px] leading-relaxed max-w-sm">Dari pengajuan, approval, hingga eksekusi — pantau setiap proyek, anggaran, dan tim Anda secara real-time.</p>
         </div>
         <div className="relative flex items-center gap-6 text-white/60 text-[12.5px]">
-          <span>© 2026 PPMS Internal</span>
+          <span>© {new Date().getFullYear()} {branding.company_name || branding.app_name}</span>
         </div>
       </div>
 
@@ -112,8 +119,8 @@ export default function LoginPage() {
 
         <div className="w-full max-w-[360px]">
           <div className="lg:hidden flex items-center gap-2.5 mb-8">
-            <img src="/assets/brand/logo-indonesia-re.png" alt="Indonesia Re" className="h-[32px] w-auto object-contain" />
-            <span className="font-semibold text-[15px] tracking-tight">PPMS</span>
+            <BrandMark className="h-[32px] max-w-[200px]" />
+            <span className="font-semibold text-[15px] tracking-tight">{branding.app_name}</span>
           </div>
 
           {step === "credentials" ? (
