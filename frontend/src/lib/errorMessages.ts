@@ -87,6 +87,7 @@ const ruleMessages: Record<string, (param: string) => string> = {
   viewer_role: () => "memakai akun Viewer, jadi hanya bisa menjadi Observer",
   email: () => "bukan alamat email yang benar",
   hexcolor: () => "harus berupa kode warna seperti #2563EB",
+  mismatch: (p) => `di file berbeda dengan pengaturan aplikasi (${p}). Angkanya tidak dikonversi, jadi file ini tidak bisa diimpor`,
   locked: () => "tidak bisa diganti karena sudah ada data biaya",
   contrast: () => "terlalu terang, jadi teks putih di tombol sulit dibaca. Pilih warna yang lebih gelap",
 };

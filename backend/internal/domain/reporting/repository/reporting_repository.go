@@ -300,7 +300,7 @@ func (r *reportingRepository) GetMilestoneReportLive(projectID *uint64) ([]dto.M
 func (r *reportingRepository) GetHandoverReportLive(projectID *uint64) ([]dto.HandoverReportRow, error) {
 	var rows []dto.HandoverReportRow
 	query := r.db.Table("handovers").
-		Select("projects.name as project_name, sender.full_name as sender_name, COALESCE(receiver.full_name, '-') as receiver_name, handovers.status, COALESCE(to_char(handovers.delivery_date, 'YYYY-MM-DD'), '') as delivery_date, COALESCE(to_char(handovers.received_at, 'YYYY-MM-DD HH24:MI'), '') as received_at").
+		Select("projects.name as project_name, sender.full_name as sender_name, COALESCE(receiver.full_name, '-') as receiver_name, handovers.status, COALESCE(to_char(handovers.delivery_date, 'YYYY-MM-DD'), '') as delivery_date, COALESCE(to_char(handovers.received_at AT TIME ZONE 'UTC' AT TIME ZONE (SELECT timezone FROM app_settings LIMIT 1), 'YYYY-MM-DD HH24:MI'), '') as received_at").
 		Joins("JOIN projects ON projects.id = handovers.project_id").
 		Joins("JOIN users sender ON sender.id = handovers.sender_id").
 		Joins("LEFT JOIN users receiver ON receiver.id = handovers.receiver_id").

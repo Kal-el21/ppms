@@ -12,5 +12,6 @@ type ExportResponse struct {
 	Version    string                 `json:"version"`
 	ExportedAt time.Time              `json:"exported_at"`
 	ExportedBy uint64                 `json:"exported_by"`
+	Currency   string                 `json:"currency"`
 	Projects   []entity.ProjectExport `json:"projects"`
 }
