@@ -462,6 +462,7 @@ func NewRouter(cfg *configs.Config, db *gorm.DB, storageClient *storage.Client) 
 		protected.POST("/me/photo", userHdl.UploadProfilePhoto)
 		protected.POST("/me/toggle-2fa", userHdl.Toggle2FA)
 		protected.POST("/me/toggle-email-notification", userHdl.ToggleEmailNotification)
+		protected.PUT("/me/language", userHdl.UpdateLanguage)
 
 		// ── Division ─────────────────────────────────────────────────────────
 		divisions := protected.Group("/divisions")

@@ -44,7 +44,7 @@ func (s *brandingService) Get() (*entity.AppSettings, error) {
 func (s *brandingService) Current() entity.AppSettings {
 	settings, err := s.repo.Get()
 	if err != nil {
-		return entity.AppSettings{AppName: "PPMS", PrimaryColor: "#2563EB", Currency: "IDR", Locale: "id-ID", Timezone: "Asia/Jakarta"}
+		return entity.AppSettings{AppName: "PPMS", PrimaryColor: "#2563EB", Currency: "IDR", Locale: "id-ID", Timezone: "Asia/Jakarta", Language: "id"}
 	}
 	return *settings
 }
@@ -86,6 +86,9 @@ func (s *brandingService) Update(actorID uint64, req dto.UpdateBrandingRequest) 
 			return nil, apperrors.NewField(apperrors.ErrValidation, "timezone", "timezone", "", "timezone is not known by the database")
 		}
 		columns["timezone"] = *req.Timezone
+	}
+	if req.Language != nil {
+		columns["language"] = *req.Language
 	}
 	settings, err := s.repo.Update(columns)
 	if errors.Is(err, repository.ErrCurrencyLocked) {

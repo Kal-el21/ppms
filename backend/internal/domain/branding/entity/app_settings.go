@@ -21,6 +21,7 @@ type AppSettings struct {
 	Currency     string    `json:"currency"` // kode ISO 4217
 	Locale       string    `json:"locale"`   // format angka dan tanggal
 	Timezone     string    `json:"timezone"` // nama IANA
+	Language     string    `json:"language"` // bahasa teks untuk user yang belum memilih sendiri
 	UpdatedAt    time.Time `json:"updated_at"`
 	UpdatedBy    *uint64   `json:"updated_by"`
 }

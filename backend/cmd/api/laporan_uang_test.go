@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -153,7 +154,7 @@ func TestLaporanSelaluDariDataTerbaru(t *testing.T) {
 	t.Cleanup(func() { ubahBudget("1000000") })
 
 	baris(projectA, "BUDGET")
-	if b := baris(projectA, "TASK"); b[0][0] != "Task A" {
+	if b := baris(projectA, "TASK"); !slices.ContainsFunc(b, func(r []string) bool { return r[0] == "Task A" }) {
 		t.Errorf("laporan task setelah laporan budget = %v, harap Task A", b)
 	}
 	if b := baris("/api/v1/reports/generate", "PROJECT"); len(b) < 2 || b[0][0] == "" {

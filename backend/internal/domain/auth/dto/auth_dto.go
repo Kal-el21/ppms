@@ -19,6 +19,7 @@ type UserSummary struct {
 	SystemRole         string  `json:"system_role"`
 	DivisionID         *uint64 `json:"division_id"`
 	MustChangePassword bool    `json:"must_change_password"`
+	Language           *string `json:"language"`
 }
 
 type RefreshTokenRequest struct {

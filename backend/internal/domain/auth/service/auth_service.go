@@ -396,6 +396,7 @@ func (s *authService) createSessionAndTokens(user *userentity.User, ipAddress, d
 			SystemRole:         string(user.SystemRole),
 			DivisionID:         user.DivisionID,
 			MustChangePassword: user.MustChangePassword,
+			Language:           user.Language,
 		},
 	}, nil
 }

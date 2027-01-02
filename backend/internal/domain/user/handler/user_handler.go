@@ -228,6 +228,7 @@ func toUserResponse(u *entity.User) *dto.UserResponse {
 		TwoFAEnabled:             u.TwoFAEnabled,
 		EmailNotificationEnabled: u.EmailNotificationEnabled,
 		MustChangePassword:       u.MustChangePassword,
+		Language:                 u.Language,
 	}
 }
 
@@ -323,6 +324,21 @@ func (h *UserHandler) Toggle2FA(c *gin.Context) {
 	}
 
 	response.Success(c, http.StatusOK, nil, msg)
+}
+
+func (h *UserHandler) UpdateLanguage(c *gin.Context) {
+	var req dto.UpdateLanguageRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, apperrors.FromBind(err))
+		return
+	}
+
+	if err := h.service.UpdateLanguage(c.GetUint64("user_id"), *req.Language); err != nil {
+		response.Error(c, err)
+		return
+	}
+
+	response.Success(c, http.StatusOK, nil, "language updated")
 }
 
 func (h *UserHandler) ToggleEmailNotification(c *gin.Context) {

@@ -70,6 +70,7 @@ const fieldLabels: Record<string, string> = {
   primary_color: "Warna utama",
   currency: "Mata uang",
   locale: "Format angka dan tanggal",
+  language: "Bahasa",
   timezone: "Zona waktu",
 };
 
