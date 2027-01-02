@@ -1,3 +1,4 @@
+import { useTexts } from "@/i18n";
 import { Button } from "./button";
 
 interface PaginationProps {
@@ -8,6 +9,7 @@ interface PaginationProps {
 }
 
 export function Pagination({ page, total, limit, onPageChange }: PaginationProps) {
+  const t = useTexts();
   const totalPages = Math.ceil(total / limit);
 
   if (totalPages <= 1) return null;
@@ -33,7 +35,7 @@ export function Pagination({ page, total, limit, onPageChange }: PaginationProps
   return (
     <div className="flex items-center justify-between mt-4">
       <p className="text-[12.5px] text-ink-tertiary">
-        Menampilkan {start}–{end} dari {total} data
+        {t.common.showing(start, end, total)}
       </p>
       <div className="flex items-center gap-1">
         <Button

@@ -21,6 +21,7 @@ type AppSettings struct {
 	Currency     string    `json:"currency"` // kode ISO 4217
 	Locale       string    `json:"locale"`   // format angka dan tanggal
 	Timezone     string    `json:"timezone"` // nama IANA
+	Language     string    `json:"language"` // bahasa teks untuk user yang belum memilih sendiri
 	UpdatedAt    time.Time `json:"updated_at"`
 	UpdatedBy    *uint64   `json:"updated_by"`
 }
@@ -31,6 +32,14 @@ func (s *AppSettings) Image(kind ImageKind) *string {
 		return s.Icon
 	}
 	return s.Logo
+}
+
+// LanguageFor mengembalikan pilihan bahasa user, atau bahasa perusahaan kalau user belum memilih.
+func (s AppSettings) LanguageFor(userChoice *string) string {
+	if userChoice != nil {
+		return *userChoice
+	}
+	return s.Language
 }
 
 func (AppSettings) TableName() string {

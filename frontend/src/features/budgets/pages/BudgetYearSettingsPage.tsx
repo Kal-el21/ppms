@@ -16,6 +16,7 @@ import { BulkActionsDropdown } from "@/components/shared/BulkActionsDropdown";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { TableSkeleton } from "@/components/ui/skeleton";
+import { useBulkDelete } from "@/components/shared/useBulkDelete";
 import { useTableSelection } from "@/components/shared/useTableSelection";
 import { useFormat } from "@/features/branding/hooks/useFormat";
 
@@ -35,8 +36,6 @@ export default function BudgetYearSettingsPage() {
   const [editOpex, setEditOpex] = useState("");
   const [editVersion, setEditVersion] = useState(0);
 
-  const [deletingIds, setDeletingIds] = useState<number[]>([]);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   const rows = data ?? [];
   const {
@@ -86,22 +85,7 @@ export default function BudgetYearSettingsPage() {
     );
   };
 
-  const handleBulkDelete = () => {
-    const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
-    setDeletingIds(ids);
-    setDeleteDialogOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (deletingIds.length === 0) return;
-    for (const id of deletingIds) {
-      await deleteYear.mutateAsync(id);
-    }
-    setDeletingIds([]);
-    setDeleteDialogOpen(false);
-    clear();
-  };
+  const bulkDelete = useBulkDelete(selectedIds, deleteYear.mutateAsync, clear);
 
   return (
     <div>
@@ -121,7 +105,7 @@ export default function BudgetYearSettingsPage() {
                   }
                 : undefined
             }
-            onDelete={handleBulkDelete}
+            onDelete={bulkDelete.start}
           />
         }
       />
@@ -232,19 +216,13 @@ export default function BudgetYearSettingsPage() {
       </Card>
 
       <ConfirmDeleteDialog
-        open={deleteDialogOpen}
+        {...bulkDelete.dialogProps}
         title="Hapus pagu tahun"
         description={
-          deletingIds.length === 1
+          bulkDelete.count === 1
             ? "Apakah Anda yakin ingin menghapus pagu tahun ini?"
-            : `Apakah Anda yakin ingin menghapus ${deletingIds.length} pagu tahun yang dipilih?`
+            : `Apakah Anda yakin ingin menghapus ${bulkDelete.count} pagu tahun yang dipilih?`
         }
-        onConfirm={confirmDelete}
-        onCancel={() => {
-          setDeleteDialogOpen(false);
-          setDeletingIds([]);
-        }}
-        isDeleting={deletingIds.length > 0}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useTexts } from "@/i18n";
 import { cn } from "../../lib/utils";
 import { Rows3, Rows2 } from "lucide-react";
 
@@ -77,13 +78,14 @@ interface DensityToggleProps {
 }
 
 export function TableDensityToggle({ value, onChange }: DensityToggleProps) {
+  const t = useTexts();
   return (
     <div className="inline-flex items-center rounded-md border border-border bg-surface p-0.5">
       <button
         type="button"
         onClick={() => onChange("comfortable")}
-        title="Tampilan nyaman"
-        aria-label="Tampilan nyaman"
+        title={t.common.comfortableView}
+        aria-label={t.common.comfortableView}
         className={cn(
           "h-7 w-7 flex items-center justify-center rounded transition-colors cursor-pointer",
           value === "comfortable" ? "bg-surface-secondary text-ink-primary" : "text-ink-tertiary hover:text-ink-primary"
@@ -94,8 +96,8 @@ export function TableDensityToggle({ value, onChange }: DensityToggleProps) {
       <button
         type="button"
         onClick={() => onChange("compact")}
-        title="Tampilan padat"
-        aria-label="Tampilan padat"
+        title={t.common.compactView}
+        aria-label={t.common.compactView}
         className={cn(
           "h-7 w-7 flex items-center justify-center rounded transition-colors cursor-pointer",
           value === "compact" ? "bg-surface-secondary text-ink-primary" : "text-ink-tertiary hover:text-ink-primary"

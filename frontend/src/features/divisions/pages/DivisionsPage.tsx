@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { BulkActionsDropdown } from "@/components/shared/BulkActionsDropdown";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { useBulkDelete } from "@/components/shared/useBulkDelete";
 import { useTableSelection } from "@/components/shared/useTableSelection";
 
 export default function DivisionsPage() {
@@ -32,11 +33,8 @@ export default function DivisionsPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
-  const [deletingIds, setDeletingIds] = useState<number[]>([]);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   void showForm;
-  void deleteDialogOpen;
 
   const isAdmin = user?.system_role === "ADMIN";
 
@@ -49,6 +47,7 @@ export default function DivisionsPage() {
     isAllSelected,
     isIndeterminate,
   } = useTableSelection<number>();
+  const bulkDelete = useBulkDelete(selectedIds, deleteDivision, clear);
 
   if (isLoading) return <TableSkeleton rows={6} cols={4} />;
 
@@ -64,23 +63,6 @@ export default function DivisionsPage() {
     if (!editingId || !editName.trim()) return;
     await updateDivision({ id: editingId, payload: { name: editName, description: editDesc } });
     setEditingId(null);
-  };
-
-  const handleBulkDelete = () => {
-    const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
-    setDeletingIds(ids);
-    setDeleteDialogOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (deletingIds.length === 0) return;
-    for (const id of deletingIds) {
-      await deleteDivision(id);
-    }
-    setDeletingIds([]);
-    setDeleteDialogOpen(false);
-    clear();
   };
 
   const handleCreate = () => {
@@ -116,7 +98,7 @@ export default function DivisionsPage() {
                       }
                     : undefined
                 }
-                onDelete={handleBulkDelete}
+                onDelete={bulkDelete.start}
               />
               <Button variant="primary" onClick={() => setShowForm(true)}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -233,19 +215,13 @@ export default function DivisionsPage() {
       )}
 
       <ConfirmDeleteDialog
-        open={deleteDialogOpen}
+        {...bulkDelete.dialogProps}
         title="Hapus divisi"
         description={
-          deletingIds.length === 1
+          bulkDelete.count === 1
             ? "Apakah Anda yakin ingin menghapus divisi ini?"
-            : `Apakah Anda yakin ingin menghapus ${deletingIds.length} divisi yang dipilih?`
+            : `Apakah Anda yakin ingin menghapus ${bulkDelete.count} divisi yang dipilih?`
         }
-        onConfirm={confirmDelete}
-        onCancel={() => {
-          setDeleteDialogOpen(false);
-          setDeletingIds([]);
-        }}
-        isDeleting={deletingIds.length > 0}
       />
     </div>
   );

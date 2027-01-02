@@ -28,6 +28,11 @@ type ToggleEmailNotificationRequest struct {
 	Enabled bool `json:"enabled"`
 }
 
+// UpdateLanguageRequest: string kosong berarti kembali mengikuti bahasa perusahaan.
+type UpdateLanguageRequest struct {
+	Language *string `json:"language" validate:"required,oneof='' id en"`
+}
+
 type UserResponse struct {
 	ID                       uint64  `json:"id"`
 	FullName                 string  `json:"full_name"`
@@ -39,4 +44,5 @@ type UserResponse struct {
 	TwoFAEnabled             bool    `json:"two_fa_enabled"`
 	EmailNotificationEnabled bool    `json:"email_notification_enabled"`
 	MustChangePassword       bool    `json:"must_change_password"`
+	Language                 *string `json:"language"`
 }

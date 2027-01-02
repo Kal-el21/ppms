@@ -148,6 +148,7 @@ func toBrandingResponse(s *entity.AppSettings) dto.BrandingResponse {
 		Currency:     s.Currency,
 		Locale:       s.Locale,
 		Timezone:     s.Timezone,
+		Language:     s.Language,
 	}
 }
 

@@ -37,6 +37,7 @@ type User struct {
 	EmailNotificationEnabled bool    `gorm:"default:true" json:"email_notification_enabled"`
 	MustChangePassword       bool    `gorm:"default:false" json:"must_change_password"`
 	TokenVersion             int     `gorm:"default:0" json:"-"`
+	Language                 *string `json:"language"` // nil berarti mengikuti bahasa perusahaan
 }
 
 func (User) TableName() string {

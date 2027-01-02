@@ -11,11 +11,11 @@ import (
 	userentity "github.com/Kal-el21/backend/internal/domain/user/entity"
 )
 
+// CreateNotificationParams tidak memuat kalimat: judul dan pesan disusun dari texts dalam bahasa penerima.
 type CreateNotificationParams struct {
 	UserID     uint64
 	Type       string
-	Title      string
-	Message    string
+	Args       []any // isian pesan, urutannya mengikuti texts
 	EntityType string
 	EntityID   *uint64
 	ActionURL  string
@@ -83,12 +83,24 @@ func (s *notificationService) Create(params CreateNotificationParams) error {
 		return nil
 	}
 
+	user, userErr := s.userProvider.FindByID(params.UserID)
+	brand := s.brand.Current()
+	language := brand.Language
+	if userErr == nil {
+		language = brand.LanguageFor(user.Language)
+	}
+	content, ok := texts[params.Type][language]
+	if !ok {
+		return fmt.Errorf("no %q text for notification type %s", language, params.Type)
+	}
+	message := fmt.Sprintf(content.message, params.Args...)
+
 	// Simpan notifikasi in-app
 	notification := &entity.Notification{
 		UserID:         params.UserID,
 		Type:           params.Type,
-		Title:          params.Title,
-		Message:        params.Message,
+		Title:          content.title,
+		Message:        message,
 		EntityType:     params.EntityType,
 		EntityID:       params.EntityID,
 		ActionURL:      params.ActionURL,
@@ -101,13 +113,10 @@ func (s *notificationService) Create(params CreateNotificationParams) error {
 	}
 
 	// Kirim email jika user mengaktifkan email notification
+	if userErr != nil || !user.EmailNotificationEnabled {
+		return nil
+	}
 	go func() {
-		user, err := s.userProvider.FindByID(params.UserID)
-		if err != nil || !user.EmailNotificationEnabled {
-			return
-		}
-
-		brand := s.brand.Current()
 		htmlBody := fmt.Sprintf(`
 			<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;">
 				<div style="background:%s;padding:16px 24px;border-radius:8px 8px 0 0;">
@@ -117,20 +126,21 @@ func (s *notificationService) Create(params CreateNotificationParams) error {
 					<p style="font-size:16px;font-weight:600;color:#0F172A;margin:0 0 8px;">%s</p>
 					<p style="font-size:14px;color:#64748B;margin:0 0 20px;line-height:1.6;">%s</p>
 					<a href="%s" style="display:inline-block;background:%s;color:white;text-decoration:none;padding:10px 20px;border-radius:6px;font-size:13px;font-weight:600;">
-						Lihat Detail
+						%s
 					</a>
 				</div>
 			</div>`,
 			brand.PrimaryColor,
 			html.EscapeString(brand.AppName),
-			// Judul dan pesan memuat teks dari pengguna, misalnya nama task.
-			html.EscapeString(params.Title),
-			html.EscapeString(params.Message),
+			content.title,
+			// Pesan memuat teks dari pengguna, misalnya nama task.
+			html.EscapeString(message),
 			html.EscapeString(s.siteURL+params.ActionURL),
 			brand.PrimaryColor,
+			emailButton[language],
 		)
 
-		_ = s.emailSender.SendNotification(user.Email, params.Title, htmlBody)
+		_ = s.emailSender.SendNotification(user.Email, content.title, htmlBody)
 	}()
 
 	return nil

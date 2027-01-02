@@ -12,6 +12,7 @@ const DEFAULT_BRANDING: Branding = {
   currency: "IDR",
   locale: "id-ID",
   timezone: "Asia/Jakarta",
+  language: "id",
 };
 
 // Identitas terakhir disimpan di browser supaya nama dan warna bawaan tidak sempat terlihat saat halaman dimuat.

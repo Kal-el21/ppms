@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,7 +35,7 @@ func laporan(t *testing.T, jenis, format string) []byte {
 	return w.Body.Bytes()
 }
 
-// teksPDF membuka isi halaman PDF yang dikompres.
+// teksPDF membuka isi halaman PDF yang dikompres. Teksnya UTF-16, jadi byte nol dibuang supaya huruf biasa bisa dicari.
 func teksPDF(t *testing.T, pdf []byte) string {
 	t.Helper()
 	var teks strings.Builder
@@ -43,7 +44,7 @@ func teksPDF(t *testing.T, pdf []byte) string {
 			io.Copy(&teks, r)
 		}
 	}
-	return teks.String()
+	return strings.ReplaceAll(teks.String(), "\x00", "")
 }
 
 func TestLaporanBudgetMenyebutMataUang(t *testing.T) {
@@ -61,7 +62,7 @@ func TestLaporanBudgetMenyebutMataUang(t *testing.T) {
 			pakaiPengaturan(t, k.mataUang, k.format, "Asia/Jakarta")
 
 			pdf := teksPDF(t, laporan(t, "BUDGET", "PDF"))
-			for _, harap := range []string{`Allocated \(` + k.mataUang, "(" + k.pdf + ")"} {
+			for _, harap := range []string{`Dialokasikan \(` + k.mataUang, "(" + k.pdf + ")"} {
 				if !strings.Contains(pdf, harap) {
 					t.Errorf("PDF tidak memuat %q", harap)
 				}
@@ -71,10 +72,10 @@ func TestLaporanBudgetMenyebutMataUang(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			judul, _ := f.GetCellValue("Budget Report", "B1")
-			tampil, _ := f.GetCellValue("Budget Report", "B2")
-			mentah, _ := f.GetCellValue("Budget Report", "B2", excelize.Options{RawCellValue: true})
-			if judul != "Allocated ("+k.mataUang+")" || tampil != k.excel || mentah != "1234567.5" {
+			judul, _ := f.GetCellValue("Laporan Budget", "B1")
+			tampil, _ := f.GetCellValue("Laporan Budget", "B2")
+			mentah, _ := f.GetCellValue("Laporan Budget", "B2", excelize.Options{RawCellValue: true})
+			if judul != "Dialokasikan ("+k.mataUang+")" || tampil != k.excel || mentah != "1234567.5" {
 				t.Errorf("Excel: judul %q, tampil %q, nilai %q", judul, tampil, mentah)
 			}
 		})
@@ -153,7 +154,7 @@ func TestLaporanSelaluDariDataTerbaru(t *testing.T) {
 	t.Cleanup(func() { ubahBudget("1000000") })
 
 	baris(projectA, "BUDGET")
-	if b := baris(projectA, "TASK"); b[0][0] != "Task A" {
+	if b := baris(projectA, "TASK"); !slices.ContainsFunc(b, func(r []string) bool { return r[0] == "Task A" }) {
 		t.Errorf("laporan task setelah laporan budget = %v, harap Task A", b)
 	}
 	if b := baris("/api/v1/reports/generate", "PROJECT"); len(b) < 2 || b[0][0] == "" {

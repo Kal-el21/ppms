@@ -1,12 +1,14 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/context/AuthContext";
+import { useTexts } from "@/i18n";
 import { useTheme } from "../../lib/theme";
 import { Avatar, ProfilePhoto } from "../ui/avatar";
 import { useToast } from "../ui/toast";
 import { authApi } from "../../features/auth/api/authApi";
 
 export default function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
+  const t = useTexts();
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -27,7 +29,7 @@ export default function UserMenu({ collapsed = false }: { collapsed?: boolean })
       await authApi.logout();
     } catch (error: any) {
       // Sesinya masih hidup, jadi jangan tampilkan seolah sudah keluar.
-      toast.error("Gagal logout", error?.friendlyMessage || "Server tidak bisa dihubungi. Coba lagi.");
+      toast.error(t.layout.logoutFailed, error?.friendlyMessage);
       return;
     }
     logout();
@@ -83,7 +85,7 @@ export default function UserMenu({ collapsed = false }: { collapsed?: boolean })
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
               </svg>
-              Profile & Settings
+              {t.layout.profileAndSettings}
             </button>
 
             <button
@@ -100,7 +102,7 @@ export default function UserMenu({ collapsed = false }: { collapsed?: boolean })
                   <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
                 </svg>
               )}
-              Tampilan {theme === "light" ? "Gelap" : "Terang"}
+              {theme === "light" ? t.layout.darkTheme : t.layout.lightTheme}
             </button>
           </div>
 
@@ -112,7 +114,7 @@ export default function UserMenu({ collapsed = false }: { collapsed?: boolean })
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>
               </svg>
-              Logout
+              {t.layout.logout}
             </button>
           </div>
         </div>

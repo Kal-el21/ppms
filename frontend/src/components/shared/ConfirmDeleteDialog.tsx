@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useTexts } from "@/i18n";
 import { Button } from "@/components/ui/button";
 
 interface ConfirmDeleteDialogProps {
@@ -21,7 +22,7 @@ interface ConfirmDeleteDialogProps {
 
 export function ConfirmDeleteDialog({
   open,
-  title = "Konfirmasi Hapus",
+  title,
   description,
   itemName,
   onConfirm,
@@ -29,24 +30,23 @@ export function ConfirmDeleteDialog({
   isDeleting = false,
   confirmLabel,
 }: ConfirmDeleteDialogProps) {
+  const t = useTexts();
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onCancel()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{title ?? t.confirmDelete.title}</DialogTitle>
           <DialogDescription>
             {description ||
-              (itemName
-                ? `Apakah Anda yakin ingin menghapus "${itemName}"? Tindakan ini tidak dapat dibatalkan.`
-                : "Apakah Anda yakin ingin menghapus item yang dipilih? Tindakan ini tidak dapat dibatalkan.")}
+              (itemName ? t.confirmDelete.item(itemName) : t.confirmDelete.selected)}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={onCancel} disabled={isDeleting}>
-            Batal
+            {t.common.cancel}
           </Button>
           <Button variant="danger" onClick={onConfirm} disabled={isDeleting}>
-            {isDeleting ? (confirmLabel ? "Menyimpan..." : "Menghapus...") : (confirmLabel ?? "Hapus")}
+            {isDeleting ? (confirmLabel ? t.common.saving : t.common.deleting) : (confirmLabel ?? t.common.delete)}
           </Button>
         </DialogFooter>
       </DialogContent>

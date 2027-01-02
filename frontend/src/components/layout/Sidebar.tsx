@@ -1,5 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../features/auth/context/AuthContext";
+import { useTexts } from "@/i18n";
+import type { Texts } from "@/i18n/id";
 import type { ReactNode } from "react";
 import {
   LayoutDashboard,
@@ -24,7 +26,7 @@ import { BrandMark } from "../../features/branding/components/BrandMark";
 import { iconSrc, useBranding } from "../../features/branding/hooks/useBranding";
 
 interface NavItem {
-  label: string;
+  label: keyof Texts["menu"];
   path: string;
   roles: string[];
   icon: ReactNode;
@@ -32,7 +34,7 @@ interface NavItem {
 }
 
 interface NavGroup {
-  label: string;
+  label: keyof Texts["menu"];
   items: NavItem[];
 }
 
@@ -44,10 +46,10 @@ interface SidebarProps {
 
 const navGroups: NavGroup[] = [
   {
-    label: "Overview",
+    label: "overview",
     items: [
       {
-        label: "Dashboard",
+        label: "dashboard",
         path: "/dashboard",
         roles: ["ADMIN", "USER", "VIEWER"],
         icon: <LayoutDashboard className="h-4 w-4 flex-shrink-0" />,
@@ -55,36 +57,37 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: "Workspace",
+    label: "workspace",
     items: [
-      { label: "Divisions", path: "/divisions", roles: ["ADMIN", "USER", "VIEWER"], icon: <Building2 className="h-4 w-4 flex-shrink-0" /> },
-      { label: "Project Requests", path: "/project-requests", roles: ["ADMIN", "USER"], icon: <FileText className="h-4 w-4 flex-shrink-0" /> },
-      { label: "Projects", path: "/projects", roles: ["ADMIN", "USER", "VIEWER"], icon: <FolderKanban className="h-4 w-4 flex-shrink-0" /> },
-      { label: "Deadlines", path: "/projects/deadline", roles: ["ADMIN", "USER", "VIEWER"], icon: <CalendarClock className="h-4 w-4 flex-shrink-0" /> },
-      { label: "Users", path: "/users", roles: ["ADMIN"], icon: <Users className="h-4 w-4 flex-shrink-0" /> },
+      { label: "divisions", path: "/divisions", roles: ["ADMIN", "USER", "VIEWER"], icon: <Building2 className="h-4 w-4 flex-shrink-0" /> },
+      { label: "projectRequests", path: "/project-requests", roles: ["ADMIN", "USER"], icon: <FileText className="h-4 w-4 flex-shrink-0" /> },
+      { label: "projects", path: "/projects", roles: ["ADMIN", "USER", "VIEWER"], icon: <FolderKanban className="h-4 w-4 flex-shrink-0" /> },
+      { label: "deadlines", path: "/projects/deadline", roles: ["ADMIN", "USER", "VIEWER"], icon: <CalendarClock className="h-4 w-4 flex-shrink-0" /> },
+      { label: "users", path: "/users", roles: ["ADMIN"], icon: <Users className="h-4 w-4 flex-shrink-0" /> },
     ],
   },
   {
-    label: "Insights",
+    label: "insights",
     items: [
-      { label: "Reporting", path: "/reporting", roles: ["ADMIN", "USER"], icon: <BarChart3 className="h-4 w-4 flex-shrink-0" /> },
-      { label: "Approval Workflows", path: "/approval-workflows", roles: ["ADMIN"], icon: <CheckCheck className="h-4 w-4 flex-shrink-0" /> },
-      { label: "Audit Logs", path: "/audit-logs", roles: ["ADMIN"], icon: <ScrollText className="h-4 w-4 flex-shrink-0" /> },
+      { label: "reporting", path: "/reporting", roles: ["ADMIN", "USER"], icon: <BarChart3 className="h-4 w-4 flex-shrink-0" /> },
+      { label: "approvalWorkflows", path: "/approval-workflows", roles: ["ADMIN"], icon: <CheckCheck className="h-4 w-4 flex-shrink-0" /> },
+      { label: "auditLogs", path: "/audit-logs", roles: ["ADMIN"], icon: <ScrollText className="h-4 w-4 flex-shrink-0" /> },
     ],
   },
   {
-    label: "Settings",
+    label: "settings",
     items: [
-      { label: "Notification Preferences", path: "/notification-preferences", roles: ["ADMIN", "USER", "VIEWER"], icon: <Bell className="h-4 w-4 flex-shrink-0" /> },
-      { label: "Pagu Tahunan", path: "/settings/budget-years", roles: ["ADMIN"], icon: <Wallet className="h-4 w-4 flex-shrink-0" /> },
-      { label: "Import / Export", path: "/settings/import-export", roles: ["ADMIN"], icon: <Download className="h-4 w-4 flex-shrink-0" /> },
-      { label: "Pengaturan Aplikasi", path: "/settings/branding", roles: ["ADMIN"], icon: <Palette className="h-4 w-4 flex-shrink-0" /> },
+      { label: "notificationPreferences", path: "/notification-preferences", roles: ["ADMIN", "USER", "VIEWER"], icon: <Bell className="h-4 w-4 flex-shrink-0" /> },
+      { label: "budgetYears", path: "/settings/budget-years", roles: ["ADMIN"], icon: <Wallet className="h-4 w-4 flex-shrink-0" /> },
+      { label: "importExport", path: "/settings/import-export", roles: ["ADMIN"], icon: <Download className="h-4 w-4 flex-shrink-0" /> },
+      { label: "appSettings", path: "/settings/branding", roles: ["ADMIN"], icon: <Palette className="h-4 w-4 flex-shrink-0" /> },
     ],
   },
 ];
 
 export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }: SidebarProps) {
   const { user } = useAuth();
+  const t = useTexts();
   const branding = useBranding();
 
   return (
@@ -107,7 +110,7 @@ export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }
           <button
             onClick={onClose}
             className="flex items-center justify-center h-7 w-7 rounded-md hover:bg-surface-secondary cursor-pointer text-ink-secondary"
-            aria-label="Tutup sidebar"
+            aria-label={t.layout.closeSidebar}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -123,14 +126,14 @@ export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }
             <div key={group.label} className={collapsed ? "mb-3" : "px-3 mb-4"}>
               {!collapsed && (
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary px-2.5 mb-1.5">
-                  {group.label}
+                  {t.menu[group.label]}
                 </div>
               )}
               {visibleItems.map((item) => (
                 <NavLink
                   key={item.path}
                   to={item.path}
-                  title={collapsed ? item.label : undefined}
+                  title={collapsed ? t.menu[item.label] : undefined}
                   className={({ isActive }) =>
                     `relative flex items-center gap-2.5 rounded-md text-[13.5px] font-medium transition-colors ${
                       collapsed ? "justify-center px-0 py-2.5 mx-auto w-11" : "px-2.5 py-[7px] mb-px"
@@ -147,7 +150,7 @@ export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }
                         <span className="absolute -left-3 top-1.5 bottom-1.5 w-[3px] bg-primary-600 rounded-r-[3px]" />
                       )}
                       {item.icon}
-                      {!collapsed && item.label}
+                      {!collapsed && t.menu[item.label]}
                       {!collapsed && item.badge && (
                         <span className="ml-auto text-[11px] font-semibold bg-danger-100 text-danger-700 dark:bg-danger-900/40 dark:text-danger-400 px-1.5 py-0.5 rounded-full">
                           {item.badge}
@@ -168,11 +171,11 @@ export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }
           className={`hidden lg:flex items-center gap-2 w-full text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary transition-colors cursor-pointer ${
             collapsed ? "justify-center px-2 py-3" : "px-4 py-3 text-[12.5px] font-medium"
           }`}
-          aria-label={collapsed ? "Perlebar sidebar" : "Ciutkan sidebar"}
-          title={collapsed ? "Perlebar sidebar" : "Ciutkan sidebar"}
+          aria-label={collapsed ? t.layout.expandSidebar : t.layout.collapseSidebar}
+          title={collapsed ? t.layout.expandSidebar : t.layout.collapseSidebar}
         >
           {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-          {!collapsed && <span>Ciutkan</span>}
+          {!collapsed && <span>{t.layout.collapse}</span>}
         </button>
         <UserMenu collapsed={collapsed} />
       </div>

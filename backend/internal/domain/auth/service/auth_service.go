@@ -26,7 +26,7 @@ import (
 // ke dalam auth service, tanpa circular import ke infrastructure/email package.
 // Nama sengaja menggunakan suffix "Iface" untuk membedakan dari package name.
 type EmailSenderIface interface {
-	SendOTP(to string, recipientName string, otp string) error
+	SendOTP(to string, recipientName string, language *string, otp string) error
 }
 
 type AuthService interface {
@@ -147,7 +147,7 @@ func (s *authService) Login(req dto.LoginRequest, ipAddress, deviceInfo string) 
 	}
 
 	go func() {
-		_ = s.emailSvc.SendOTP(user.Email, user.FullName, otpCode)
+		_ = s.emailSvc.SendOTP(user.Email, user.FullName, user.Language, otpCode)
 	}()
 
 	sessionToken, err := s.otpSessions.Create(user.ID, user.TokenVersion, 15*time.Minute)
@@ -227,7 +227,7 @@ func (s *authService) ResendOTP(req dto.ResendOTPRequest) error {
 	}
 
 	go func() {
-		_ = s.emailSvc.SendOTP(user.Email, user.FullName, otpCode)
+		_ = s.emailSvc.SendOTP(user.Email, user.FullName, user.Language, otpCode)
 	}()
 
 	return nil
@@ -396,6 +396,7 @@ func (s *authService) createSessionAndTokens(user *userentity.User, ipAddress, d
 			SystemRole:         string(user.SystemRole),
 			DivisionID:         user.DivisionID,
 			MustChangePassword: user.MustChangePassword,
+			Language:           user.Language,
 		},
 	}, nil
 }

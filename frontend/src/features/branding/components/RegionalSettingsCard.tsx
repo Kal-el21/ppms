@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { useLanguage } from "@/i18n";
 import type { BrandingSettings } from "../api/brandingApi";
 import { useBranding } from "../hooks/useBranding";
 import { useCurrencyLocked, useUpdateBranding } from "../hooks/useBrandingSettings";
@@ -29,6 +30,7 @@ export function RegionalSettingsCard() {
   const currencyLocked = useCurrencyLocked();
   const { mutate: update, isPending } = useUpdateBranding();
   // Hanya isian yang diubah; sisanya mengikuti data terbaru dari server.
+  const language = useLanguage();
   const [edits, setChanges] = useState<Partial<BrandingSettings>>({});
   // Pilihan mata uang dibuang kalau ternyata sudah terkunci, supaya isian lain tetap bisa disimpan.
   const { currency: newCurrency, ...otherEdits } = edits;
@@ -36,7 +38,7 @@ export function RegionalSettingsCard() {
   const [now] = useState(() => new Date().toISOString());
 
   const { currency, locale, timezone } = { ...branding, ...changes };
-  const example = useMemo(() => createFormat({ currency, locale, timezone }), [currency, locale, timezone]);
+  const example = useMemo(() => createFormat({ currency, locale, timezone, language }), [currency, locale, timezone, language]);
 
   // Nilai tersimpan selalu ikut, walaupun browser ini tidak mengenalnya.
   const timezones = useMemo(

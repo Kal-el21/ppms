@@ -1,3 +1,4 @@
+import { useTexts } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,6 +15,7 @@ interface BulkActionsDropdownProps {
 }
 
 export function BulkActionsDropdown({ selectedCount, onEdit, onDelete }: BulkActionsDropdownProps) {
+  const t = useTexts();
   const canEdit = selectedCount === 1 && !!onEdit;
   const canDelete = selectedCount >= 1 && !!onDelete;
 
@@ -33,7 +35,7 @@ export function BulkActionsDropdown({ selectedCount, onEdit, onDelete }: BulkAct
             <circle cx="12" cy="12" r="1.5" />
             <circle cx="12" cy="18" r="1.5" />
           </svg>
-          Aksi ({selectedCount})
+          {t.common.actions(selectedCount)}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
@@ -50,7 +52,7 @@ export function BulkActionsDropdown({ selectedCount, onEdit, onDelete }: BulkAct
               >
                 <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
               </svg>
-              Edit
+              {t.common.edit}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
@@ -67,7 +69,7 @@ export function BulkActionsDropdown({ selectedCount, onEdit, onDelete }: BulkAct
             >
               <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
             </svg>
-            Delete ({selectedCount})
+            {t.common.deleteCount(selectedCount)}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

@@ -20,7 +20,7 @@ export function useCreateBudgetYear() {
       toast.success("Pagu tahunan berhasil ditambahkan");
     },
     onError: (error: any) => {
-      toast.error("Gagal menambah pagu", error?.friendlyMessage || error?.response?.data?.message);
+      toast.error("Gagal menambah pagu", error?.friendlyMessage);
     },
   });
 }

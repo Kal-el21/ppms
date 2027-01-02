@@ -11,6 +11,7 @@ import {
 } from "../../features/attachments/hooks/useAttachments";
 import type { Attachment, EntityType } from "../../features/attachments/types";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
+import { useTexts } from "@/i18n";
 import { useFormat } from "@/features/branding/hooks/useFormat";
 
 interface FileUploadCardProps {
@@ -21,6 +22,7 @@ interface FileUploadCardProps {
 }
 
 export default function FileUploadCard({ entityType, entityId, canUpload, canDelete }: FileUploadCardProps) {
+  const t = useTexts();
   const { dateTime } = useFormat();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [versionAttachmentId, setVersionAttachmentId] = useState<number | null>(null);
@@ -57,7 +59,7 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Attachments</CardTitle>
+        <CardTitle>{t.files.title}</CardTitle>
       </CardHeader>
       <CardContent>
         {canUpload && (
@@ -73,13 +75,13 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" />
               </svg>
-              {isPending ? "Mengupload..." : "Upload file"}
+              {isPending ? t.files.uploading : t.files.upload}
             </Button>
           </>
         )}
 
         {isLoading ? (
-          <p className="text-[12.5px] text-ink-tertiary">Memuat attachments...</p>
+          <p className="text-[12.5px] text-ink-tertiary">{t.files.loading}</p>
         ) : attachments?.length === 0 ? (
           <EmptyState
             icon={
@@ -88,7 +90,7 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
                 <path d="M13 2v7h7" />
               </svg>
             }
-            title="Belum ada file"
+            title={t.files.empty}
           />
         ) : (
           <div className="flex flex-col">
@@ -114,14 +116,14 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
                     size="sm"
                     onClick={() => setVersionAttachmentId(versionAttachmentId === a.id ? null : a.id)}
                   >
-                    Versions
+                    {t.files.versions}
                   </Button>
                   <Button variant="ghost" size="sm" onClick={() => download(a)} disabled={isDownloading}>
-                    Download
+                    {t.files.download}
                   </Button>
                   {canDelete(a) && (
                     <Button variant="ghost" size="sm" onClick={() => { setDeleteFileId(a.id); setDeleteFileOpen(true); }}>
-                      Hapus
+                      {t.common.delete}
                     </Button>
                   )}
                 </div>
@@ -132,11 +134,11 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
 
         {versionAttachmentId && (
           <div className="mt-4 rounded-md border border-border bg-surface-secondary p-3">
-            <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-tertiary mb-2">Version history</p>
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-tertiary mb-2">{t.files.versionHistory}</p>
             {versionsLoading ? (
-              <p className="text-[12.5px] text-ink-tertiary m-0">Memuat versions...</p>
+              <p className="text-[12.5px] text-ink-tertiary m-0">{t.files.loadingVersions}</p>
             ) : !versions || versions.length === 0 ? (
-              <p className="text-[12.5px] text-ink-tertiary m-0">Belum ada version history.</p>
+              <p className="text-[12.5px] text-ink-tertiary m-0">{t.files.noVersions}</p>
             ) : (
               <div className="flex flex-col">
                 {versions.map((version) => (
@@ -150,7 +152,7 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
                       </p>
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => download(version)} disabled={isDownloading}>
-                      Download
+                      {t.files.download}
                     </Button>
                   </div>
                 ))}
@@ -162,8 +164,8 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
 
       <ConfirmDeleteDialog
         open={deleteFileOpen}
-        title="Hapus file"
-        description="Apakah Anda yakin ingin menghapus file ini?"
+        title={t.files.deleteTitle}
+        description={t.files.deleteConfirm}
         onConfirm={confirmDeleteFile}
         onCancel={() => {
           setDeleteFileOpen(false);

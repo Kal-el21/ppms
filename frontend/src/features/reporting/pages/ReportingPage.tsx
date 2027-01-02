@@ -71,7 +71,7 @@ export default function ReportingPage() {
 
       downloadBlob(blob, fileName);
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || "Gagal generate laporan");
+      setErrorMsg(err.friendlyMessage);
     } finally {
       setIsGenerating(false);
     }

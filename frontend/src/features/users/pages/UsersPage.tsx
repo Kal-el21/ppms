@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { BulkActionsDropdown } from "@/components/shared/BulkActionsDropdown";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { useBulkDelete } from "@/components/shared/useBulkDelete";
 import { useTableSelection } from "@/components/shared/useTableSelection";
 
 const roleColor: Record<string, "blue" | "amber" | "gray"> = {
@@ -37,7 +38,7 @@ export default function UsersPage() {
   const limit = 20;
   const { data, isLoading, refetch } = useUsers(page, limit);
   const { data: divisions } = useDivisions();
-  const { mutate: deactivate } = useDeactivateUser();
+  const { mutateAsync: deactivate } = useDeactivateUser();
   const { mutate: assignRole } = useAssignUserRole();
   const { mutate: updateUser } = useUpdateUser();
   const { mutate: createUser, isPending: creating } = useCreateUser();
@@ -48,8 +49,6 @@ export default function UsersPage() {
     full_name: "", email: "", password: "", system_role: "USER", division_id: "",
   });
 
-  const [deletingIds, setDeletingIds] = useState<number[]>([]);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [density, setDensity] = useState<TableDensity>("comfortable");
 
   const divisionMap = Object.fromEntries((divisions || []).map((d) => [String(d.id), d.name]));
@@ -110,23 +109,10 @@ export default function UsersPage() {
     );
   };
 
-  const handleBulkDelete = () => {
-    const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
-    setDeletingIds(ids);
-    setDeleteDialogOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (deletingIds.length === 0) return;
-    for (const id of deletingIds) {
-      await deactivate(id);
-    }
-    setDeletingIds([]);
-    setDeleteDialogOpen(false);
+  const bulkDelete = useBulkDelete(selectedIds, deactivate, () => {
     clear();
     refetch();
-  };
+  });
 
   const handleEdit = () => {
     if (selectedCount !== 1) return;
@@ -290,7 +276,7 @@ export default function UsersPage() {
             <BulkActionsDropdown
               selectedCount={selectedCount}
               onEdit={handleEdit}
-              onDelete={handleBulkDelete}
+              onDelete={bulkDelete.start}
             />
           </div>
           <Pagination page={page} total={data.meta.total} limit={limit} onPageChange={setPage} />
@@ -298,19 +284,13 @@ export default function UsersPage() {
       )}
 
       <ConfirmDeleteDialog
-        open={deleteDialogOpen}
-        title={`Nonaktifkan ${deletingIds.length} user`}
+        {...bulkDelete.dialogProps}
+        title={`Nonaktifkan ${bulkDelete.count} user`}
         description={
-          deletingIds.length === 1
+          bulkDelete.count === 1
             ? "User yang dinonaktifkan tidak akan bisa login kembali."
-            : `${deletingIds.length} user yang dipilih akan dinonaktifkan dan tidak bisa login kembali.`
+            : `${bulkDelete.count} user yang dipilih akan dinonaktifkan dan tidak bisa login kembali.`
         }
-        onConfirm={confirmDelete}
-        onCancel={() => {
-          setDeleteDialogOpen(false);
-          setDeletingIds([]);
-        }}
-        isDeleting={deletingIds.length > 0}
       />
     </div>
   );

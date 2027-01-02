@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRequestList } from "../hooks/useRequests";
 import { useDeleteDraft } from "../hooks/useRequests";
@@ -17,6 +16,7 @@ import {
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { BulkActionsDropdown } from "@/components/shared/BulkActionsDropdown";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { useBulkDelete } from "@/components/shared/useBulkDelete";
 import { useTableSelection } from "@/components/shared/useTableSelection";
 import { useFormat } from "@/features/branding/hooks/useFormat";
 
@@ -37,26 +37,11 @@ export default function RequestListPage() {
     isIndeterminate,
   } = useTableSelection<number>();
 
-  const [deletingIds, setDeletingIds] = useState<number[]>([]);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
-  const handleBulkDelete = () => {
-    const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
-    setDeletingIds(ids);
-    setDeleteDialogOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (deletingIds.length === 0) return;
-    for (const id of deletingIds) {
-      await deleteDraft(id);
-    }
-    setDeletingIds([]);
-    setDeleteDialogOpen(false);
+  const bulkDelete = useBulkDelete(selectedIds, deleteDraft, () => {
     clear();
     refetch();
-  };
+  });
 
   const handleRowClick = (reqId: number) => {
     navigate(`/project-requests/${reqId}`);
@@ -73,7 +58,7 @@ export default function RequestListPage() {
           <div className="flex gap-2">
             <BulkActionsDropdown
               selectedCount={selectedCount}
-              onDelete={handleBulkDelete}
+              onDelete={bulkDelete.start}
             />
             <Button variant="primary" onClick={() => navigate("/project-requests/new")}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -162,19 +147,13 @@ export default function RequestListPage() {
             </TableBody>
           </Table>
           <ConfirmDeleteDialog
-            open={deleteDialogOpen}
+            {...bulkDelete.dialogProps}
             title="Hapus request"
             description={
-              deletingIds.length === 1
+              bulkDelete.count === 1
                 ? "Apakah Anda yakin ingin menghapus request ini?"
-                : `Apakah Anda yakin ingin menghapus ${deletingIds.length} request yang dipilih?`
+                : `Apakah Anda yakin ingin menghapus ${bulkDelete.count} request yang dipilih?`
             }
-            onConfirm={confirmDelete}
-            onCancel={() => {
-              setDeleteDialogOpen(false);
-              setDeletingIds([]);
-            }}
-            isDeleting={deletingIds.length > 0}
           />
         </>
       )}

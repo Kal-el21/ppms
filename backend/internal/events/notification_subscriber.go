@@ -33,8 +33,7 @@ func RegisterNotificationSubscriber(
 			_ = notifSvc.Create(notificationservice.CreateNotificationParams{
 				UserID:     admin.ID,
 				Type:       "REQUEST_SUBMITTED",
-				Title:      "New Project Request Submitted",
-				Message:    "A new request \"" + title + "\" requires your review.",
+				Args:       []any{title},
 				EntityType: "PROJECT_REQUEST",
 				EntityID:   &requestID,
 				ActionURL:  "/project-requests/" + uint64ToStr(requestID),
@@ -51,8 +50,7 @@ func RegisterNotificationSubscriber(
 		err := notifSvc.Create(notificationservice.CreateNotificationParams{
 			UserID:     requesterID,
 			Type:       "REQUEST_APPROVED",
-			Title:      "Project Request Approved",
-			Message:    "Your request \"" + title + "\" has been approved and a project has been created.",
+			Args:       []any{title},
 			EntityType: "PROJECT_REQUEST",
 			EntityID:   &requestID,
 			ActionURL:  "/project-requests/" + uint64ToStr(requestID),
@@ -71,8 +69,7 @@ func RegisterNotificationSubscriber(
 		err := notifSvc.Create(notificationservice.CreateNotificationParams{
 			UserID:     requesterID,
 			Type:       "REQUEST_REJECTED",
-			Title:      "Project Request Rejected",
-			Message:    "Your request \"" + title + "\" has been rejected.",
+			Args:       []any{title},
 			EntityType: "PROJECT_REQUEST",
 			EntityID:   &requestID,
 			ActionURL:  "/project-requests/" + uint64ToStr(requestID),
@@ -91,8 +88,7 @@ func RegisterNotificationSubscriber(
 		err := notifSvc.Create(notificationservice.CreateNotificationParams{
 			UserID:     requesterID,
 			Type:       "REVISION_REQUESTED",
-			Title:      "Project Request Needs Revision",
-			Message:    "Your request \"" + title + "\" requires revision.",
+			Args:       []any{title},
 			EntityType: "PROJECT_REQUEST",
 			EntityID:   &requestID,
 			ActionURL:  "/project-requests/" + uint64ToStr(requestID),
@@ -116,8 +112,7 @@ func RegisterNotificationSubscriber(
 			_ = notifSvc.Create(notificationservice.CreateNotificationParams{
 				UserID:     admin.ID,
 				Type:       "REQUEST_REVISED",
-				Title:      "Project Request Revised",
-				Message:    "The request \"" + title + "\" has been revised and is ready for review.",
+				Args:       []any{title},
 				EntityType: "PROJECT_REQUEST",
 				EntityID:   &requestID,
 				ActionURL:  "/project-requests/" + uint64ToStr(requestID),
@@ -134,8 +129,6 @@ func RegisterNotificationSubscriber(
 		err := notifSvc.Create(notificationservice.CreateNotificationParams{
 			UserID:     userID,
 			Type:       "TASK_ASSIGNED",
-			Title:      "New Task Assigned",
-			Message:    "You have been assigned to a new task.",
 			EntityType: "TASK",
 			EntityID:   &taskID,
 			ActionURL:  "/projects/" + uint64ToStr(projectID) + "/tasks/" + uint64ToStr(taskID),
@@ -168,8 +161,7 @@ func RegisterNotificationSubscriber(
 			_ = notifSvc.Create(notificationservice.CreateNotificationParams{
 				UserID:     m.UserID,
 				Type:       "TASK_COMPLETED",
-				Title:      "Task Completed",
-				Message:    "Task \"" + title + "\" has been marked as done.",
+				Args:       []any{title},
 				EntityType: "TASK",
 				EntityID:   &taskID,
 				ActionURL:  "/projects/" + uint64ToStr(projectID),
@@ -194,8 +186,7 @@ func RegisterNotificationSubscriber(
 			_ = notifSvc.Create(notificationservice.CreateNotificationParams{
 				UserID:     m.UserID,
 				Type:       "BUDGET_WARNING",
-				Title:      "Budget Warning",
-				Message:    "Project budget usage has crossed the 80% threshold (" + strconv.FormatFloat(usagePct, 'f', 1, 64) + "%).",
+				Args:       []any{usagePct},
 				EntityType: "PROJECT",
 				EntityID:   &projectID,
 				ActionURL:  "/projects/" + uint64ToStr(projectID),
@@ -220,8 +211,7 @@ func RegisterNotificationSubscriber(
 			_ = notifSvc.Create(notificationservice.CreateNotificationParams{
 				UserID:     m.UserID,
 				Type:       "BUDGET_OVER_LIMIT",
-				Title:      "Budget Over Limit",
-				Message:    "Project budget usage has exceeded 100% of allocated budget (" + strconv.FormatFloat(usagePct, 'f', 1, 64) + "%).",
+				Args:       []any{usagePct},
 				EntityType: "PROJECT",
 				EntityID:   &projectID,
 				ActionURL:  "/projects/" + uint64ToStr(projectID),
@@ -244,8 +234,7 @@ func RegisterNotificationSubscriber(
 			_ = notifSvc.Create(notificationservice.CreateNotificationParams{
 				UserID:     m.UserID,
 				Type:       "MILESTONE_COMPLETED",
-				Title:      "Milestone Completed",
-				Message:    "Milestone \"" + name + "\" has been completed.",
+				Args:       []any{name},
 				EntityType: "MILESTONE",
 				EntityID:   &milestoneID,
 				ActionURL:  "/projects/" + uint64ToStr(projectID) + "/milestones/" + uint64ToStr(milestoneID),
@@ -266,8 +255,6 @@ func RegisterNotificationSubscriber(
 			_ = notifSvc.Create(notificationservice.CreateNotificationParams{
 				UserID:     m.UserID,
 				Type:       "PROJECT_COMPLETED",
-				Title:      "Project Completed",
-				Message:    "The project has been marked as completed.",
 				EntityType: "PROJECT",
 				EntityID:   &projectID,
 				ActionURL:  "/projects/" + uint64ToStr(projectID),
@@ -286,8 +273,6 @@ func RegisterNotificationSubscriber(
 			_ = notifSvc.Create(notificationservice.CreateNotificationParams{
 				UserID:     *receiverIDRaw,
 				Type:       "HANDOVER_CREATED",
-				Title:      "New Handover Incoming",
-				Message:    "A document handover has been sent to you.",
 				EntityType: "HANDOVER",
 				EntityID:   &handoverID,
 				ActionURL:  "/projects/" + uint64ToStr(projectID),
@@ -297,8 +282,6 @@ func RegisterNotificationSubscriber(
 		_ = notifSvc.Create(notificationservice.CreateNotificationParams{
 			UserID:     senderID,
 			Type:       "HANDOVER_CREATED_CONFIRM",
-			Title:      "Handover Created",
-			Message:    "Your handover has been created and sent.",
 			EntityType: "HANDOVER",
 			EntityID:   &handoverID,
 			ActionURL:  "/projects/" + uint64ToStr(projectID),
@@ -315,8 +298,6 @@ func RegisterNotificationSubscriber(
 			err := notifSvc.Create(notificationservice.CreateNotificationParams{
 				UserID:     *receiverID,
 				Type:       "HANDOVER_SENT",
-				Title:      "New Handover Incoming",
-				Message:    "A document handover has been sent to you.",
 				EntityType: "HANDOVER",
 				EntityID:   &handoverID,
 				ActionURL:  "/projects/" + uint64ToStr(projectID),
@@ -339,8 +320,6 @@ func RegisterNotificationSubscriber(
 		_ = notifSvc.Create(notificationservice.CreateNotificationParams{
 			UserID:     handover.SenderID,
 			Type:       "HANDOVER_RECEIVED",
-			Title:      "Handover Received",
-			Message:    "Your sent handover has been marked as received.",
 			EntityType: "HANDOVER",
 			EntityID:   &handoverID,
 			ActionURL:  "/projects/" + uint64ToStr(handover.ProjectID),
@@ -349,13 +328,5 @@ func RegisterNotificationSubscriber(
 }
 
 func uint64ToStr(v uint64) string {
-	if v == 0 {
-		return "0"
-	}
-	digits := []byte{}
-	for v > 0 {
-		digits = append([]byte{byte('0' + v%10)}, digits...)
-		v /= 10
-	}
-	return string(digits)
+	return strconv.FormatUint(v, 10)
 }

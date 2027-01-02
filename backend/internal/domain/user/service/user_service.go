@@ -28,6 +28,8 @@ type UserService interface {
 	UpdateProfilePhoto(id uint64, objectName string) error
 	Toggle2FA(id uint64, enabled bool) error
 	ToggleEmailNotification(id uint64, enabled bool) error
+	// UpdateLanguage menyimpan pilihan bahasa; string kosong berarti mengikuti bahasa perusahaan.
+	UpdateLanguage(id uint64, language string) error
 }
 
 type userService struct {
@@ -210,6 +212,13 @@ func (s *userService) UpdateProfilePhoto(id uint64, objectName string) error {
 
 func (s *userService) Toggle2FA(id uint64, enabled bool) error {
 	return s.repo.UpdateField(id, "two_fa_enabled", enabled)
+}
+
+func (s *userService) UpdateLanguage(id uint64, language string) error {
+	if language == "" {
+		return s.repo.UpdateField(id, "language", nil)
+	}
+	return s.repo.UpdateField(id, "language", language)
 }
 
 func (s *userService) ToggleEmailNotification(id uint64, enabled bool) error {

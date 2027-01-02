@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSearch } from "../../features/search/hooks/useSearch";
+import { useTexts } from "@/i18n";
 import type { SearchResult } from "../../features/search/types";
 
 const resultPath = (type: string, r: SearchResult) => {
@@ -9,13 +10,8 @@ const resultPath = (type: string, r: SearchResult) => {
   return `/projects/${r.entity_id}`;
 };
 
-const entityLabel: Record<string, string> = {
-  PROJECT: "Projects",
-  TASK: "Tasks",
-  PROJECT_REQUEST: "Project Requests",
-};
-
 export default function GlobalSearchBar() {
+  const t = useTexts();
   const [query, setQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const navigate = useNavigate();
@@ -55,9 +51,9 @@ export default function GlobalSearchBar() {
 
   const groups = data
     ? [
-        { key: "projects", type: "PROJECT", items: data.projects },
-        { key: "tasks", type: "TASK", items: data.tasks },
-        { key: "requests", type: "PROJECT_REQUEST", items: data.requests },
+        { key: "projects", type: "PROJECT", label: t.search.projects, items: data.projects },
+        { key: "tasks", type: "TASK", label: t.search.tasks, items: data.tasks },
+        { key: "requests", type: "PROJECT_REQUEST", label: t.search.requests, items: data.requests },
       ].filter((g) => g.items.length > 0)
     : [];
 
@@ -75,7 +71,7 @@ export default function GlobalSearchBar() {
             setShowDropdown(true);
           }}
           onFocus={() => setShowDropdown(true)}
-          placeholder="Cari project, task, request..."
+          placeholder={t.search.placeholder}
           className="flex-1 bg-transparent outline-none text-ink-primary placeholder:text-ink-tertiary"
         />
         <span className="text-[10.5px] font-semibold border border-border-strong rounded px-1.5 py-0.5 text-ink-tertiary flex-shrink-0">
@@ -86,15 +82,15 @@ export default function GlobalSearchBar() {
       {showDropdown && query.length >= 2 && (
         <div className="absolute z-50 mt-1.5 w-[340px] rounded-lg border border-border bg-surface shadow-lg overflow-hidden">
           {isLoading ? (
-            <p className="p-4 text-[12.5px] text-ink-tertiary">Mencari...</p>
+            <p className="p-4 text-[12.5px] text-ink-tertiary">{t.search.searching}</p>
           ) : groups.length === 0 ? (
-            <p className="p-4 text-[12.5px] text-ink-tertiary">Tidak ada hasil untuk "{query}"</p>
+            <p className="p-4 text-[12.5px] text-ink-tertiary">{t.search.noResults(query)}</p>
           ) : (
             <div className="max-h-96 overflow-y-auto py-1.5">
               {groups.map((group) => (
                 <div key={group.key} className="mb-1 last:mb-0">
                   <p className="px-3 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-ink-tertiary">
-                    {entityLabel[group.type]}
+                    {group.label}
                   </p>
                   {group.items.map((r) => (
                     <button

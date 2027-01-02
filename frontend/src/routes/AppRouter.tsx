@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
+import { useApplyLanguage } from "@/i18n";
 import { useApplyBranding } from "@/features/branding/hooks/useBranding";
 import DashboardLayout from "../components/layout/DashboardLayout";
 import LoginPage from "../features/auth/pages/LoginPage";
@@ -28,6 +29,7 @@ import ImportExportPage from "@/features/import-export/pages/ImportExportPage";
 
 function AppRouter() {
   useApplyBranding();
+  useApplyLanguage();
   return (
     <BrowserRouter>
       <Routes>

@@ -9,6 +9,7 @@ type UpdateBrandingRequest struct {
 	Currency     *string `json:"currency" validate:"omitempty,iso4217"`
 	Locale       *string `json:"locale" validate:"omitempty,oneof=id-ID en-GB en-US"`
 	Timezone     *string `json:"timezone" validate:"omitempty,timezone"`
+	Language     *string `json:"language" validate:"omitempty,oneof=id en"`
 }
 
 // BrandingResponse bisa dibaca tanpa login, jadi hanya berisi yang tampil di halaman login.
@@ -21,6 +22,7 @@ type BrandingResponse struct {
 	Currency     string `json:"currency"`
 	Locale       string `json:"locale"`
 	Timezone     string `json:"timezone"`
+	Language     string `json:"language"`
 }
 
 type AdminBrandingResponse struct {

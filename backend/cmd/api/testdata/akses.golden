@@ -94,6 +94,7 @@ PUT /api/v1/admin/branding: ADMIN
 PUT /api/v1/admin/budget-years/:id: ADMIN
 PUT /api/v1/divisions/:id: ADMIN
 PUT /api/v1/me: ADMIN USER VIEWER PM MEMBER
+PUT /api/v1/me/language: ADMIN USER VIEWER PM MEMBER
 PUT /api/v1/notifications/preferences: ADMIN USER VIEWER PM MEMBER
 PUT /api/v1/project-requests/:id: ADMIN USER PM MEMBER
 PUT /api/v1/projects/:id: ADMIN PM
