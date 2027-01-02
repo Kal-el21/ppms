@@ -7,7 +7,7 @@ export function useGenerateReport() {
   return useMutation({
     mutationFn: (payload: { type: string; format: string }) => reportingApi.generate(payload.type, payload.format),
     onError: (error: any) => {
-      toast.error("Gagal generate laporan", error?.friendlyMessage || error?.message);
+      toast.error("Gagal generate laporan", error?.friendlyMessage);
     },
   });
 }
@@ -18,7 +18,7 @@ export function useGenerateReportForProject() {
     mutationFn: (payload: { projectId: number; type: string; format: string }) =>
       reportingApi.generateForProject(payload.projectId, payload.type, payload.format),
     onError: (error: any) => {
-      toast.error("Gagal generate laporan project", error?.friendlyMessage || error?.message);
+      toast.error("Gagal generate laporan project", error?.friendlyMessage);
     },
   });
 }

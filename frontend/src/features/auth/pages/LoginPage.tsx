@@ -11,7 +11,6 @@ import { useLogin, useVerifyOTP, useResendOTP } from "../hooks/useAuthActions";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
-import { getErrorMessage } from "../../../lib/errorMessages";
 
 const loginSchema = z.object({
   email: z.string().email("Email tidak valid"),
@@ -57,7 +56,7 @@ export default function LoginPage() {
         setStep("otp");
       }
     } catch (err: any) {
-      setErrorMsg(getErrorMessage(err?.response?.data?.code, err?.response?.data?.message));
+      setErrorMsg(err.friendlyMessage);
     } finally {
       setIsLoading(false);
     }
@@ -73,7 +72,7 @@ export default function LoginPage() {
       await login();
       navigate(returnTo, { replace: true });
     } catch (err: any) {
-      setErrorMsg(getErrorMessage(err?.response?.data?.code, err?.response?.data?.message));
+      setErrorMsg(err.friendlyMessage);
     } finally {
       setIsLoading(false);
     }

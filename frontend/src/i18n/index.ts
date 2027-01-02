@@ -2,10 +2,8 @@ import { useLayoutEffect } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useBranding } from "@/features/branding/hooks/useBranding";
 import type { Language } from "@/types";
-import en from "./en";
-import id, { type Texts } from "./id";
-
-const texts: Record<Language, Texts> = { id, en };
+import type { Texts } from "./id";
+import { texts } from "./texts";
 
 /** Pilihan user, atau bahasa perusahaan kalau belum memilih atau belum login. */
 export function useLanguage(): Language {

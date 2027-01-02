@@ -29,7 +29,7 @@ export default function UserMenu({ collapsed = false }: { collapsed?: boolean })
       await authApi.logout();
     } catch (error: any) {
       // Sesinya masih hidup, jadi jangan tampilkan seolah sudah keluar.
-      toast.error(t.layout.logoutFailed, error?.friendlyMessage || t.layout.serverUnreachable);
+      toast.error(t.layout.logoutFailed, error?.friendlyMessage);
       return;
     }
     logout();

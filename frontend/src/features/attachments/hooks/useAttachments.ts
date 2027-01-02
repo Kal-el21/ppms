@@ -60,6 +60,6 @@ export function useDownloadAttachment() {
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     },
     onError: (error: { friendlyMessage?: string }) =>
-      toast.error("Gagal mengunduh file", error.friendlyMessage || "Server tidak bisa dihubungi. Coba lagi."),
+      toast.error("Gagal mengunduh file", error.friendlyMessage),
   });
 }

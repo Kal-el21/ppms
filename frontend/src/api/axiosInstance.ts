@@ -52,13 +52,6 @@ function refreshSession() {
   return refreshing;
 }
 
-function addFriendlyMessage(error: any) {
-  const data = error.response?.data;
-  if (data?.code) {
-    error.friendlyMessage = getErrorMessage(data.code, data.message, data.fields);
-  }
-}
-
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -69,7 +62,8 @@ axiosInstance.interceptors.response.use(
       error.response.data = await error.response.data.text().then(JSON.parse).catch(() => null);
     }
 
-    addFriendlyMessage(error);
+    // Pesan siap tampil untuk semua pemakai axiosInstance.
+    error.friendlyMessage = getErrorMessage(error);
 
     if (error.response?.data?.code === "PASSWORD_CHANGE_REQUIRED") {
       if (window.location.pathname !== "/ganti-password") {
@@ -90,7 +84,7 @@ axiosInstance.interceptors.response.use(
           window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
           return Promise.reject(error);
         }
-        addFriendlyMessage(refreshError);
+        refreshError.friendlyMessage = getErrorMessage(refreshError);
         return Promise.reject(refreshError);
       }
 

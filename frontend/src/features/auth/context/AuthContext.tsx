@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoadError(
         error.response?.status === 401
           ? null
-          : error.friendlyMessage || "Server tidak bisa dihubungi. Periksa koneksi Anda."
+          : error.friendlyMessage
       );
     } finally {
       setIsLoading(false);

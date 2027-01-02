@@ -20,7 +20,7 @@ export function useExport() {
       toast.success("File project berhasil diunduh");
     },
     onError: (error: any) => {
-      toast.error("Gagal mengunduh file project", error?.friendlyMessage || error?.response?.data?.message);
+      toast.error("Gagal mengunduh file project", error?.friendlyMessage);
     },
   });
 }
@@ -40,7 +40,7 @@ export function useImport() {
       );
     },
     onError: (error: any) => {
-      toast.error("Gagal mengimpor data", error?.friendlyMessage || error?.response?.data?.message);
+      toast.error("Gagal mengimpor data", error?.friendlyMessage);
     },
   });
 }

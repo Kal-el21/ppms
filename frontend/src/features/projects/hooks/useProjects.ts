@@ -57,7 +57,7 @@ export function useChangeProjectStatus(id: number) {
       toast.success("Status project berhasil diubah");
     },
     onError: (error: any) => {
-      toast.error("Gagal mengubah status", error?.friendlyMessage || error?.response?.data?.message);
+      toast.error("Gagal mengubah status", error?.friendlyMessage);
     },
   });
 }
@@ -146,7 +146,7 @@ export function useCreateDirectProject() {
       toast.success("Project berhasil dibuat langsung");
     },
     onError: (error: any) => {
-      toast.error("Gagal membuat project", error?.friendlyMessage || error?.response?.data?.message);
+      toast.error("Gagal membuat project", error?.friendlyMessage);
     },
   });
 }
@@ -161,7 +161,7 @@ export function useDeleteProject() {
       toast.success("Project berhasil dihapus");
     },
     onError: (error: any) => {
-      toast.error("Gagal menghapus project", error?.response?.data?.message || error?.message);
+      toast.error("Gagal menghapus project", error?.friendlyMessage);
     },
   });
 }

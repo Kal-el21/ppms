@@ -8,7 +8,7 @@ export function useLogin() {
   return useMutation<LoginResponse, any, LoginRequest>({
     mutationFn: (payload: LoginRequest) => authApi.login(payload),
     onError: (error: any) => {
-      toast.error("Gagal login", error?.friendlyMessage || error?.message);
+      toast.error("Gagal login", error?.friendlyMessage);
     },
   });
 }
@@ -18,7 +18,7 @@ export function useVerifyOTP() {
   return useMutation({
     mutationFn: (payload: { otp_session_token: string; otp_code: string }) => authApi.verifyOtp(payload),
     onError: (error: any) => {
-      toast.error("Gagal verifikasi OTP", error?.friendlyMessage || error?.message);
+      toast.error("Gagal verifikasi OTP", error?.friendlyMessage);
     },
   });
 }
