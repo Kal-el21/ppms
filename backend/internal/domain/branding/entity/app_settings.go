@@ -34,6 +34,14 @@ func (s *AppSettings) Image(kind ImageKind) *string {
 	return s.Logo
 }
 
+// LanguageFor mengembalikan pilihan bahasa user, atau bahasa perusahaan kalau user belum memilih.
+func (s AppSettings) LanguageFor(userChoice *string) string {
+	if userChoice != nil {
+		return *userChoice
+	}
+	return s.Language
+}
+
 func (AppSettings) TableName() string {
 	return "app_settings"
 }

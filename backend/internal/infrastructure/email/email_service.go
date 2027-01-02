@@ -12,7 +12,8 @@ import (
 )
 
 type EmailService interface {
-	SendOTP(to string, recipientName string, otp string) error
+	// SendOTP memakai bahasa perusahaan kalau language nil.
+	SendOTP(to string, recipientName string, language *string, otp string) error
 	SendNotification(to string, subject string, htmlBody string) error
 }
 
@@ -37,10 +38,9 @@ func (s *emailService) newDialer() *gomail.Dialer {
 }
 
 // SendOTP mengirimkan kode OTP 2FA untuk login.
-func (s *emailService) SendOTP(to string, recipientName string, otp string) error {
+func (s *emailService) SendOTP(to string, recipientName string, language *string, otp string) error {
 	brand := s.brand.Current()
-	subject := "Kode Verifikasi Login " + brand.AppName
-	body := renderOTPEmail(brand, recipientName, otp)
+	subject, body := renderOTPEmail(brand, brand.LanguageFor(language), recipientName, otp)
 	return s.sendHTML(to, subject, body)
 }
 
@@ -66,10 +66,33 @@ func (s *emailService) sendHTML(to, subject, htmlBody string) error {
 	return s.newDialer().DialAndSend(m)
 }
 
-// renderOTPEmail menghasilkan HTML email OTP dengan nama dan warna instalasi ini.
-func renderOTPEmail(brand entity.AppSettings, name, otp string) string {
+type otpText struct{ Title, Hello, Intro, ValidFor, Warning, Footer string }
+
+var otpTexts = map[string]otpText{
+	"id": {
+		Title:    "Kode Verifikasi Login",
+		Hello:    "Halo",
+		Intro:    "gunakan kode berikut untuk menyelesaikan login ke",
+		ValidFor: "Kode berlaku selama 10 menit.",
+		Warning:  "Jika Anda tidak mencoba login, abaikan email ini. Jangan bagikan kode ini kepada siapa pun.",
+		Footer:   "Email otomatis, tidak perlu dibalas.",
+	},
+	"en": {
+		Title:    "Login Verification Code",
+		Hello:    "Hello",
+		Intro:    "use this code to finish logging in to",
+		ValidFor: "The code is valid for 10 minutes.",
+		Warning:  "If you did not try to log in, ignore this email. Do not share this code with anyone.",
+		Footer:   "This is an automated email, please do not reply.",
+	},
+}
+
+// renderOTPEmail menghasilkan subjek dan HTML email OTP dengan nama dan warna instalasi ini.
+func renderOTPEmail(brand entity.AppSettings, language, name, otp string) (subject, body string) {
+	text := otpTexts[language]
+	subject = text.Title + " " + brand.AppName
 	const tmpl = `<!DOCTYPE html>
-<html>
+<html lang="{{.Language}}">
 <head><meta charset="UTF-8"></head>
 <body style="margin:0;padding:0;background:#F1F5F9;font-family:'Inter',Arial,sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="padding:40px 20px;">
@@ -83,23 +106,22 @@ func renderOTPEmail(brand entity.AppSettings, name, otp string) string {
         </tr>
         <tr>
           <td style="padding:32px;">
-            <p style="margin:0 0 8px;font-size:18px;font-weight:600;color:#0F172A;">Kode Verifikasi Login</p>
+            <p style="margin:0 0 8px;font-size:18px;font-weight:600;color:#0F172A;">{{.Text.Title}}</p>
             <p style="margin:0 0 24px;font-size:14px;color:#64748B;line-height:1.6;">
-              Halo {{.Name}}, gunakan kode berikut untuk menyelesaikan login ke {{.AppName}}.
-              Kode berlaku selama <strong>10 menit</strong>.
+              {{.Text.Hello}} {{.Name}}, {{.Text.Intro}} {{.AppName}}.
+              <strong>{{.Text.ValidFor}}</strong>
             </p>
             <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:20px;text-align:center;margin-bottom:24px;">
               <p style="margin:0;font-size:36px;font-weight:700;letter-spacing:0.15em;color:{{.Color}};">{{.OTP}}</p>
             </div>
             <p style="margin:0;font-size:12px;color:#94A3B8;line-height:1.5;">
-              Jika Anda tidak mencoba login, abaikan email ini.
-              Jangan bagikan kode ini kepada siapa pun.
+              {{.Text.Warning}}
             </p>
           </td>
         </tr>
         <tr>
           <td style="background:#F8FAFC;padding:16px 32px;border-top:1px solid #E2E8F0;">
-            <p style="margin:0;font-size:11px;color:#94A3B8;">© {{.Year}} {{if .CompanyName}}{{.CompanyName}}{{else}}{{.AppName}}{{end}}. Email otomatis, tidak perlu dibalas.</p>
+            <p style="margin:0;font-size:11px;color:#94A3B8;">© {{.Year}} {{if .CompanyName}}{{.CompanyName}}{{else}}{{.AppName}}{{end}}. {{.Text.Footer}}</p>
           </td>
         </tr>
       </table>
@@ -110,11 +132,13 @@ func renderOTPEmail(brand entity.AppSettings, name, otp string) string {
 
 	t, err := template.New("otp").Parse(tmpl)
 	if err != nil {
-		return fmt.Sprintf("<p>Kode OTP Anda: <strong>%s</strong></p>", otp)
+		return subject, fmt.Sprintf("<p>%s: <strong>%s</strong></p>", text.Title, otp)
 	}
 
 	var buf bytes.Buffer
 	if err := t.Execute(&buf, map[string]any{
+		"Language":    language,
+		"Text":        text,
 		"Name":        name,
 		"OTP":         otp,
 		"AppName":     brand.AppName,
@@ -122,8 +146,8 @@ func renderOTPEmail(brand entity.AppSettings, name, otp string) string {
 		"Color":       brand.PrimaryColor,
 		"Year":        time.Now().Year(),
 	}); err != nil {
-		return fmt.Sprintf("<p>Kode OTP Anda: <strong>%s</strong></p>", otp)
+		return subject, fmt.Sprintf("<p>%s: <strong>%s</strong></p>", text.Title, otp)
 	}
 
-	return buf.String()
+	return subject, buf.String()
 }

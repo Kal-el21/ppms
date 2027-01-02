@@ -12,7 +12,7 @@ import (
 // sendTaskReminders mengingatkan assignee tentang task yang terlambat atau segera jatuh tempo,
 // paling banyak sekali sehari per task. Kegagalan satu task tidak menghentikan yang lain.
 func sendTaskReminders(tasks taskrepo.TaskRepository, assignees taskrepo.AssigneeRepository, notifSvc notificationservice.NotificationService) error {
-	remind := func(list []taskentity.Task, err error, notifType, title string, message func(taskentity.Task) string) error {
+	remind := func(list []taskentity.Task, err error, notifType string, args func(taskentity.Task) []any) error {
 		for _, task := range list {
 			active, findErr := assignees.FindActiveByTaskID(task.ID)
 			err = errors.Join(err, findErr)
@@ -20,8 +20,7 @@ func sendTaskReminders(tasks taskrepo.TaskRepository, assignees taskrepo.Assigne
 				err = errors.Join(err, notifSvc.CreateOncePerDay(notificationservice.CreateNotificationParams{
 					UserID:     assignee.UserID,
 					Type:       notifType,
-					Title:      title,
-					Message:    message(task),
+					Args:       args(task),
 					EntityType: "TASK",
 					EntityID:   &task.ID,
 					ActionURL:  fmt.Sprintf("/projects/%d/tasks/%d", task.ProjectID, task.ID),
@@ -34,11 +33,11 @@ func sendTaskReminders(tasks taskrepo.TaskRepository, assignees taskrepo.Assigne
 	overdue, overdueErr := tasks.FindOverdue()
 	dueSoon, dueSoonErr := tasks.FindDueSoon()
 	return errors.Join(
-		remind(overdue, overdueErr, "TASK_OVERDUE", "Task Overdue", func(t taskentity.Task) string {
-			return fmt.Sprintf("Task \"%s\" is overdue.", t.Title)
+		remind(overdue, overdueErr, "TASK_OVERDUE", func(t taskentity.Task) []any {
+			return []any{t.Title}
 		}),
-		remind(dueSoon, dueSoonErr, "TASK_DUE_SOON", "Task Due Soon", func(t taskentity.Task) string {
-			return fmt.Sprintf("Task \"%s\" is due on %s.", t.Title, t.DueDate.Format("2006-01-02"))
+		remind(dueSoon, dueSoonErr, "TASK_DUE_SOON", func(t taskentity.Task) []any {
+			return []any{t.Title, t.DueDate.Format("2006-01-02")}
 		}),
 	)
 }

@@ -13,12 +13,15 @@ import (
 
 type rekamEmail chan string
 
-func (r rekamEmail) SendNotification(_, _, html string) error { r <- html; return nil }
+func (r rekamEmail) SendNotification(_, subjek, html string) error {
+	r <- subjek + "\n" + html
+	return nil
+}
 
 type merekUji struct{}
 
 func (merekUji) Current() brandingentity.AppSettings {
-	return brandingentity.AppSettings{AppName: "Proyek <Kita>", PrimaryColor: "#047857"}
+	return brandingentity.AppSettings{AppName: "Proyek <Kita>", PrimaryColor: "#047857", Language: "id"}
 }
 
 // Judul task atau project ditulis pengguna, jadi tidak boleh menjadi HTML di email orang lain.
@@ -29,7 +32,7 @@ func TestIsiEmailNotifikasiTidakMenjadiHTML(t *testing.T) {
 		notificationrepo.NewPreferenceRepository(dbTes), email, userrepo.NewUserRepository(dbTes), merekUji{}, "https://ppms.uji/")
 	const jahat = `<a href="https://contoh.invalid">klik</a>`
 	if err := svc.Create(notificationservice.CreateNotificationParams{
-		UserID: uji.A.Member.ID, Type: "UJI_EMAIL", Title: "Judul " + jahat, Message: "Task " + jahat, ActionURL: `/x"onclick="y`,
+		UserID: uji.A.PM.ID, Type: "TASK_COMPLETED", Args: []any{jahat}, ActionURL: `/x"onclick="y`,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -46,5 +49,39 @@ func TestIsiEmailNotifikasiTidakMenjadiHTML(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("email tidak dikirim")
+	}
+}
+
+// Dua penerima kejadian yang sama bisa memakai bahasa berbeda.
+func TestNotifikasiDalamBahasaPenerima(t *testing.T) {
+	t.Cleanup(func() { dbTes.Exec("UPDATE users SET language = NULL") })
+	dbTes.Exec("UPDATE users SET language = 'en' WHERE id = ?", uji.A.PM.ID)
+	email := make(rekamEmail, 1)
+	svc := notificationservice.NewNotificationService(notificationrepo.NewNotificationRepository(dbTes),
+		notificationrepo.NewPreferenceRepository(dbTes), email, userrepo.NewUserRepository(dbTes), merekUji{}, "")
+
+	for _, kasus := range []struct {
+		penerima             uint64
+		judul, pesan, tombol string
+	}{
+		{uji.A.PM.ID, "Budget warning", "The project has used 81.5% of its budget, above the 80% threshold.", "View Details"},
+		{uji.A.Member.ID, "Peringatan budget", "Project sudah memakai 81.5% budget, melewati batas 80%.", "Lihat Detail"},
+	} {
+		if err := svc.Create(notificationservice.CreateNotificationParams{UserID: kasus.penerima, Type: "BUDGET_WARNING", Args: []any{81.5}}); err != nil {
+			t.Fatal(err)
+		}
+		var n struct{ Title, Message string }
+		dbTes.Raw("SELECT title, message FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1", kasus.penerima).Scan(&n)
+		if n.Title != kasus.judul || n.Message != kasus.pesan {
+			t.Errorf("notifikasi = %q: %q, harap %q: %q", n.Title, n.Message, kasus.judul, kasus.pesan)
+		}
+		select {
+		case isi := <-email:
+			if !strings.HasPrefix(isi, kasus.judul+"\n") || !strings.Contains(isi, kasus.pesan) || !strings.Contains(isi, kasus.tombol) {
+				t.Errorf("email tidak berbahasa penerima: %s", isi)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("email tidak dikirim")
+		}
 	}
 }
