@@ -46,17 +46,49 @@ func pdfText(s string) string {
 	}, s)
 }
 
-// fit memotong teks yang tidak muat supaya tidak menimpa kolom berikutnya. Teks lengkapnya ada di Excel.
-func fit(pdf *gofpdf.Fpdf, s string, width float64) string {
-	const cellPadding = 2
-	if pdf.GetStringWidth(s) <= width-cellPadding {
-		return s
+const lineHeight = 4 // mm
+
+// cellLines memecah isi sel menjadi beberapa baris kalau tidak muat di lebar kolomnya.
+func (t table) cellLines(pdf *gofpdf.Fpdf, i int, cell any) []string {
+	var s string
+	switch v := cell.(type) {
+	case money:
+		s = formatMoney(float64(v), t.currency, t.locale)
+	case float64:
+		s = fmt.Sprintf("%.1f", v)
+	default:
+		s = pdfText(fmt.Sprint(v))
 	}
-	runes := []rune(s)
-	for len(runes) > 0 && pdf.GetStringWidth(string(runes)+"…") > width-cellPadding {
-		runes = runes[:len(runes)-1]
+	return pdf.SplitText(s, t.columns[i].width)
+}
+
+// rowHeight mengikuti sel yang barisnya paling banyak.
+func (t table) rowHeight(pdf *gofpdf.Fpdf, cells []any) float64 {
+	most := 1
+	for i, cell := range cells {
+		most = max(most, len(t.cellLines(pdf, i, cell)))
 	}
-	return string(runes) + "…"
+	return float64(most+1) * lineHeight
+}
+
+func (t table) pdfRow(pdf *gofpdf.Fpdf, fontStyle string, cells []any) {
+	pdf.SetFont("DejaVu", fontStyle, 8)
+	height := t.rowHeight(pdf, cells)
+	x, y := pdf.GetXY()
+	left := x
+	for i, cell := range cells {
+		width, align := t.columns[i].width, ""
+		if t.columns[i].right {
+			align = "R"
+		}
+		pdf.Rect(x, y, width, height, "D")
+		for n, line := range t.cellLines(pdf, i, cell) {
+			pdf.SetXY(x, y+lineHeight/2+float64(n)*lineHeight)
+			pdf.CellFormat(width, lineHeight, line, "", 0, align, false, 0, "")
+		}
+		x += width
+	}
+	pdf.SetXY(left, y+height)
 }
 
 func (t table) pdf() ([]byte, error) {
@@ -68,34 +100,19 @@ func (t table) pdf() ([]byte, error) {
 	pdf.Cell(190, 10, t.title)
 	pdf.Ln(12)
 
-	line := func(cells []any) {
-		for i, cell := range cells {
-			text, align := "", ""
-			if t.columns[i].right {
-				align = "R"
-			}
-			switch v := cell.(type) {
-			case money:
-				text = formatMoney(float64(v), t.currency, t.locale)
-			case float64:
-				text = fmt.Sprintf("%.1f", v)
-			default:
-				text = fit(pdf, pdfText(fmt.Sprint(v)), t.columns[i].width)
-			}
-			pdf.CellFormat(t.columns[i].width, 8, text, "1", 0, align, false, 0, "")
-		}
-		pdf.Ln(8)
-	}
-
 	headers := make([]any, len(t.columns))
 	for i, c := range t.columns {
 		headers[i] = c.header
 	}
-	pdf.SetFont("DejaVu", "B", 8)
-	line(headers)
-	pdf.SetFont("DejaVu", "", 8)
+	t.pdfRow(pdf, "B", headers)
+	_, pageHeight := pdf.GetPageSize()
+	_, _, _, bottom := pdf.GetMargins()
 	for _, row := range t.rows {
-		line(row)
+		if pdf.GetY()+t.rowHeight(pdf, row) > pageHeight-bottom {
+			pdf.AddPage()
+			t.pdfRow(pdf, "B", headers)
+		}
+		t.pdfRow(pdf, "", row)
 	}
 
 	var buf bytes.Buffer

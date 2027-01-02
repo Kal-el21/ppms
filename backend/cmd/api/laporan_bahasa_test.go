@@ -69,8 +69,6 @@ func TestHurufBeraksenDiPDF(t *testing.T) {
 		"Łódź":           "(\x01\x41\xf3d\x01\x7a)",
 		// Emoji tidak didukung pustaka PDF. Yang penting laporannya tetap jadi dan huruf sesudahnya benar.
 		"Roket 🚀 Café 🚀": "Caf\xe9 ",
-		// Nama yang tidak muat dipotong dengan elipsis (U+2026), supaya tidak menimpa kolom berikutnya.
-		strings.Repeat("Panjang ", 20): "\x20\x26)",
 	} {
 		if err := dbTes.Exec("UPDATE projects SET name = ? WHERE id = ?", nama, uji.A.ID).Error; err != nil {
 			t.Fatal(err)
@@ -78,6 +76,30 @@ func TestHurufBeraksenDiPDF(t *testing.T) {
 		if pdf := teksPDF(t, laporan(t, "PROJECT", "PDF")); !strings.Contains(pdf, harap) {
 			t.Errorf("PDF tidak memuat %q dengan benar", nama)
 		}
+	}
+}
+
+func TestTeksPanjangDiPDFTurunBaris(t *testing.T) {
+	t.Cleanup(func() {
+		dbTes.Exec("UPDATE projects SET name = 'Project A' WHERE id = ?", uji.A.ID)
+		dbTes.Exec("DELETE FROM tasks WHERE title LIKE 'Panjang%'")
+	})
+	nama := strings.Repeat("Panjang ", 20) + "Selesai"
+	if err := dbTes.Exec("UPDATE projects SET name = ? WHERE id = ?", nama, uji.A.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	pdf := teksPDF(t, laporan(t, "PROJECT", "PDF"))
+	if n := strings.Count(pdf, "Panjang"); n != 20 || strings.Contains(pdf, "("+nama+")") {
+		t.Errorf("nama panjang harus utuh dan terbagi beberapa baris, kata yang tampil = %d", n)
+	}
+
+	if err := dbTes.Exec("INSERT INTO tasks (project_id, title, created_by) SELECT project_id, ? || n, created_by FROM tasks, generate_series(1, 30) n WHERE title = 'Task A'", nama).Error; err != nil {
+		t.Fatal(err)
+	}
+	mentah := laporan(t, "TASK", "PDF")
+	halaman := strings.Count(string(mentah), "/Type /Page\n")
+	if kepala := strings.Count(teksPDF(t, mentah), "(Tenggat)"); halaman < 2 || kepala != halaman {
+		t.Errorf("judul kolom tampil %d kali di %d halaman", kepala, halaman)
 	}
 }
 
