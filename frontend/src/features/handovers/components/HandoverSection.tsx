@@ -7,12 +7,14 @@ import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge
 import { EmptyState } from "../../../components/shared/EmptyState";
 import { useProjectAccess } from "@/features/projects/hooks/useProjectAccess";
 import type { Handover } from "../types";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 interface HandoverSectionProps {
   projectId: number;
 }
 
 export default function HandoverSection({ projectId }: HandoverSectionProps) {
+  const { dateTime } = useFormat();
   const { userId, role, isAdmin, canManage } = useProjectAccess(projectId);
   const { data: handovers } = useHandovers(projectId);
   const { mutate: createHandover, isPending: creating } = useCreateHandover(projectId);
@@ -84,7 +86,7 @@ export default function HandoverSection({ projectId }: HandoverSectionProps) {
                   <div className="min-w-0">
                     <p className="text-[13px] font-medium m-0 truncate">{h.description}</p>
                     <p className="text-[11.5px] text-ink-tertiary m-0 mt-0.5">
-                      {new Date(h.created_at).toLocaleString("id-ID")}
+                      {dateTime(h.created_at)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">

@@ -54,6 +54,7 @@ import FileUploadCard from "../../../components/shared/FileUploadCard";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 const icon = (d: string, size = 22) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -84,6 +85,7 @@ const getHealthColor = (health: string) => {
 };
 
 export default function ProjectDetailPage() {
+  const { dateTime, dayOf } = useFormat();
   const { id } = useParams();
   const navigate = useNavigate();
   const projectId = Number(id);
@@ -857,7 +859,7 @@ export default function ProjectDetailPage() {
                                     <div key={comment.id} className="text-[12.5px]">
                                       <p className="m-0">{comment.comment}</p>
                                       <p className="m-0 text-[11px] text-ink-tertiary">
-                                        {comment.user_name} - {new Date(comment.created_at).toLocaleString("id-ID")}
+                                        {comment.user_name} - {dateTime(comment.created_at)}
                                       </p>
                                     </div>
                                   ))
@@ -954,7 +956,7 @@ export default function ProjectDetailPage() {
                           <div className="flex-1 min-w-0">
                             <p className="text-[13px] font-medium m-0 truncate">{m.user_name}</p>
                             <p className="text-[11.5px] text-ink-tertiary m-0">
-                              Bergabung {new Date(m.joined_at).toLocaleDateString("id-ID")}
+                              Bergabung {dayOf(m.joined_at)}
                             </p>
                           </div>
                           {isAdmin || (canManage && m.project_role !== "PROJECT_MANAGER") ? (

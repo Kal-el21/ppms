@@ -78,7 +78,7 @@ const navGroups: NavGroup[] = [
       { label: "Notification Preferences", path: "/notification-preferences", roles: ["ADMIN", "USER", "VIEWER"], icon: <Bell className="h-4 w-4 flex-shrink-0" /> },
       { label: "Pagu Tahunan", path: "/settings/budget-years", roles: ["ADMIN"], icon: <Wallet className="h-4 w-4 flex-shrink-0" /> },
       { label: "Import / Export", path: "/settings/import-export", roles: ["ADMIN"], icon: <Download className="h-4 w-4 flex-shrink-0" /> },
-      { label: "Identitas Aplikasi", path: "/settings/branding", roles: ["ADMIN"], icon: <Palette className="h-4 w-4 flex-shrink-0" /> },
+      { label: "Pengaturan Aplikasi", path: "/settings/branding", roles: ["ADMIN"], icon: <Palette className="h-4 w-4 flex-shrink-0" /> },
     ],
   },
 ];

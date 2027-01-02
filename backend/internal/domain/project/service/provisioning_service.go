@@ -38,7 +38,7 @@ func (s *provisioningService) CreateFromApprovedRequest(tx *gorm.DB, request *re
 
 	var project *entity.Project
 	err := tx.Transaction(func(tx *gorm.DB) error {
-		projectCode, err := GenerateProjectCode(tx, time.Now().Year())
+		projectCode, err := GenerateProjectCode(tx)
 		if err != nil {
 			return err
 		}
@@ -108,7 +108,7 @@ func (s *provisioningService) CreateDirect(createdBy uint64, req dto.CreateProje
 
 	var project *entity.Project
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		projectCode, err := GenerateProjectCode(tx, time.Now().Year())
+		projectCode, err := GenerateProjectCode(tx)
 		if err != nil {
 			return err
 		}
@@ -202,11 +202,15 @@ func normalizeBudgetTypeDirect(value string) *string {
 // GenerateProjectCode membuat kode project berikutnya (PRJ-YYYY-0001). Harus dipanggil di dalam
 // transaksi yang menyimpan project-nya: kuncinya membuat pembuatan project bergantian sampai
 // transaksi itu selesai, sehingga dua project tidak mendapat nomor yang sama.
-func GenerateProjectCode(tx *gorm.DB, year int) (string, error) {
+func GenerateProjectCode(tx *gorm.DB) (string, error) {
 	if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext('project_code'))").Error; err != nil {
 		return "", err
 	}
 
+	var year int
+	if err := tx.Raw("SELECT extract(year FROM company_today())::int").Scan(&year).Error; err != nil {
+		return "", err
+	}
 	prefix := fmt.Sprintf("PRJ-%d-", year)
 	var lastCode string
 

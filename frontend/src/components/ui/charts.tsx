@@ -78,11 +78,13 @@ export function DoughnutChart({ data, size = 160, thickness = 22 }: DoughnutChar
 }
 
 interface BarChartProps {
+  /** Kosong berarti angkanya ditampilkan apa adanya. */
+  formatValue?: (value: number) => string;
   data: ChartDatum[];
   height?: number;
 }
 
-export function BarChart({ data, height = 180 }: BarChartProps) {
+export function BarChart({ data, height = 180, formatValue }: BarChartProps) {
   const max = Math.max(1, ...data.map((d) => d.value));
 
   if (data.length === 0) {
@@ -100,7 +102,7 @@ export function BarChart({ data, height = 180 }: BarChartProps) {
               style={{ width: `${(d.value / max) * 100}%`, background: d.color }}
             />
           </div>
-          <span className="text-xs font-semibold text-ink-secondary w-8 text-right">{d.value}</span>
+          <span className="text-xs font-semibold text-ink-secondary min-w-8 text-right">{formatValue ? formatValue(d.value) : d.value}</span>
         </div>
       ))}
     </div>
@@ -110,9 +112,10 @@ export function BarChart({ data, height = 180 }: BarChartProps) {
 interface GroupedBarChartProps {
   data: ChartDatum[];
   height?: number;
+  formatValue: (value: number) => string;
 }
 
-export function GroupedBarChart({ data, height = 180 }: GroupedBarChartProps) {
+export function GroupedBarChart({ data, height = 180, formatValue }: GroupedBarChartProps) {
   const max = Math.max(1, ...data.map((d) => Math.max(d.value, d.value2 ?? 0)));
 
   if (data.length === 0) {
@@ -143,10 +146,10 @@ export function GroupedBarChart({ data, height = 180 }: GroupedBarChartProps) {
                 </div>
               )}
             </div>
-            <span className="text-[10px] font-semibold text-ink-secondary w-16 text-right">
-              {val1 > 0 && `Rp ${Math.round(val1).toLocaleString("id-ID")}`}
+            <span className="text-[10px] font-semibold text-ink-secondary w-28 flex-shrink-0 text-right">
+              {val1 > 0 && formatValue(val1)}
               {val1 > 0 && val2 > 0 && " / "}
-              {val2 > 0 && `Rp ${Math.round(val2).toLocaleString("id-ID")}`}
+              {val2 > 0 && formatValue(val2)}
             </span>
           </div>
         );

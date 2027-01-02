@@ -11,6 +11,7 @@ import { CardSkeleton } from "../../../components/ui/skeleton";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { useProjectAccess } from "@/features/projects/hooks/useProjectAccess";
 import type { Milestone } from "../types";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 const notFoundIcon = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -19,6 +20,7 @@ const notFoundIcon = (
 );
 
 export default function MilestoneDetailPage() {
+  const { date } = useFormat();
   const { projectId, milestoneId } = useParams();
   const pId = Number(projectId);
   const mId = Number(milestoneId);
@@ -101,13 +103,13 @@ export default function MilestoneDetailPage() {
                 <div>
                   <p className="text-[12.5px] text-ink-tertiary mb-1">Start</p>
                   <p className="text-[13.5px] text-ink-primary m-0">
-                    {milestone.start_date ? new Date(milestone.start_date).toLocaleDateString() : "-"}
+                    {date(milestone.start_date)}
                   </p>
                 </div>
                 <div>
                   <p className="text-[12.5px] text-ink-tertiary mb-1">End</p>
                   <p className="text-[13.5px] text-ink-primary m-0">
-                    {milestone.end_date ? new Date(milestone.end_date).toLocaleDateString() : "-"}
+                    {date(milestone.end_date)}
                   </p>
                 </div>
               </div>

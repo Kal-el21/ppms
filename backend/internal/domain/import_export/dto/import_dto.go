@@ -7,6 +7,7 @@ import "github.com/Kal-el21/backend/internal/domain/import_export/entity"
 // di-import kembali.
 type ImportRequest struct {
 	Version  string                 `json:"version"`
+	Currency string                 `json:"currency"` // kosong di berkas lama
 	Projects []entity.ProjectExport `json:"projects"`
 }
 

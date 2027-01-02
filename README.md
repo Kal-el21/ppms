@@ -40,7 +40,7 @@ PPMS adalah aplikasi internal perusahaan untuk mengelola siklus hidup proyek dar
 - **Dashboard & Reporting** — ringkasan metrik, laporan PDF/Excel, global search
 - **Portfolio View** — daftar project dengan filter/sorting, health status, ringkasan budget CAPEX/OPEX, pagu tahunan, dan Admin Direct Create
 - **Import/Export** — menyalin project beserta relasinya lewat file JSON (ADMIN only)
-- **Identitas Aplikasi** — nama, logo, ikon, dan warna bisa diganti ADMIN tanpa mengubah kode
+- **Pengaturan Aplikasi** — nama, logo, ikon, warna, mata uang, format, dan zona waktu bisa diganti ADMIN tanpa mengubah kode
 - **Audit Trail** — seluruh aktivitas penting tercatat dengan redaksi field sensitif
 
 ---
@@ -170,7 +170,7 @@ ppms-backend/
 │       ├── audit/                 ← write-once audit log
 │       ├── reporting/             ← PDF & Excel generation
 │       ├── search/                ← pg_trgm full-text search
-│       ├── branding/              ← nama, logo, ikon, dan warna aplikasi
+│       ├── branding/              ← identitas, mata uang, format, dan zona waktu aplikasi
 │       └── import_export/         ← export & import project lewat JSON, ADMIN only
 ├── migrations/
 │   ├── 000001_init_schema.up.sql  ← semua 18 tabel + indexes
@@ -415,6 +415,8 @@ Menghapus project (`DELETE /projects/:id`) ikut menandai milestone, task, budget
 
 **Tanda jumlah transaksi:** client mengirim `EXPENSE` dan `REFUND` sebagai angka positif. `ADJUSTMENT` boleh positif (menambah pemakaian) atau negatif (mengurangi), asal bukan 0.
 
+**Waktu dan tanggal:** Kolom waktu selalu berisi UTC, dan proses Go dipaksa memakai UTC saat koneksi database dibuat, jadi `TZ` di container tidak perlu diatur. "Hari ini" untuk tenggat, pengingat, health, dan tahun di kode project dihitung di zona perusahaan lewat fungsi database `company_today()`. Jangan memakai `CURRENT_DATE`.
+
 ### 6.3 Migration
 
 ```bash
@@ -617,16 +619,25 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 | POST | `/me/toggle-2fa` | Toggle 2FA |
 | POST | `/me/toggle-email-notification` | Toggle email notification |
 
-#### Identitas Aplikasi
+#### Pengaturan Aplikasi
 | Method | Path | Role |
 |---|---|---|
 | GET | `/branding` | Publik, karena dipakai halaman login |
 | GET | `/branding/logo`, `/branding/icon` | Publik; 404 kalau belum diunggah |
-| PUT | `/admin/branding` | ADMIN. `app_name`, `company_name`, `primary_color`; isian yang tidak dikirim tidak berubah |
+| GET | `/admin/branding` | ADMIN. Isi `/branding` ditambah `currency_locked` |
+| PUT | `/admin/branding` | ADMIN. `app_name`, `company_name`, `primary_color`, `currency`, `locale`, `timezone`; isian yang tidak dikirim tidak berubah |
 | POST | `/admin/branding/logo`, `/admin/branding/icon` | ADMIN. Field `file` (JPG, PNG, atau WebP, maks 2 MB). Gambar lama dihapus |
 | DELETE | `/admin/branding/logo`, `/admin/branding/icon` | ADMIN. Kembali ke bawaan |
 
 `primary_color` berformat `#RRGGBB` dan ditolak kalau kontrasnya dengan teks putih di bawah 4,5:1.
+
+| Isian | Nilai | Bawaan |
+|---|---|---|
+| `currency` | Kode ISO 4217, misalnya `USD` | `IDR` |
+| `locale` | `id-ID`, `en-GB`, atau `en-US` | `id-ID` |
+| `timezone` | Nama zona IANA, misalnya `Asia/Makassar` | `Asia/Jakarta` |
+
+Satu instalasi memakai satu mata uang, dan angkanya tidak pernah dikonversi. Karena itu `currency` ditolak (400, rule `locked`) setelah ada budget, pagu tahunan, atau request dengan estimasi biaya, termasuk yang hanya tersisa di riwayat revisi.
 
 #### Division
 | Method | Path | Role |
@@ -793,7 +804,7 @@ Aturan isian ditulis di tag `validate` pada DTO dan dijalankan saat handler mema
 File ini hanya berisi project. User, project request, lampiran, dan audit log tidak ikut, jadi bukan pengganti backup database (lihat 15.3).
 
 `GET /admin/export` mengembalikan file `ppms-project-<timestamp>.json` berisi
-`{ version, exported_at, exported_by, projects: [...] }`. Setiap project menyertakan
+`{ version, exported_at, exported_by, currency, projects: [...] }`. Setiap project menyertakan
 seluruh members, milestones (dengan `ref_id`), tasks (dengan `milestone_ref_id`),
 budget, dan transactions.
 
@@ -802,6 +813,8 @@ budget, dan transactions.
 `created_by` = admin yang mengimpor). Milestone `ref_id` dipetakan ulang ke id baru
 agar relasi task tetap konsisten. Member yang user-nya tidak ada akan dilewati, dan
 selalu dipastikan ada minimal satu PROJECT_MANAGER aktif (fallback ke actor).
+File dengan `currency` yang berbeda dari pengaturan aplikasi ditolak. File lama tanpa
+`currency` dianggap berisi rupiah.
 Response berisi ringkasan `{ total_projects, imported, skipped, errors, imported_project_ids }`.
 
 ---
@@ -966,6 +979,8 @@ Frontend saat ini menggunakan **polling setiap 30 detik** (`refetchInterval: 300
 - **PDF** — menggunakan `gofpdf`, layout tabel sederhana dengan header kolom
 - **Excel (.xlsx)** — menggunakan `excelize v2`, satu sheet per report type
 
+Laporan selalu dibaca dari data terbaru. Laporan `BUDGET` menulis kode mata uang di judul kolomnya. Tanggal ditulis `YYYY-MM-DD` di semua format, dan jam memakai zona waktu perusahaan.
+
 ### 12.3 Generate Report
 
 ```bash
@@ -1061,13 +1076,24 @@ Kalau `GET /me` gagal karena gangguan saat aplikasi dibuka, halaman menampilkan 
 </Route>
 ```
 
-### 14.4 Identitas Aplikasi
+### 14.4 Pengaturan Aplikasi
 
-ADMIN mengatur nama, logo, ikon, dan warna di Settings → Identitas Aplikasi (`/settings/branding`). Hasilnya dipakai di halaman login, sidebar, tab browser, serta email kode login dan notifikasi. Email kegagalan backup tetap memakai nama PPMS, karena bisa terkirim saat database mati. Tanpa ikon, aplikasi menampilkan huruf pertama namanya.
+ADMIN mengatur nama, logo, ikon, dan warna di Settings → Pengaturan Aplikasi (`/settings/branding`). Hasilnya dipakai di halaman login, sidebar, tab browser, serta email kode login dan notifikasi. Email kegagalan backup tetap memakai nama PPMS, karena bisa terkirim saat database mati. Tanpa ikon, aplikasi menampilkan huruf pertama namanya.
 
 `useApplyBranding` memasang warna pilihan sebagai variabel CSS `--brand`, lalu `src/index.css` menghitung warna turunannya. Komponen baru cukup memakai kelas `primary-*`. Di CSS atau grafik, tulis `var(--color-primary-600)`. Warna selain bawaan butuh browser yang mendukung relative color syntax (Chrome dan Edge 119, Safari 16.4, Firefox 128, atau lebih baru).
 
 Identitas terakhir disimpan di `localStorage` (`ppms-branding`) supaya nama dan warna bawaan tidak sempat terlihat saat halaman dimuat.
+
+Uang, tanggal, dan jam ditampilkan lewat `useFormat()` (`features/branding/hooks/useFormat.ts`). Jangan memakai `toLocaleString` langsung, karena hasilnya mengikuti browser. Pilih fungsi menurut jenis datanya:
+
+| Fungsi | Untuk |
+|---|---|
+| `money` | Jumlah uang; `moneyStep` untuk `step` di input |
+| `date` | Tanggal tanpa jam, misalnya `due_date` |
+| `dateTime`, `dateTimeWithSeconds` | Waktu, misalnya `created_at`, menurut zona perusahaan |
+| `dayOf` | Tanggal dari sebuah waktu, menurut zona perusahaan |
+
+Input tanggal bawaan browser tetap memakai format browser.
 
 ### 14.5 Error Handling (Frontend)
 

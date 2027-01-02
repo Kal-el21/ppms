@@ -11,6 +11,7 @@ import {
 } from "../../features/attachments/hooks/useAttachments";
 import type { Attachment, EntityType } from "../../features/attachments/types";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 interface FileUploadCardProps {
   entityType: EntityType;
@@ -20,6 +21,7 @@ interface FileUploadCardProps {
 }
 
 export default function FileUploadCard({ entityType, entityId, canUpload, canDelete }: FileUploadCardProps) {
+  const { dateTime } = useFormat();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [versionAttachmentId, setVersionAttachmentId] = useState<number | null>(null);
   const { data: attachments, isLoading } = useAttachments(entityType, entityId);
@@ -144,7 +146,7 @@ export default function FileUploadCard({ entityType, entityId, canUpload, canDel
                         v{version.version} - {version.original_name}
                       </p>
                       <p className="text-[11px] text-ink-tertiary m-0">
-                        {formatSize(version.file_size)} &middot; {new Date(version.created_at).toLocaleString("id-ID")}
+                        {formatSize(version.file_size)} &middot; {dateTime(version.created_at)}
                       </p>
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => download(version)} disabled={isDownloading}>

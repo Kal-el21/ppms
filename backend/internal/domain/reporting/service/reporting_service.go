@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 
+	brandingentity "github.com/Kal-el21/backend/internal/domain/branding/entity"
 	"github.com/Kal-el21/backend/internal/domain/reporting/dto"
 	"github.com/Kal-el21/backend/internal/domain/reporting/repository"
 	"github.com/jung-kurt/gofpdf"
@@ -14,12 +15,18 @@ type ReportingService interface {
 	Generate(req dto.GenerateReportRequest) ([]byte, string, string, error) // returns: fileBytes, fileName, contentType, error
 }
 
-type reportingService struct {
-	repo repository.ReportingRepository
+// SettingsProvider memberi mata uang dan format yang diatur admin.
+type SettingsProvider interface {
+	Get() (*brandingentity.AppSettings, error)
 }
 
-func NewReportingService(repo repository.ReportingRepository) ReportingService {
-	return &reportingService{repo: repo}
+type reportingService struct {
+	repo     repository.ReportingRepository
+	settings SettingsProvider
+}
+
+func NewReportingService(repo repository.ReportingRepository, settings SettingsProvider) ReportingService {
+	return &reportingService{repo: repo, settings: settings}
 }
 
 func (s *reportingService) Generate(req dto.GenerateReportRequest) ([]byte, string, string, error) {
@@ -93,10 +100,16 @@ func (s *reportingService) generateBudgetReport(projectID *uint64, format string
 		return nil, "", "", err
 	}
 
-	if format == "PDF" {
-		return generateBudgetPDF(rows)
+	// Laporan dengan mata uang yang salah lebih buruk daripada laporan yang gagal, jadi tidak memakai nilai bawaan.
+	settings, err := s.settings.Get()
+	if err != nil {
+		return nil, "", "", err
 	}
-	return generateBudgetExcel(rows)
+
+	if format == "PDF" {
+		return generateBudgetPDF(rows, settings.Currency, settings.Locale)
+	}
+	return generateBudgetExcel(rows, settings.Currency)
 }
 
 // ===== PDF Generators =====
@@ -163,7 +176,7 @@ func generateTaskPDF(rows []dto.TaskReportRow) ([]byte, string, string, error) {
 	return buf.Bytes(), "task_report.pdf", "application/pdf", nil
 }
 
-func generateBudgetPDF(rows []dto.BudgetReportRow) ([]byte, string, string, error) {
+func generateBudgetPDF(rows []dto.BudgetReportRow, currency, locale string) ([]byte, string, string, error) {
 	pdf := gofpdf.New("P", "mm", "A4", "")
 	pdf.AddPage()
 	pdf.SetFont("Arial", "B", 14)
@@ -172,16 +185,16 @@ func generateBudgetPDF(rows []dto.BudgetReportRow) ([]byte, string, string, erro
 
 	pdf.SetFont("Arial", "B", 10)
 	pdf.CellFormat(60, 8, "Project", "1", 0, "", false, 0, "")
-	pdf.CellFormat(40, 8, "Allocated", "1", 0, "", false, 0, "")
-	pdf.CellFormat(40, 8, "Used", "1", 0, "", false, 0, "")
-	pdf.CellFormat(40, 8, "Remaining", "1", 1, "", false, 0, "")
+	pdf.CellFormat(40, 8, "Allocated ("+currency+")", "1", 0, "R", false, 0, "")
+	pdf.CellFormat(40, 8, "Used ("+currency+")", "1", 0, "R", false, 0, "")
+	pdf.CellFormat(40, 8, "Remaining ("+currency+")", "1", 1, "R", false, 0, "")
 
 	pdf.SetFont("Arial", "", 9)
 	for _, row := range rows {
 		pdf.CellFormat(60, 8, row.ProjectName, "1", 0, "", false, 0, "")
-		pdf.CellFormat(40, 8, fmt.Sprintf("%.2f", row.AllocatedBudget), "1", 0, "", false, 0, "")
-		pdf.CellFormat(40, 8, fmt.Sprintf("%.2f", row.UsedBudget), "1", 0, "", false, 0, "")
-		pdf.CellFormat(40, 8, fmt.Sprintf("%.2f", row.RemainingBudget), "1", 1, "", false, 0, "")
+		pdf.CellFormat(40, 8, formatMoney(row.AllocatedBudget, currency, locale), "1", 0, "R", false, 0, "")
+		pdf.CellFormat(40, 8, formatMoney(row.UsedBudget, currency, locale), "1", 0, "R", false, 0, "")
+		pdf.CellFormat(40, 8, formatMoney(row.RemainingBudget, currency, locale), "1", 1, "R", false, 0, "")
 	}
 
 	var buf bytes.Buffer
@@ -250,12 +263,12 @@ func generateTaskExcel(rows []dto.TaskReportRow) ([]byte, string, string, error)
 	return buf.Bytes(), "task_report.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nil
 }
 
-func generateBudgetExcel(rows []dto.BudgetReportRow) ([]byte, string, string, error) {
+func generateBudgetExcel(rows []dto.BudgetReportRow, currency string) ([]byte, string, string, error) {
 	f := excelize.NewFile()
 	sheet := "Budget Report"
 	f.SetSheetName("Sheet1", sheet)
 
-	headers := []string{"Project", "Allocated", "Used", "Remaining"}
+	headers := []string{"Project", "Allocated (" + currency + ")", "Used (" + currency + ")", "Remaining (" + currency + ")"}
 	for i, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
 		f.SetCellValue(sheet, cell, h)
@@ -268,6 +281,21 @@ func generateBudgetExcel(rows []dto.BudgetReportRow) ([]byte, string, string, er
 		f.SetCellValue(sheet, fmt.Sprintf("C%d", r), row.UsedBudget)
 		f.SetCellValue(sheet, fmt.Sprintf("D%d", r), row.RemainingBudget)
 	}
+
+	// Nilainya tetap angka supaya bisa dijumlahkan. Pemisah ribuannya mengikuti bahasa Excel pembaca.
+	format := "#,##0"
+	if centDigits(currency) == 2 {
+		format += ".00"
+	}
+	style, err := f.NewStyle(&excelize.Style{CustomNumFmt: &format})
+	if err != nil {
+		return nil, "", "", err
+	}
+	if len(rows) > 0 {
+		f.SetCellStyle(sheet, "B2", fmt.Sprintf("D%d", len(rows)+1), style)
+	}
+	f.SetColWidth(sheet, "A", "A", 40)
+	f.SetColWidth(sheet, "B", "D", 24)
 
 	buf, err := f.WriteToBuffer()
 	if err != nil {

@@ -8,15 +8,14 @@ import { StatusBadge } from "../../../components/ui/status-badge";
 import { EmptyState } from "../../../components/shared/EmptyState";
 import { useProjectAccess } from "@/features/projects/hooks/useProjectAccess";
 import type { Budget } from "../types";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 interface BudgetSectionProps {
   projectId: number;
 }
 
-const formatCurrency = (value: number) =>
-  `Rp ${Math.round(value || 0).toLocaleString("id-ID")}`;
-
 export default function BudgetSection({ projectId }: BudgetSectionProps) {
+  const { currency, money, moneyStep } = useFormat();
   const { canManage } = useProjectAccess(projectId);
   const { data: budget } = useBudget(projectId);
   const { mutate: createBudget } = useCreateBudget(projectId);
@@ -71,7 +70,8 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
                 />
                 <Input
                   type="number"
-                  placeholder="Alokasi (Rp)"
+                  step={moneyStep}
+                  placeholder={`Alokasi (${currency})`}
                   value={allocatedInput}
                   onChange={(e) => setAllocatedInput(e.target.value)}
                 />
@@ -150,15 +150,15 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
         <div className="grid grid-cols-3 gap-4 text-sm mb-4">
           <div>
             <p className="text-[11.5px] text-ink-tertiary mb-1">Allocated</p>
-            <p className="text-[15px] font-semibold m-0">{formatCurrency(budget.allocated_budget)}</p>
+            <p className="text-[15px] font-semibold m-0">{money(budget.allocated_budget)}</p>
           </div>
           <div>
             <p className="text-[11.5px] text-ink-tertiary mb-1">Used</p>
-            <p className="text-[15px] font-semibold m-0">{formatCurrency(budget.used_budget)}</p>
+            <p className="text-[15px] font-semibold m-0">{money(budget.used_budget)}</p>
           </div>
           <div>
             <p className="text-[11.5px] text-ink-tertiary mb-1">Remaining</p>
-            <p className="text-[15px] font-semibold m-0">{formatCurrency(budget.remaining_budget)}</p>
+            <p className="text-[15px] font-semibold m-0">{money(budget.remaining_budget)}</p>
           </div>
         </div>
 
@@ -218,7 +218,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
               <option value="REFUND">Refund</option>
               <option value="ADJUSTMENT">Adjustment</option>
             </select>
-            <Input type="number" placeholder="Jumlah" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} className="w-36" />
+            <Input type="number" step={moneyStep} placeholder="Jumlah" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} className="w-36" />
           </div>
 
           {txType === "ADJUSTMENT" && (
@@ -254,7 +254,7 @@ export default function BudgetSection({ projectId }: BudgetSectionProps) {
                 {t.adjustment_type && <span className="text-[11px] text-ink-tertiary">{t.adjustment_type}</span>}
               </div>
               <span className={`text-[13px] font-semibold ${t.amount < 0 ? "text-success-600" : "text-danger-600"}`}>
-                Rp {Math.abs(t.amount).toLocaleString("id-ID")}
+                {money(Math.abs(t.amount))}
               </span>
             </div>
           ))}

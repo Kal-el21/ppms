@@ -12,6 +12,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "../../../components/ui
 import { PageHeader } from "../../../components/shared/PageHeader";
 import type { CreateProjectDirectRequest } from "../types";
 import type { ProjectPriority, BudgetType } from "../types";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 const initiationValues = ["NEW_INITIATIVE", "RENEWAL", "ENHANCEMENT"] as const;
 const priorityValues = ["LOW", "MEDIUM", "HIGH", "URGENT"] as const;
@@ -86,6 +87,7 @@ function FieldError({ message }: { message?: string }) {
 }
 
 export default function AdminCreateProjectPage() {
+  const { currency, moneyStep } = useFormat();
   const navigate = useNavigate();
   const { mutate: createDirect, isPending } = useCreateDirectProject();
 
@@ -219,8 +221,8 @@ export default function AdminCreateProjectPage() {
             </div>
 
             <div>
-              <Label htmlFor="allocated_budget">Alokasi Anggaran (Rp)</Label>
-              <Input id="allocated_budget" type="number" placeholder="0" {...register("allocated_budget", { valueAsNumber: true })} />
+              <Label htmlFor="allocated_budget">Alokasi Anggaran ({currency})</Label>
+              <Input id="allocated_budget" type="number" step={moneyStep} placeholder="0" {...register("allocated_budget", { valueAsNumber: true })} />
               <FieldError message={errors.allocated_budget?.message} />
             </div>
           </CardContent>

@@ -18,8 +18,10 @@ import { TableSkeleton } from "@/components/ui/skeleton";
 import { BulkActionsDropdown } from "@/components/shared/BulkActionsDropdown";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { useTableSelection } from "@/components/shared/useTableSelection";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 export default function RequestListPage() {
+  const { money, dayOf } = useFormat();
   const navigate = useNavigate();
   const { data, isLoading, refetch } = useRequestList();
   const { mutateAsync: deleteDraft } = useDeleteDraft();
@@ -143,12 +145,12 @@ export default function RequestListPage() {
                     <div className="font-medium text-ink-primary">{req.title}</div>
                     <div className="text-[11.5px] text-ink-tertiary mt-0.5">REQ-{req.id}</div>
                   </TableCell>
-                  <TableCell className="font-medium">Rp {req.estimated_budget.toLocaleString("id-ID")}</TableCell>
+                  <TableCell className="font-medium">{money(req.estimated_budget)}</TableCell>
                   <TableCell>
                     <StatusBadge color={getStatusColor(req.status)}>{req.status}</StatusBadge>
                   </TableCell>
                   <TableCell className="text-ink-secondary">
-                    {req.submitted_at ? new Date(req.submitted_at).toLocaleDateString("id-ID") : "—"}
+                    {dayOf(req.submitted_at)}
                   </TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <Button variant="ghost" size="sm">

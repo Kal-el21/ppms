@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { BrandingIdentity } from "../api/brandingApi";
+import type { BrandingSettings } from "../api/brandingApi";
 import { BrandingImageField } from "../components/BrandingImageField";
 import { BrandingPreview } from "../components/BrandingPreview";
+import { RegionalSettingsCard } from "../components/RegionalSettingsCard";
 import { DEFAULT_COLOR, useBranding } from "../hooks/useBranding";
 import { useUpdateBranding } from "../hooks/useBrandingSettings";
 
@@ -14,7 +15,7 @@ export default function BrandingSettingsPage() {
   const branding = useBranding();
   const { mutate: update, isPending } = useUpdateBranding();
   // Hanya isian yang diubah; sisanya mengikuti data terbaru dari server.
-  const [changes, setChanges] = useState<Partial<BrandingIdentity>>({});
+  const [changes, setChanges] = useState<Partial<BrandingSettings>>({});
 
   const form = { ...branding, ...changes };
   const colorValid = /^#[0-9a-f]{6}$/i.test(form.primary_color);
@@ -27,7 +28,7 @@ export default function BrandingSettingsPage() {
 
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Identitas Aplikasi" subtitle="Nama, logo, dan warna yang dilihat semua pengguna, termasuk di halaman login." />
+      <PageHeader title="Pengaturan Aplikasi" subtitle="Nama, logo, warna, mata uang, dan zona waktu yang berlaku untuk semua pengguna." />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
         <div className="space-y-5 min-w-0">
@@ -94,6 +95,8 @@ export default function BrandingSettingsPage() {
               <BrandingImageField kind="icon" hint="Tampil di tab browser dan sidebar yang diciutkan. Sebaiknya persegi." />
             </CardContent>
           </Card>
+
+          <RegionalSettingsCard />
         </div>
 
         <section className="lg:sticky lg:top-6">

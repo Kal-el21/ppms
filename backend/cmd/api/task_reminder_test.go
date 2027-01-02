@@ -27,7 +27,7 @@ func jumlahNotifikasi(tipe string, taskID uint64) (n int64) {
 func TestPengingatTaskSekaliSehari(t *testing.T) {
 	buat := func(selisihHari int) uint64 {
 		id := taskHealthUji(t, uji.A.ID, milestoneUji(t, uji.A.ID, 96), taskentity.StatusInProgress, 0)
-		dbTes.Exec("UPDATE tasks SET due_date = CURRENT_DATE + ?::int WHERE id = ?", selisihHari, id)
+		dbTes.Exec("UPDATE tasks SET due_date = company_today() + ?::int WHERE id = ?", selisihHari, id)
 		dbTes.Create(&taskentity.TaskAssignee{TaskID: id, UserID: uji.A.Member.ID, AssignedBy: uji.Admin.ID})
 		t.Cleanup(func() { dbTes.Exec("UPDATE tasks SET deleted_at = now() WHERE id = ?", id) })
 		return id

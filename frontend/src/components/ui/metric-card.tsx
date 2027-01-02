@@ -62,7 +62,8 @@ export function MetricCard({ label, value, icon, iconColor, delta, trend }: Metr
           </div>
         </div>
       </div>
-      <div className="text-[28px] font-semibold leading-none tracking-tight mb-2">{value}</div>
+      {/* Nilai uang (string) bisa belasan digit, jadi hurufnya lebih kecil dan boleh turun baris. */}
+      <div className={`${typeof value === "string" ? "text-xl break-words" : "text-[28px]"} font-semibold leading-none tracking-tight mb-2`}>{value}</div>
       {delta && "neutral" in delta ? (
         <div className="text-xs text-ink-tertiary">{delta.neutral}</div>
       ) : deltaValue ? (

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	brandingentity "github.com/Kal-el21/backend/internal/domain/branding/entity"
 	budgetentity "github.com/Kal-el21/backend/internal/domain/budget/entity"
 	"github.com/Kal-el21/backend/internal/domain/import_export/dto"
 	"github.com/Kal-el21/backend/internal/domain/import_export/entity"
@@ -23,12 +24,18 @@ type ImportExportService interface {
 	ImportData(payload dto.ImportRequest, actorID uint64) (*dto.ImportResult, error)
 }
 
-type importExportService struct {
-	db *gorm.DB
+// SettingsProvider memberi mata uang yang diatur admin.
+type SettingsProvider interface {
+	Get() (*brandingentity.AppSettings, error)
 }
 
-func NewImportExportService(db *gorm.DB) ImportExportService {
-	return &importExportService{db: db}
+type importExportService struct {
+	db       *gorm.DB
+	settings SettingsProvider
+}
+
+func NewImportExportService(db *gorm.DB, settings SettingsProvider) ImportExportService {
+	return &importExportService{db: db, settings: settings}
 }
 
 // =========================================================================
@@ -36,6 +43,11 @@ func NewImportExportService(db *gorm.DB) ImportExportService {
 // =========================================================================
 
 func (s *importExportService) ExportAll(userID uint64, isAdmin bool) (*dto.ExportResponse, error) {
+	settings, err := s.settings.Get()
+	if err != nil {
+		return nil, err
+	}
+
 	query := s.db.Model(&projectentity.Project{}).Where("projects.deleted_at IS NULL")
 	if !isAdmin {
 		query = query.
@@ -61,6 +73,7 @@ func (s *importExportService) ExportAll(userID uint64, isAdmin bool) (*dto.Expor
 		Version:    entity.SchemaVersion,
 		ExportedAt: time.Now(),
 		ExportedBy: userID,
+		Currency:   settings.Currency,
 		Projects:   exported,
 	}, nil
 }
@@ -181,6 +194,19 @@ func (s *importExportService) ImportData(payload dto.ImportRequest, actorID uint
 		return nil, apperrors.New(apperrors.ErrValidation, "no projects found in import payload")
 	}
 
+	// Angkanya tidak dikonversi. Berkas lama tidak menyebut mata uang, dan saat itu aplikasi hanya mengenal rupiah.
+	if payload.Currency == "" {
+		payload.Currency = "IDR"
+	}
+	settings, err := s.settings.Get()
+	if err != nil {
+		return nil, err
+	}
+	if payload.Currency != settings.Currency {
+		return nil, apperrors.NewField(apperrors.ErrValidation, "currency", "mismatch", settings.Currency,
+			"file currency does not match the application currency")
+	}
+
 	result := &dto.ImportResult{
 		TotalProjects:      len(payload.Projects),
 		Errors:             []string{},
@@ -215,7 +241,7 @@ func (s *importExportService) importSingleProject(pe entity.ProjectExport, actor
 
 	var newProjectID uint64
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		projectCode, err := projectservice.GenerateProjectCode(tx, time.Now().Year())
+		projectCode, err := projectservice.GenerateProjectCode(tx)
 		if err != nil {
 			return err
 		}

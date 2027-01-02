@@ -23,6 +23,7 @@ import {
 import { BulkActionsDropdown } from "@/components/shared/BulkActionsDropdown";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { useTableSelection } from "@/components/shared/useTableSelection";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 interface ProjectListErrorBoundaryProps {
   children: ReactNode;
@@ -94,13 +95,8 @@ const getHealthColor = (health?: string) => {
   }
 };
 
-const formatDate = (value?: string | null) =>
-  value ? new Date(value).toLocaleDateString("id-ID", { year: "numeric", month: "short", day: "numeric" }) : "—";
-
-const formatCurrency = (value?: number) =>
-  typeof value === "number" ? `Rp ${Math.round(value).toLocaleString("id-ID")}` : "—";
-
 function ProjectListContent() {
+  const { money, date } = useFormat();
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.system_role === "ADMIN";
@@ -291,7 +287,7 @@ function ProjectListContent() {
                   <div className="text-[11.5px] text-ink-tertiary">{project.project_code || "—"}</div>
                   {(project.budget_allocated ?? 0) > 0 && (
                     <div className="mt-1 text-[11px] text-ink-tertiary">
-                      {formatCurrency(project.budget_allocated)} / {formatCurrency(project.budget_used)} used
+                      {money(project.budget_allocated)} / {money(project.budget_used)} used
                     </div>
                   )}
                 </TableCell>
@@ -317,8 +313,8 @@ function ProjectListContent() {
                     "—"
                   )}
                 </TableCell>
-                <TableCell className="text-[12.5px] text-ink-secondary">{formatDate(project.start_date)}</TableCell>
-                <TableCell className="text-[12.5px] text-ink-secondary">{formatDate(project.end_date)}</TableCell>
+                <TableCell className="text-[12.5px] text-ink-secondary">{date(project.start_date)}</TableCell>
+                <TableCell className="text-[12.5px] text-ink-secondary">{date(project.end_date)}</TableCell>
                 <TableCell>
                   <StatusBadge color={getHealthColor(project.health)}>{project.health}</StatusBadge>
                 </TableCell>

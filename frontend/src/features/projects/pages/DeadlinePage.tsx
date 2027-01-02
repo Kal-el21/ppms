@@ -13,6 +13,7 @@ import { BulkActionsDropdown } from "@/components/shared/BulkActionsDropdown";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { useTableSelection } from "@/components/shared/useTableSelection";
 import { useAuth } from "@/features/auth/context/AuthContext";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 const WINDOWS = [
   { key: "overdue", label: "Overdue" },
@@ -21,10 +22,8 @@ const WINDOWS = [
   { key: "90", label: "Due 90 Days" },
 ] as const;
 
-const formatDate = (value?: string | null) =>
-  value ? new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "—";
-
 function DeadlineTabContent({ list, onNavigate }: { list: ProjectDeadline[]; onNavigate: (id: number) => void }) {
+  const { date } = useFormat();
   const deleteProject = useDeleteProject();
   const isAdmin = useAuth().user?.system_role === "ADMIN";
   const {
@@ -104,7 +103,7 @@ function DeadlineTabContent({ list, onNavigate }: { list: ProjectDeadline[]; onN
                   <TableCell className="text-ink-secondary text-[13px]">{index + 1}</TableCell>
                   <TableCell className="text-[12.5px] text-ink-secondary">{d.project_code}</TableCell>
                   <TableCell className="font-medium text-ink-primary">{d.name}</TableCell>
-                  <TableCell className="text-[12.5px] text-ink-secondary">{formatDate(d.end_date)}</TableCell>
+                  <TableCell className="text-[12.5px] text-ink-secondary">{date(d.end_date)}</TableCell>
                   <TableCell>
                     <StatusBadge color={getStatusColor(d.status)}>{d.status}</StatusBadge>
                   </TableCell>

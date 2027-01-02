@@ -36,6 +36,20 @@ func (h *BrandingHandler) Get(c *gin.Context) {
 	response.Success(c, http.StatusOK, toBrandingResponse(settings), "")
 }
 
+func (h *BrandingHandler) GetAdmin(c *gin.Context) {
+	settings, err := h.service.Get()
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	locked, err := h.service.CurrencyLocked()
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, dto.AdminBrandingResponse{BrandingResponse: toBrandingResponse(settings), CurrencyLocked: locked}, "")
+}
+
 func (h *BrandingHandler) Update(c *gin.Context) {
 	var req dto.UpdateBrandingRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -131,6 +145,9 @@ func toBrandingResponse(s *entity.AppSettings) dto.BrandingResponse {
 		PrimaryColor: s.PrimaryColor,
 		LogoURL:      imageURL(s, entity.ImageLogo),
 		IconURL:      imageURL(s, entity.ImageIcon),
+		Currency:     s.Currency,
+		Locale:       s.Locale,
+		Timezone:     s.Timezone,
 	}
 }
 

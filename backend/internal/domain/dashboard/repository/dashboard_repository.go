@@ -84,7 +84,7 @@ func (r *dashboardRepository) CountPendingRequests(userID uint64, isAdmin bool) 
 func (r *dashboardRepository) CountOverdueTasks(userID uint64, isAdmin bool) (int64, error) {
 	var count int64
 	query := r.db.Table("tasks").
-		Where("tasks.due_date < CURRENT_DATE AND tasks.status NOT IN ('DONE', 'CANCELLED') AND tasks.deleted_at IS NULL")
+		Where("tasks.due_date < company_today() AND tasks.status NOT IN ('DONE', 'CANCELLED') AND tasks.deleted_at IS NULL")
 
 	if !isAdmin {
 		query = query.Joins("JOIN project_members ON project_members.project_id = tasks.project_id").
@@ -272,7 +272,7 @@ func (r *dashboardRepository) GetBudgetTotalsByType(userID uint64, isAdmin bool)
 func (r *dashboardRepository) CountOverdueProjects(userID uint64, isAdmin bool) (int64, error) {
 	var count int64
 	query := r.db.Table("projects").
-		Where("projects.end_date < CURRENT_DATE AND projects.status NOT IN ('COMPLETED', 'CANCELLED') AND projects.deleted_at IS NULL")
+		Where("projects.end_date < company_today() AND projects.status NOT IN ('COMPLETED', 'CANCELLED') AND projects.deleted_at IS NULL")
 	query = r.scopeProjectAccess(query, userID, isAdmin)
 	err := query.Count(&count).Error
 	return count, err
@@ -282,7 +282,7 @@ func (r *dashboardRepository) GetUpcomingDeadlines(limit int, userID uint64, isA
 	var rows []DashboardDeadlineRow
 	query := r.db.Table("projects").
 		Select("projects.id, projects.project_code, projects.name, projects.end_date, projects.status").
-		Where("projects.end_date >= CURRENT_DATE AND projects.status NOT IN ('COMPLETED', 'CANCELLED') AND projects.deleted_at IS NULL")
+		Where("projects.end_date >= company_today() AND projects.status NOT IN ('COMPLETED', 'CANCELLED') AND projects.deleted_at IS NULL")
 	query = r.scopeProjectAccess(query, userID, isAdmin)
 	if err := query.Order("projects.end_date ASC").Limit(limit).Scan(&rows).Error; err != nil {
 		return nil, err

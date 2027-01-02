@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { useToast } from "@/components/ui/toast";
 import { brandingApi, type Branding, type BrandingImage } from "../api/brandingApi";
@@ -16,7 +16,13 @@ function useSaveBranding() {
   };
 }
 
+/** `undefined` selama belum diketahui. Selalu dibaca ulang karena budget bisa dibuat dari halaman lain. */
+export function useCurrencyLocked() {
+  return useQuery({ queryKey: ["currency-locked"], queryFn: brandingApi.getCurrencyLocked, staleTime: 0 }).data;
+}
+
 export function useUpdateBranding() {
+  const queryClient = useQueryClient();
   const toast = useToast();
   const save = useSaveBranding();
 
@@ -24,10 +30,11 @@ export function useUpdateBranding() {
     mutationFn: brandingApi.update,
     onSuccess: async (branding) => {
       await save(branding);
-      toast.success("Identitas aplikasi berhasil disimpan");
+      toast.success("Pengaturan aplikasi berhasil disimpan");
     },
     onError: (error: ApiError) => {
-      toast.error("Gagal menyimpan identitas aplikasi", error.friendlyMessage);
+      toast.error("Gagal menyimpan pengaturan aplikasi", error.friendlyMessage);
+      queryClient.invalidateQueries({ queryKey: ["currency-locked"] });
     },
   });
 }
