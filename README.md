@@ -48,7 +48,7 @@ PPMS adalah aplikasi internal perusahaan untuk mengelola siklus hidup proyek dar
 
 | Layer | Technology |
 |---|---|
-| Backend Language | Go 1.23 |
+| Backend Language | Go 1.27 |
 | Backend Framework | Gin |
 | ORM | GORM |
 | Authentication | JWT (golang-jwt/jwt v5) |
@@ -59,12 +59,12 @@ PPMS adalah aplikasi internal perusahaan untuk mengelola siklus hidup proyek dar
 | Excel Generation | excelize v2 (xuri/excelize) |
 | Migration Tool | golang-migrate/migrate v4 |
 | Logger | zerolog (rs/zerolog) |
-| Frontend Framework | React 18 + TypeScript |
+| Frontend Framework | React 19 + TypeScript |
 | Build Tool | Vite |
 | UI Components | Shadcn/UI + Tailwind CSS |
 | State Management | TanStack Query v5 |
 | Form Validation | React Hook Form + Zod |
-| Routing | React Router v6 |
+| Routing | React Router v7 |
 | HTTP Client | Axios |
 | Container | Docker + Docker Compose |
 | Load Testing | k6 |
@@ -252,8 +252,8 @@ ppms-frontend/
 ### 5.1 Prerequisites
 
 - Docker & Docker Compose v2.1+
-- Go 1.23+
-- Node.js 20+
+- Go 1.27 (versi 1.21 ke atas mengunduhnya otomatis)
+- Node.js 24
 - golang-migrate CLI (opsional): `go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest` — hanya diperlukan jika ingin membuat migration baru via CLI; untuk menjalankan migration sudah ada `go run ./cmd/migrate`
 - k6 (opsional, untuk load testing)
 
@@ -1225,8 +1225,22 @@ Kalau Docker berjalan di WSL dan port 5433 tidak bisa diakses dari Windows, isi 
 Isi tes API:
 
 - Peta hak akses (`akses_test.go`). Setiap route selain daftar `routePublik` harus menolak request tanpa login. Peran yang lolos tiap route dicatat di `testdata/akses.golden`. Kalau hak akses memang sengaja diubah, perbarui file itu dengan `go test ./cmd/api -run TestFotoHakAkses -update` lalu commit, supaya perubahannya terlihat di diff PR.
-- Backup (`cmd/backup/`). Butuh `pg_dump` di komputer itu. Tes pemulihan di-skip kalau versi utama `pg_restore` berbeda dari server; di image backend versinya sama.
+- Backup (`cmd/backup/`). Butuh `pg_dump` di komputer itu. Tes pemulihan di-skip kalau versi utama `pg_restore` berbeda dari server; untuk menjalankannya, pakai perintah Docker di bawah.
 - Bug diketahui (`idor_test.go`). Tes untuk bug yang belum diperbaiki memanggil `bugDiketahui(...)` dan di-skip dengan pesan `BUG DIKETAHUI`. Setelah bug diperbaiki, jalankan dengan `TES_BUG=1` sampai lulus, lalu hapus panggilan itu.
+
+Tes backup dengan alat PostgreSQL 16, dijalankan dari root project saat container `ppms-postgres` hidup:
+
+```bash
+docker run --rm --network container:ppms-postgres -v "$PWD:/app" -w /app/backend -e TES_DB_PORT=5432 \
+  golang:1.27.5-alpine3.24 sh -c "apk add -q postgresql16-client && go test -v ./cmd/backup"
+```
+
+Pemeriksaan celah keamanan di library, sebaiknya diulang sebelum rilis:
+
+```bash
+cd backend && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+cd frontend && npm audit
+```
 
 ---
 

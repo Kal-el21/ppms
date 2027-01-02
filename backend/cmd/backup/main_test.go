@@ -168,7 +168,7 @@ func TestBackupGagalTidakDiunggah(t *testing.T) {
 func TestPulihkanKeDatabaseBaru(t *testing.T) {
 	const baru = "ppms_test_pulih"
 	cfg := databaseUji(t)
-	// pg_restore yang lebih baru mengirim pengaturan yang tidak dikenal server lama. Di image, versinya sama.
+	// pg_restore yang lebih baru mengirim pengaturan yang tidak dikenal server lama. Di image backend, versinya sama.
 	keluaran, err := exec.Command("pg_restore", "--version").Output()
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +178,7 @@ func TestPulihkanKeDatabaseBaru(t *testing.T) {
 		t.Fatal(err)
 	}
 	if server := angka(t, cfg, cfg.DBName, "SELECT current_setting('server_version_num')::int / 10000"); alat != server {
-		t.Skipf("pg_restore versi %d, server versi %d; jalankan di image backend", alat, server)
+		t.Skipf("pg_restore versi %d, server versi %d; lihat README 16.4 untuk menjalankannya di Docker", alat, server)
 	}
 	induk := *cfg
 	induk.DBName = "postgres"
