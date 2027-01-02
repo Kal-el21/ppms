@@ -13,7 +13,7 @@ export interface Branding {
   timezone: string;
 }
 
-export type BrandingIdentity = Pick<Branding, "app_name" | "company_name" | "primary_color">;
+export type BrandingSettings = Omit<Branding, "logo_url" | "icon_url">;
 export type BrandingImage = "logo" | "icon";
 
 export const brandingApi = {
@@ -22,7 +22,13 @@ export const brandingApi = {
     return res.data.data;
   },
 
-  update: async (payload: Partial<BrandingIdentity>) => {
+  /** Khusus ADMIN: mata uang terkunci begitu ada data biaya. */
+  getCurrencyLocked: async () => {
+    const res = await axiosInstance.get<ApiResponse<{ currency_locked: boolean }>>("/admin/branding");
+    return res.data.data.currency_locked;
+  },
+
+  update: async (payload: Partial<BrandingSettings>) => {
     const res = await axiosInstance.put<ApiResponse<Branding>>("/admin/branding", payload);
     return res.data.data;
   },
