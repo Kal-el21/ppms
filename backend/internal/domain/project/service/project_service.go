@@ -127,7 +127,11 @@ func (s *projectService) List(filter repository.ProjectListFilter) ([]repository
 // GetDeadlineProjects mengembalikan project dalam window deadline tertentu
 // lengkap dengan progress (dari milestone) dan sisa hari.
 func (s *projectService) GetDeadlineProjects(window string, memberUserID *uint64) ([]dto.ProjectDeadline, error) {
-	rows, err := s.repo.FindDeadlineProjects(window, time.Now(), memberUserID)
+	today, err := s.repo.Today()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.repo.FindDeadlineProjects(window, today, memberUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +141,7 @@ func (s *projectService) GetDeadlineProjects(window string, memberUserID *uint64
 		progress, _ := s.milestoneRepo.GetAverageProgressByProject(row.ID)
 		var daysRemaining int
 		if row.EndDate != nil {
-			daysRemaining = int(startOfDay(time.Now()).Sub(startOfDay(*row.EndDate)).Hours() / 24 * -1)
+			daysRemaining = int(row.EndDate.Sub(today).Hours() / 24)
 		}
 		status := row.Status
 		result = append(result, dto.ProjectDeadline{
@@ -224,7 +228,12 @@ func (s *projectService) RecalculateHealth(projectID uint64) error {
 			return err
 		}
 
-		changed, err := s.repo.UpdateHealth(projectID, calculateProjectHealth(project, progress, time.Now()))
+		today, err := s.repo.Today()
+		if err != nil {
+			return err
+		}
+
+		changed, err := s.repo.UpdateHealth(projectID, calculateProjectHealth(project, progress, today))
 		if err != nil || !changed {
 			return err
 		}
@@ -295,7 +304,11 @@ func (s *projectService) CalculateProgress(id uint64) (float64, error) {
 }
 
 func (s *projectService) CalculateHealth(project *entity.Project, progress float64) string {
-	return calculateProjectHealth(project, progress, time.Now())
+	today, err := s.repo.Today()
+	if err != nil {
+		today = time.Now()
+	}
+	return calculateProjectHealth(project, progress, today)
 }
 
 func calculateProjectHealth(project *entity.Project, progress float64, now time.Time) string {

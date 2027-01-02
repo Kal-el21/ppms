@@ -11,6 +11,10 @@ import (
 )
 
 func NewPostgresConnection(cfg *configs.Config) (*gorm.DB, error) {
+	// Kolom waktu di database tidak menyimpan zona dan berisi UTC. Tanpa ini, proses yang
+	// zonanya lain (go run di laptop, atau TZ di container) menyimpan jam setempat.
+	time.Local = time.UTC
+
 	dsn := fmt.Sprintf(
 		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
 		cfg.DBHost, cfg.DBPort, cfg.DBUser, cfg.DBPassword, cfg.DBName, cfg.DBSSLMode,

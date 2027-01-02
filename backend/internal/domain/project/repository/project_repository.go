@@ -46,7 +46,9 @@ type ProjectRepository interface {
 	FindAll(page, limit int, statusFilter string) ([]entity.Project, int64, error)
 	FindByMemberUserID(userID uint64, page, limit int) ([]entity.Project, int64, error)
 	FindWithFilters(filter ProjectListFilter) ([]ProjectListRow, int64, error)
-	FindDeadlineProjects(window string, now time.Time, memberUserID *uint64) ([]ProjectDeadlineRow, error)
+	// Today adalah tanggal hari ini menurut zona perusahaan.
+	Today() (time.Time, error)
+	FindDeadlineProjects(window string, today time.Time, memberUserID *uint64) ([]ProjectDeadlineRow, error)
 	FindRunningIDs() ([]uint64, error)
 	UpdateHealth(projectID uint64, health string) (changed bool, err error)
 	UpdateWithVersionCheck(project *entity.Project, expectedVersion int) (int64, error)
@@ -189,7 +191,7 @@ func (r *projectRepository) FindWithFilters(f ProjectListFilter) ([]ProjectListR
 // FindDeadlineProjects mengambil project yang end_date-nya masuk dalam window
 // (overdue | 30 | 60 | 90 hari ke depan). Project yang sudah COMPLETED/CANCELLED
 // dikecualikan. memberUserID membatasi ke project yang diikuti user itu; nil = semua.
-func (r *projectRepository) FindDeadlineProjects(window string, now time.Time, memberUserID *uint64) ([]ProjectDeadlineRow, error) {
+func (r *projectRepository) FindDeadlineProjects(window string, today time.Time, memberUserID *uint64) ([]ProjectDeadlineRow, error) {
 	var rows []ProjectDeadlineRow
 
 	base := r.db.Model(&entity.Project{}).
@@ -204,25 +206,24 @@ func (r *projectRepository) FindDeadlineProjects(window string, now time.Time, m
 
 	switch window {
 	case "overdue":
-		base = base.Where("projects.end_date < ?", startOfDay(now))
+		base = base.Where("projects.end_date < ?", today)
 	case "30":
-		base = base.Where("projects.end_date >= ? AND projects.end_date <= ?", startOfDay(now), startOfDay(now).AddDate(0, 0, 30))
+		base = base.Where("projects.end_date >= ? AND projects.end_date <= ?", today, today.AddDate(0, 0, 30))
 	case "60":
-		base = base.Where("projects.end_date >= ? AND projects.end_date <= ?", startOfDay(now), startOfDay(now).AddDate(0, 0, 60))
+		base = base.Where("projects.end_date >= ? AND projects.end_date <= ?", today, today.AddDate(0, 0, 60))
 	case "90":
-		base = base.Where("projects.end_date >= ? AND projects.end_date <= ?", startOfDay(now), startOfDay(now).AddDate(0, 0, 90))
+		base = base.Where("projects.end_date >= ? AND projects.end_date <= ?", today, today.AddDate(0, 0, 90))
 	default:
-		base = base.Where("projects.end_date >= ?", startOfDay(now))
+		base = base.Where("projects.end_date >= ?", today)
 	}
 
 	err := base.Order("projects.end_date ASC").Scan(&rows).Error
 	return rows, err
 }
 
-// startOfDay dipakai agar perbandingan tanggal tidak bergantung pada jam.
-func startOfDay(value time.Time) time.Time {
-	year, month, day := value.Date()
-	return time.Date(year, month, day, 0, 0, 0, 0, value.Location())
+func (r *projectRepository) Today() (today time.Time, err error) {
+	err = r.db.Raw("SELECT company_today()").Scan(&today).Error
+	return today, err
 }
 
 // FindRunningIDs mengambil project yang belum selesai dan belum dibatalkan.

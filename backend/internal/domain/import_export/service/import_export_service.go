@@ -215,7 +215,7 @@ func (s *importExportService) importSingleProject(pe entity.ProjectExport, actor
 
 	var newProjectID uint64
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		projectCode, err := projectservice.GenerateProjectCode(tx, time.Now().Year())
+		projectCode, err := projectservice.GenerateProjectCode(tx)
 		if err != nil {
 			return err
 		}

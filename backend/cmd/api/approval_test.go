@@ -48,7 +48,9 @@ func tungguTertahan(n int) (menunggu int) {
 func TestApprovalBatalKalauProjectGagalDibuat(t *testing.T) {
 	id, token := requestUji(t, requestentity.StatusUnderReview), tokenUntuk(t, uji.Admin)
 
-	prefix := fmt.Sprintf("PRJ-%d-", time.Now().Year())
+	var tahun int
+	dbTes.Raw("SELECT extract(year FROM company_today())::int").Scan(&tahun)
+	prefix := fmt.Sprintf("PRJ-%d-", tahun)
 	var terakhir int
 	dbTes.Raw("SELECT COALESCE(MAX(substring(project_code from 10)::int), 0) FROM projects WHERE project_code LIKE ?", prefix+"%").Scan(&terakhir)
 

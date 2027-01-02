@@ -28,8 +28,10 @@ func (r *notificationRepository) Create(notification *entity.Notification) error
 
 func (r *notificationRepository) SentToday(userID uint64, notifType string, entityID uint64) (bool, error) {
 	var count int64
+	// created_at tersimpan dalam UTC, jadi digeser dulu ke zona perusahaan.
 	err := r.db.Model(&entity.Notification{}).
-		Where("user_id = ? AND type = ? AND entity_id = ? AND created_at >= CURRENT_DATE", userID, notifType, entityID).
+		Where(`user_id = ? AND type = ? AND entity_id = ?
+			AND (created_at AT TIME ZONE 'UTC' AT TIME ZONE (SELECT timezone FROM app_settings))::date = company_today()`, userID, notifType, entityID).
 		Count(&count).Error
 	return count > 0, err
 }
