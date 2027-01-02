@@ -14,6 +14,7 @@ import { useProjectAccess } from "@/features/projects/hooks/useProjectAccess";
 import { AssigneePicker } from "../components/AssigneePicker";
 import { assigneeName } from "../assigneeName";
 import type { Task } from "../types";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 const notFoundIcon = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -22,6 +23,7 @@ const notFoundIcon = (
 );
 
 export default function TaskDetailPage() {
+  const { dateTime } = useFormat();
   const { projectId, taskId } = useParams();
   const pId = Number(projectId);
   const tId = Number(taskId);
@@ -174,7 +176,7 @@ export default function TaskDetailPage() {
             {(comments?.data || []).map((c) => (
               <div key={c.id} className="border-b border-border pb-2">
                 <p className="text-[12.5px] text-ink-primary m-0">
-                  <strong>{c.user_name}</strong> — {new Date(c.created_at).toLocaleString()}
+                  <strong>{c.user_name}</strong> — {dateTime(c.created_at)}
                 </p>
                 <p className="text-[13px] text-ink-secondary m-0 mt-0.5">{c.comment}</p>
               </div>

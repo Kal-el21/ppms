@@ -10,14 +10,10 @@ import { StatusBadge, getStatusColor } from "../../../components/ui/status-badge
 import { DoughnutChart, BarChart, GroupedBarChart } from "../../../components/ui/charts";
 import { MetricsSkeleton } from "@/components/ui/skeleton";
 import { useNavigate } from "react-router-dom";
-
-const formatCurrency = (value?: number | null) =>
-  `Rp ${Math.round(value || 0).toLocaleString("id-ID")}`;
-
-const formatDate = (value?: string | null) =>
-  value ? new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "—";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 export default function DashboardPage() {
+  const { money, date } = useFormat();
   const { user } = useAuth();
   const navigate = useNavigate();
   const { data, isLoading } = useDashboardSummary();
@@ -71,17 +67,17 @@ export default function DashboardPage() {
   ].filter((d) => d.value > 0);
 
   const budgetData = [
-    { label: "CAPEX", value: Math.round(data?.capex_allocated ?? 0), color: "var(--color-primary-600)" },
-    { label: "CAPEX Used", value: Math.round(data?.capex_used ?? 0), color: "var(--color-primary-800)" },
-    { label: "OPEX", value: Math.round(data?.opex_allocated ?? 0), color: "var(--color-chart-2)" },
-    { label: "OPEX Used", value: Math.round(data?.opex_used ?? 0), color: "var(--color-chart-2)" },
+    { label: "CAPEX", value: data?.capex_allocated ?? 0, color: "var(--color-primary-600)" },
+    { label: "CAPEX Used", value: data?.capex_used ?? 0, color: "var(--color-primary-800)" },
+    { label: "OPEX", value: data?.opex_allocated ?? 0, color: "var(--color-chart-2)" },
+    { label: "OPEX Used", value: data?.opex_used ?? 0, color: "var(--color-chart-2)" },
   ];
 
   const budgetMasterData = (data?.budget_master ?? []).map((item) => ({
     label: item.budget_name,
-    value: Math.round(item.allocated),
+    value: item.allocated,
     color: item.budget_type === "CAPEX" ? "var(--color-primary-600)" : "var(--color-chart-2)",
-    value2: Math.round(item.used),
+    value2: item.used,
     color2: item.budget_type === "CAPEX" ? "var(--color-primary-800)" : "#5B21B6",
   }));
 
@@ -105,7 +101,7 @@ export default function DashboardPage() {
         )}
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-3.5 mb-7">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-3.5 mb-3.5">
         <MetricCard label="Total Projects" value={totalProjects} iconColor="blue"
           icon={<FolderKanban className="h-3.5 w-3.5" />}
         />
@@ -130,16 +126,19 @@ export default function DashboardPage() {
           delta={overdueTasks > 0 ? { direction: "down", text: "Perlu perhatian" } : undefined}
           icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>}
         />
-        <MetricCard label="CAPEX Allocated" value={formatCurrency(data?.capex_allocated)} iconColor="blue"
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 mb-7">
+        <MetricCard label="CAPEX Allocated" value={money(data?.capex_allocated)} iconColor="blue"
           icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>}
         />
-        <MetricCard label="CAPEX Used" value={formatCurrency(data?.capex_used)} iconColor="indigo"
+        <MetricCard label="CAPEX Used" value={money(data?.capex_used)} iconColor="indigo"
           icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M2 12h20"/></svg>}
         />
-        <MetricCard label="OPEX Allocated" value={formatCurrency(data?.opex_allocated)} iconColor="teal"
+        <MetricCard label="OPEX Allocated" value={money(data?.opex_allocated)} iconColor="teal"
           icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>}
         />
-        <MetricCard label="OPEX Used" value={formatCurrency(data?.opex_used)} iconColor="emerald"
+        <MetricCard label="OPEX Used" value={money(data?.opex_used)} iconColor="emerald"
           icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M2 12h20"/></svg>}
         />
       </div>
@@ -169,17 +168,17 @@ export default function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Budget Overview (CAPEX / OPEX)</CardTitle></CardHeader>
           <CardContent>
-            <BarChart data={budgetData} height={150} />
+            <BarChart data={budgetData} height={150} formatValue={money} />
             <div className="grid grid-cols-2 gap-3 mt-3 text-[12.5px]">
               <div className="rounded-md bg-surface-secondary p-2.5">
                 <p className="text-ink-tertiary mb-0.5">CAPEX</p>
-                <p className="font-semibold m-0">{formatCurrency(data?.capex_allocated)}</p>
-                <p className="text-ink-tertiary m-0">Used: {formatCurrency(data?.capex_used)}</p>
+                <p className="font-semibold m-0">{money(data?.capex_allocated)}</p>
+                <p className="text-ink-tertiary m-0">Used: {money(data?.capex_used)}</p>
               </div>
               <div className="rounded-md bg-surface-secondary p-2.5">
                 <p className="text-ink-tertiary mb-0.5">OPEX</p>
-                <p className="font-semibold m-0">{formatCurrency(data?.opex_allocated)}</p>
-                <p className="text-ink-tertiary m-0">Used: {formatCurrency(data?.opex_used)}</p>
+                <p className="font-semibold m-0">{money(data?.opex_allocated)}</p>
+                <p className="text-ink-tertiary m-0">Used: {money(data?.opex_used)}</p>
               </div>
             </div>
           </CardContent>
@@ -190,7 +189,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader><CardTitle>Budget Master (per Mata Anggaran)</CardTitle></CardHeader>
           <CardContent>
-            <GroupedBarChart data={budgetMasterData} height={180} />
+            <GroupedBarChart data={budgetMasterData} height={180} formatValue={money} />
           </CardContent>
         </Card>
         <Card>
@@ -223,7 +222,7 @@ export default function DashboardPage() {
                     <div className="flex-1 min-w-0">
                       <p className="text-[13px] font-medium m-0 truncate">{d.name}</p>
                       <p className="text-[11.5px] text-ink-tertiary m-0">
-                        {d.project_code} · {formatDate(d.end_date)}
+                        {d.project_code} · {date(d.end_date)}
                       </p>
                     </div>
                     <StatusBadge color={getStatusColor(d.status)}>{d.status}</StatusBadge>

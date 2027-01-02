@@ -5,7 +5,14 @@ import { brandingApi, type Branding } from "../api/brandingApi";
 
 const STORAGE_KEY = "ppms-branding";
 export const DEFAULT_COLOR = "#2563EB";
-const DEFAULT_BRANDING: Branding = { app_name: "PPMS", company_name: "", primary_color: DEFAULT_COLOR };
+const DEFAULT_BRANDING: Branding = {
+  app_name: "PPMS",
+  company_name: "",
+  primary_color: DEFAULT_COLOR,
+  currency: "IDR",
+  locale: "id-ID",
+  timezone: "Asia/Jakarta",
+};
 
 // Identitas terakhir disimpan di browser supaya nama dan warna bawaan tidak sempat terlihat saat halaman dimuat.
 function readStored(): Branding {

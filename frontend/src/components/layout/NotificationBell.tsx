@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNotifications, useMarkAsRead, useMarkAllAsRead } from "../../features/notifications/hooks/useNotifications";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 export default function NotificationBell() {
+  const { dateTime } = useFormat();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -80,7 +82,7 @@ export default function NotificationBell() {
                   <p className="text-[12.5px] font-medium m-0 pl-3">{notif.title}</p>
                   <p className="text-[11.5px] text-ink-secondary m-0 mt-0.5 pl-3 line-clamp-2">{notif.message}</p>
                   <p className="text-[11px] text-ink-tertiary m-0 mt-1 pl-3">
-                    {new Date(notif.created_at).toLocaleString("id-ID")}
+                    {dateTime(notif.created_at)}
                   </p>
                 </button>
               ))

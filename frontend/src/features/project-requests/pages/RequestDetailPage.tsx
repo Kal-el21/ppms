@@ -23,6 +23,7 @@ import { PageHeader } from "../../../components/shared/PageHeader";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import FileUploadCard from "../../../components/shared/FileUploadCard";
 import type { ProjectRequest, RequestRevision } from "../types";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 const initiationOptions = [
   { value: "NEW_INITIATIVE", label: "New Initiative" },
@@ -74,14 +75,6 @@ const emptyReviseForm: ReviseFormState = {
   notes: "",
 };
 
-function formatCurrency(value?: number) {
-  return `Rp ${(value ?? 0).toLocaleString("id-ID")}`;
-}
-
-function formatDate(value?: string | null) {
-  return value ? new Date(value).toLocaleDateString("id-ID") : "-";
-}
-
 function toDateInput(value?: string | null) {
   return value ? value.slice(0, 10) : "";
 }
@@ -122,24 +115,26 @@ function buildReviseForm(request: ProjectRequest): ReviseFormState {
 }
 
 function RevisionSnapshot({ revision }: { revision: RequestRevision }) {
+  const { money, date, dateTime } = useFormat();
   return (
     <div className="border-b border-border pb-3 text-sm last:border-b-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-ink-primary">Revision #{revision.revision_number}</span>
-        <span className="text-ink-tertiary">{new Date(revision.created_at).toLocaleString("id-ID")}</span>
+        <span className="text-ink-tertiary">{dateTime(revision.created_at)}</span>
       </div>
       <p className="mt-1 text-ink-secondary">Reason: {revision.revision_reason}</p>
       <div className="mt-3 grid gap-3 md:grid-cols-4">
         <DetailItem label="Title" value={revision.title} />
         <DetailItem label="Priority" value={formatEnum(revision.priority)} />
-        <DetailItem label="Budget" value={formatCurrency(revision.estimated_budget)} />
-        <DetailItem label="End Date" value={formatDate(revision.proposed_end_date)} />
+        <DetailItem label="Budget" value={money(revision.estimated_budget)} />
+        <DetailItem label="End Date" value={date(revision.proposed_end_date)} />
       </div>
     </div>
   );
 }
 
 export default function RequestDetailPage() {
+  const { money, moneyStep, date, dateTime } = useFormat();
   const { id } = useParams();
   const requestId = Number(id);
   const navigate = useNavigate();
@@ -293,9 +288,9 @@ export default function RequestDetailPage() {
         <CardContent className="grid gap-4 md:grid-cols-3">
           <DetailItem label="Budget Type" value={request.budget_type || "-"} />
           <DetailItem label="Budget Name" value={request.budget_name} />
-          <DetailItem label="Estimated Budget" value={formatCurrency(request.estimated_budget)} />
-          <DetailItem label="Start Date" value={formatDate(request.proposed_start_date)} />
-          <DetailItem label="End Date" value={formatDate(request.proposed_end_date)} />
+          <DetailItem label="Estimated Budget" value={money(request.estimated_budget)} />
+          <DetailItem label="Start Date" value={date(request.proposed_start_date)} />
+          <DetailItem label="End Date" value={date(request.proposed_end_date)} />
           <DetailItem label="Current Revision" value={String(request.current_revision ?? 0)} />
           <div className="md:col-span-3">
             <DetailItem label="Notes" value={request.notes} />
@@ -393,6 +388,7 @@ export default function RequestDetailPage() {
                 <Label>Estimasi Anggaran</Label>
                 <Input
                   type="number"
+                  step={moneyStep}
                   value={reviseForm.estimated_budget}
                   onChange={(e) => setReviseForm({ ...reviseForm, estimated_budget: e.target.value })}
                 />
@@ -511,7 +507,7 @@ export default function RequestDetailPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge color={getStatusColor(approval.action === "REQUEST_REVISION" ? "REVISION_REQUESTED" : approval.action)}>{approval.action}</StatusBadge>
                   <span className="text-ink-tertiary">
-                    {new Date(approval.created_at).toLocaleString("id-ID")}
+                    {dateTime(approval.created_at)}
                   </span>
                 </div>
                 {approval.project_manager_id && (

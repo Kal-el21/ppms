@@ -8,6 +8,9 @@ export interface Branding {
   /** Alamat gambar relatif terhadap alamat API; kosong kalau belum diunggah. */
   logo_url?: string;
   icon_url?: string;
+  currency: string;
+  locale: string;
+  timezone: string;
 }
 
 export type BrandingIdentity = Pick<Branding, "app_name" | "company_name" | "primary_color">;

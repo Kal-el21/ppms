@@ -17,11 +17,10 @@ import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { useTableSelection } from "@/components/shared/useTableSelection";
-
-const formatCurrency = (value: number) =>
-  `Rp ${Math.round(value || 0).toLocaleString("id-ID")}`;
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 export default function BudgetYearSettingsPage() {
+  const { money, moneyStep } = useFormat();
   const { data, isLoading } = useBudgetYears();
   const createYear = useCreateBudgetYear();
   const updateYear = useUpdateBudgetYear();
@@ -139,11 +138,11 @@ export default function BudgetYearSettingsPage() {
             </div>
             <div>
               <p className="text-[11.5px] text-ink-tertiary mb-1">CAPEX Ceiling</p>
-              <Input type="number" placeholder="0" value={capex} onChange={(e) => setCapex(e.target.value)} />
+              <Input type="number" step={moneyStep} placeholder="0" value={capex} onChange={(e) => setCapex(e.target.value)} />
             </div>
             <div>
               <p className="text-[11.5px] text-ink-tertiary mb-1">OPEX Ceiling</p>
-              <Input type="number" placeholder="0" value={opex} onChange={(e) => setOpex(e.target.value)} />
+              <Input type="number" step={moneyStep} placeholder="0" value={opex} onChange={(e) => setOpex(e.target.value)} />
             </div>
             <Button variant="primary" onClick={handleCreate} disabled={createYear.isPending}>
               Tambah
@@ -201,10 +200,10 @@ export default function BudgetYearSettingsPage() {
                           <Input type="number" value={row.year} disabled className="w-20" />
                         </TableCell>
                         <TableCell>
-                          <Input type="number" value={editCapex} onChange={(e) => setEditCapex(e.target.value)} className="w-40" />
+                          <Input type="number" step={moneyStep} value={editCapex} onChange={(e) => setEditCapex(e.target.value)} className="w-40" />
                         </TableCell>
                         <TableCell>
-                          <Input type="number" value={editOpex} onChange={(e) => setEditOpex(e.target.value)} className="w-40" />
+                          <Input type="number" step={moneyStep} value={editOpex} onChange={(e) => setEditOpex(e.target.value)} className="w-40" />
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-1.5">
@@ -220,8 +219,8 @@ export default function BudgetYearSettingsPage() {
                     ) : (
                       <>
                         <TableCell className="font-medium">{row.year}</TableCell>
-                        <TableCell>{formatCurrency(row.capex_ceiling)}</TableCell>
-                        <TableCell>{formatCurrency(row.opex_ceiling)}</TableCell>
+                        <TableCell>{money(row.capex_ceiling)}</TableCell>
+                        <TableCell>{money(row.opex_ceiling)}</TableCell>
                       </>
                     )}
                   </TableRow>

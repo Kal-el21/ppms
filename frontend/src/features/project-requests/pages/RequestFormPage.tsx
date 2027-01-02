@@ -11,6 +11,7 @@ import { Select } from "../../../components/ui/select";
 import { Card, CardHeader, CardTitle, CardContent } from "../../../components/ui/card";
 import { PageHeader } from "../../../components/shared/PageHeader";
 import type { ProjectRequest } from "../types";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 const initiationValues = ["NEW_INITIATIVE", "RENEWAL", "ENHANCEMENT"] as const;
 const priorityValues = ["LOW", "MEDIUM", "HIGH", "URGENT"] as const;
@@ -113,6 +114,7 @@ function FieldError({ message }: { message?: string }) {
 }
 
 export default function RequestFormPage() {
+  const { currency, moneyStep } = useFormat();
   const { id } = useParams();
   const isEdit = !!id;
   const navigate = useNavigate();
@@ -248,8 +250,8 @@ export default function RequestFormPage() {
             </div>
 
             <div>
-              <Label htmlFor="estimated_budget">Estimasi Anggaran (Rp)</Label>
-              <Input id="estimated_budget" type="number" placeholder="0" {...register("estimated_budget", { valueAsNumber: true })} />
+              <Label htmlFor="estimated_budget">Estimasi Anggaran ({currency})</Label>
+              <Input id="estimated_budget" type="number" step={moneyStep} placeholder="0" {...register("estimated_budget", { valueAsNumber: true })} />
               <FieldError message={errors.estimated_budget?.message} />
             </div>
           </CardContent>

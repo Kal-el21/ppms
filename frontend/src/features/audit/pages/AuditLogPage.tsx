@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/table";
 import { BulkActionsDropdown } from "@/components/shared/BulkActionsDropdown";
 import { useTableSelection } from "@/components/shared/useTableSelection";
+import { useFormat } from "@/features/branding/hooks/useFormat";
 
 const moduleColor: Record<string, "blue" | "red" | "green" | "amber" | "gray"> = {
   auth: "blue",
@@ -40,6 +41,7 @@ function actionVariant(action: string): "blue" | "red" | "green" | "amber" | "gr
 const LIMIT = 20;
 
 export default function AuditLogPage() {
+  const { dateTimeWithSeconds } = useFormat();
   const [module, setModule] = useState("");
   const [page, setPage] = useState(1);
 
@@ -141,7 +143,7 @@ export default function AuditLogPage() {
                   </TableCell>
                   <TableCell className="text-ink-secondary">{log.user_id ?? "—"}</TableCell>
                   <TableCell className="text-ink-tertiary">
-                    {new Date(log.created_at).toLocaleString("id-ID")}
+                    {dateTimeWithSeconds(log.created_at)}
                   </TableCell>
                 </TableRow>
               ))}
